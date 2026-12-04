@@ -70,7 +70,8 @@ and tracks added, removed or changed, keyed `animationId:nodeId:prop`.
 
 Model output is untrusted data. It can only name commands from the allowlist in `context.ts` (mutating node and
 animation commands), whose params are validated by the registry. It cannot reach files, shell, network or
-`doc.load`. Inference is local Ollama only: an unreachable server, a missing model or a missing capability stops
+`doc.load`. Image nodes and any `src` are rejected at the plan boundary, because the headless renderer loads image
+sources from files and URLs; rendering also refuses any non-`data:` image source. Inference is local Ollama only: an unreachable server, a missing model or a missing capability stops
 the run with an error, and there is no fallback.
 
 ## Baseline

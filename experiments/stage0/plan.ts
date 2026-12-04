@@ -84,16 +84,27 @@ function resultId(result: unknown): string | undefined {
   return typeof id === "string" ? id : undefined;
 }
 
+const hasSrc = (value: unknown): boolean =>
+  value === "src" ||
+  (Array.isArray(value) ? value.some(hasSrc) : !!value && typeof value === "object" && Object.entries(value).some(([k, v]) => k === "src" || hasSrc(v)));
+
+// The headless renderer loads image src from files and URLs, so model output must never create or point one.
+function assertNoImageSource(step: Plan["steps"][number]): void {
+  if (step.command === "node.add" && step.params.type === "image") throw new Error("image nodes are not allowed; draw with shapes and paths");
+  if (hasSrc(step.params)) throw new Error('"src" is not allowed; image sources cannot be set');
+}
+
 function runSteps(ed: Editor, plan: Plan, historyKey: string, applied: AppliedStep[]): void {
   const refs = new Map<string, string>();
   plan.steps.forEach((step, index) => {
     try {
       if (step.ref && refs.has(step.ref)) throw new Error(`ref "${step.ref}" is already bound to ${refs.get(step.ref)}`);
+      assertNoImageSource(step);
       const params = resolveRefs(step.params, refs);
       const id = resultId(ed.execute(step.command, params, { historyKey }));
+      applied.push({ index, command: step.command, ref: step.ref, params, id });
       if (step.ref && !id) throw new Error(`${step.command} returns no id, so "ref":"${step.ref}" cannot bind`);
       if (step.ref && id) refs.set(step.ref, id);
-      applied.push({ index, command: step.command, ref: step.ref, params, id });
     } catch (err) {
       throw new PlanError("execute", `step ${index} (${step.command}) failed: ${(err as Error).message}`, index, step.command);
     }
@@ -107,7 +118,7 @@ export function applyPlan(ed: Editor, plan: Plan, historyKey: string): { applied
     runSteps(ed, plan, historyKey, applied);
     return { applied };
   } catch (err) {
-    if (applied.some((s) => ed.command(s.command).mutates)) ed.undo();
+    if (!isDeepStrictEqual(ed.history().undo, before.undo)) ed.undo();
     const restored = isDeepStrictEqual(ed.doc, before.doc) && isDeepStrictEqual(ed.state.selection, before.selection) && isDeepStrictEqual(ed.history().undo, before.undo);
     if (!restored) throw new Error(`Rollback did not restore the pre-plan state after: ${(err as Error).message}`);
     return { applied, error: err as PlanError };
