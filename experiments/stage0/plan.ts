@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { clone, type Editor } from "../../packages/core/src/index.js";
+import { clone, type AnimaDocument, type Editor } from "../../packages/core/src/index.js";
 import { ALLOWED_COMMANDS } from "./context.js";
 
 const REF = /^[A-Za-z_][\w-]*$/;
@@ -37,7 +37,7 @@ export const PLAN_FORMAT = {
 
 export class PlanError extends Error {
   constructor(
-    readonly stage: "parse" | "validate" | "execute",
+    readonly stage: "parse" | "validate" | "execute" | "check",
     message: string,
     readonly stepIndex?: number,
     readonly command?: string,
@@ -120,11 +120,13 @@ function runSteps(ed: Editor, plan: Plan, historyKey: string, applied: AppliedSt
   });
 }
 
-export function applyPlan(ed: Editor, plan: Plan, historyKey: string): { applied: AppliedStep[]; error?: PlanError } {
+// `accept` runs after every step succeeded; a PlanError it throws rolls the plan back like a failed step.
+export function applyPlan(ed: Editor, plan: Plan, historyKey: string, accept?: (before: AnimaDocument) => void): { applied: AppliedStep[]; error?: PlanError } {
   const before = { doc: clone(ed.doc), selection: [...ed.state.selection], undo: ed.history().undo };
   const applied: AppliedStep[] = [];
   try {
     runSteps(ed, plan, historyKey, applied);
+    accept?.(before.doc);
     return { applied };
   } catch (err) {
     if (!isDeepStrictEqual(ed.history().undo, before.undo)) ed.undo();

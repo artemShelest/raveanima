@@ -15,7 +15,7 @@ const HERE = fileURLToPath(new URL(".", import.meta.url));
 
 const USAGE = `Usage: npx tsx experiments/stage0/run.ts --model <name> [--fixture path] [--out dir] [--vision] [--think]
   [--temperature 0] [--seed 42] [--num-ctx 16384] [--num-predict 8192] [--attempts 3]
-  [--ollama http://127.0.0.1:11434] [--steps 1,2]`;
+  [--ollama http://127.0.0.1:11434] [--steps 1,2] [--no-checks]`;
 
 const Fixture = z.strictObject({
   name: z.string().min(1),
@@ -37,6 +37,7 @@ const Args = z.object({
   attempts: z.coerce.number().int().min(1).default(3),
   ollama: z.string().default("http://127.0.0.1:11434"),
   steps: z.string().optional(),
+  "no-checks": z.boolean().default(false),
 });
 type Args = z.infer<typeof Args>;
 
@@ -47,6 +48,7 @@ interface StepTrace {
   context: string;
   attempts: AttemptTrace[];
   applied?: AttemptTrace["applied"];
+  checkWarnings?: StepOutcome["checkWarnings"];
   diff?: SceneDiff;
   undoSteps: string[];
   files: string[];
@@ -58,7 +60,7 @@ function parseCli(argv: string[]): Args {
     options: {
       model: { type: "string" }, fixture: { type: "string" }, out: { type: "string" }, vision: { type: "boolean" }, think: { type: "boolean" },
       temperature: { type: "string" }, seed: { type: "string" }, "num-ctx": { type: "string" }, "num-predict": { type: "string" },
-      attempts: { type: "string" }, ollama: { type: "string" }, steps: { type: "string" },
+      attempts: { type: "string" }, ollama: { type: "string" }, steps: { type: "string" }, "no-checks": { type: "boolean" },
     },
   });
   const res = Args.safeParse(values);
@@ -143,6 +145,7 @@ async function main(): Promise<void> {
     think: args.think,
     vision: args.vision,
     attempts: args.attempts,
+    checks: !args["no-checks"],
     options: { temperature: args.temperature, seed: args.seed, num_ctx: args["num-ctx"], num_predict: args["num-predict"] },
   };
   const trace = {
@@ -151,7 +154,7 @@ async function main(): Promise<void> {
     fixture: relative(process.cwd(), resolve(args.fixture)),
     model: args.model,
     ollama: { url: client.base, version: ollamaVersion, capabilities },
-    options: { ...cfg.options, think: cfg.think, vision: cfg.vision, attempts: cfg.attempts },
+    options: { ...cfg.options, think: cfg.think, vision: cfg.vision, attempts: cfg.attempts, checks: cfg.checks },
     allowedCommands: ALLOWED_COMMANDS,
     systemPrompt: { file: "system-prompt.txt", chars: system.length },
     steps: [] as StepTrace[],
@@ -177,7 +180,7 @@ async function main(): Promise<void> {
   } finally {
     save();
   }
-  const summary = trace.steps.map((s) => `${s.id}:${s.ok ? "ok" : "failed"}/${s.attempts.length}`).join(" ");
+  const summary = trace.steps.map((s) => `${s.id}:${s.ok ? "ok" : "failed"}/${s.attempts.length}${s.checkWarnings ? "+warn" : ""}`).join(" ");
   process.stdout.write(`${JSON.stringify({ out, steps: summary, reopenedEqual: trace.final.reopenedEqual })}\n`);
 }
 
