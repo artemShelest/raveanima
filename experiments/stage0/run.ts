@@ -4,12 +4,12 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { clone, createDocument, createEditor, type Editor } from "../../packages/core/src/index.js";
+import { clone, createDocument, createEditor, type AnimaDocument, type Editor } from "../../packages/core/src/index.js";
 import { ALLOWED_COMMANDS, systemPrompt } from "./context.js";
 import { diffScenes, type SceneDiff } from "./diff.js";
 import { writeFinalEvidence, writeStepEvidence, type FinalEvidence } from "./evidence.js";
 import { OllamaClient } from "./ollama.js";
-import { runStep, StepAborted, type AttemptTrace, type SessionConfig } from "./session.js";
+import { runStep, StepAborted, type AttemptTrace, type SessionConfig, type StepOutcome } from "./session.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 
@@ -94,13 +94,35 @@ function defaultOut(model: string): string {
   return join(HERE, "out", `${model.replace(/[^\w.-]+/g, "-")}-${stamp}`);
 }
 
+class StepTraceError extends Error {
+  constructor(
+    readonly trace: StepTrace,
+    cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  }
+}
+
+function stepTrace(step: Fixture["steps"][number], outcome: StepOutcome, before: AnimaDocument, ed: Editor): StepTrace {
+  const ok = outcome.applied !== undefined;
+  return { id: step.id, prompt: step.prompt, ok, ...outcome, diff: ok ? diffScenes(before, ed.doc) : undefined, undoSteps: ed.history().undo, files: [] };
+}
+
 async function runFixtureStep(client: OllamaClient, ed: Editor, cfg: SessionConfig, system: string, out: string, step: Fixture["steps"][number]): Promise<StepTrace> {
   process.stderr.write(`step ${step.id}: ${step.prompt}\n`);
   const before = clone(ed.doc);
-  const outcome = await runStep(client, ed, cfg, system, step.id, step.prompt);
-  const ok = outcome.applied !== undefined;
-  const files = await writeStepEvidence(out, step.id, ed.doc);
-  return { id: step.id, prompt: step.prompt, ok, ...outcome, diff: ok ? diffScenes(before, ed.doc) : undefined, undoSteps: ed.history().undo, files };
+  let outcome: StepOutcome;
+  try {
+    outcome = await runStep(client, ed, cfg, system, step.id, step.prompt);
+  } catch (err) {
+    throw err instanceof StepAborted ? new StepTraceError(stepTrace(step, err.outcome, before, ed), err) : err;
+  }
+  const trace = stepTrace(step, outcome, before, ed);
+  try {
+    return { ...trace, files: await writeStepEvidence(out, step.id, ed.doc) };
+  } catch (err) {
+    throw new StepTraceError(trace, err);
+  }
 }
 
 async function main(): Promise<void> {
@@ -143,7 +165,7 @@ async function main(): Promise<void> {
       try {
         trace.steps.push(await runFixtureStep(client, ed, cfg, system, out, step));
       } catch (err) {
-        if (err instanceof StepAborted) trace.steps.push({ id: step.id, prompt: step.prompt, ok: false, ...err.outcome, undoSteps: ed.history().undo, files: [] });
+        if (err instanceof StepTraceError) trace.steps.push(err.trace);
         throw err;
       }
       save();
