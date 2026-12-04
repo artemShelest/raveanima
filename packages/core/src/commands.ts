@@ -572,7 +572,7 @@ export const coreCommands: CommandDef[] = [
     id: "track.repeat",
     title: "Repeat track",
     description:
-      'Keep a motion going across a linear shot (loop none): key one cycle, then repeat it until the shot end. Copies every key of the track, end to end, until `until` (seconds, default and at most the animation duration); the last copied key is the last one at or before `until`, so the motion can rest for up to one segment before it. mode cycle restarts each copy (key the last value equal to the first for a seamless repeat); pingpong alternates reversed and forward copies. Duration and loop mode stay. Example: {"nodeId":"n2","prop":"transform.rotation","until":6}.',
+      'Keep a motion going across a linear shot (loop none): key one cycle, then repeat it until the shot end. Copies every key of the track, end to end, until `until` (seconds, default and at most the animation duration); the last copied key is the last one at or before `until`, so the motion can rest for up to one segment before it; if the keys already reach `until` nothing is added (added: 0). mode cycle restarts each copy (key the last value equal to the first for a seamless repeat); pingpong alternates reversed and forward copies. Duration and loop mode stay. Example: {"nodeId":"n2","prop":"transform.rotation","until":6}.',
     params: z.object({ nodeId: Id, prop: z.string().min(1), animation: Id.optional(), until: Time.optional(), mode: z.enum(["cycle", "pingpong"]).default("cycle") }),
     mutates: true,
     run: ({ doc }, p) => {
@@ -584,11 +584,11 @@ export const coreCommands: CommandDef[] = [
       const last = keys[keys.length - 1]!.time;
       const until = p.until ?? anim.duration;
       if (until > anim.duration + 1e-6) throw new Error(`track.repeat until ${until} is past the end of ${anim.id} (${anim.duration}s): raise the duration with anim.update first`);
-      if (until <= last) throw new Error(`track.repeat until ${until} must be after the last key (${last}s) of ${p.nodeId}.${p.prop}`);
-      const added = Math.ceil((until - last) / (last - keys[0]!.time)) * (keys.length - 1);
-      if (added > MAX_REPEAT_KEYS) throw new Error(`track.repeat would add about ${added} keys: lower until or key a longer cycle`);
+      if (until <= last + 1e-6) return { keys: keys.length, added: 0 };
+      const estimate = Math.ceil((until - last) / (last - keys[0]!.time)) * (keys.length - 1);
+      if (estimate > MAX_REPEAT_KEYS) throw new Error(`track.repeat would add about ${estimate} keys: lower until or key a longer cycle`);
       track!.keys = repeatKeys(keys, until, p.mode);
-      return { keys: track!.keys.length };
+      return { keys: track!.keys.length, added: track!.keys.length - keys.length };
     },
   }),
   defineCommand({
