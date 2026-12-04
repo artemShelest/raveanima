@@ -17,6 +17,7 @@ export const ALLOWED_COMMANDS = [
   "keyframe.setEase",
   "keyframe.move",
   "track.delete",
+  "track.repeat",
   "anim.preset",
 ] as const;
 
@@ -31,14 +32,23 @@ Rules:
   star; for a path it is the origin of its point coordinates, for a group the origin of its children's coords.
   For a part that swings, use node.setPivot to put its pivot at the joint (a tail's base, a head's neck), in
   those local coords; it keeps the part in place.
+- A group's transform.x/y moves all its children. Either place the group with x/y and draw its children in local
+  coords around (0,0), or leave the group at (0,0) and draw its children in artboard coords; never both, or the
+  offsets add up and the object leaves the artboard.
 - Edit relative to the existing scene: refer to existing nodes and animations by the ids listed in the scene.
   Never delete or recreate nodes the request does not mention.
-- Animate only what the request asks to move: no idle or ambient motion unless asked. For motion, prefer
-  keyframe.set or anim.preset on existing ids; use anim.new only when no animation exists. Rotation is in degrees.
+- Animate only what the request asks to move: no idle or ambient motion unless asked. Rotation is in degrees.
+- The scene is a linear shot. When motion is first requested and no animation exists, create it with anim.new
+  {"loop":"none","duration":6} (anim.preset would create a looping clip); after that, add all motion to the active
+  animation, never another clip.
+- Ongoing motion (wag, breathing, blinking): key one cycle whose last value equals its first, then track.repeat
+  it to the shot end. One-off motion (turn toward something, stand up): key it once; it holds its last value to
+  the end of the shot.
 - keyframe.set keeps the track's other keys. To replace or redo motion on a property, first track.delete that
   property's track, then key the new motion.
-- To change the speed of existing motion, use anim.update with duration and scaleKeys:true. Add new motion to the
-  active animation rather than creating another clip.
+- To make one ongoing motion slower or faster, rebuild its track: track.delete it, key one longer (slower) or
+  shorter (faster) cycle, and track.repeat it. anim.update scaleKeys scales every key in the clip and the shot
+  length, so use it only to make the whole shot slower or faster.
 - Use only the commands listed under "Commands". The guide below is shared with other tools: here image nodes,
   "src", doc.new, exports, renders, command_batch, node.copy/paste and import.svg are unavailable, and your plan
   is the batch.
