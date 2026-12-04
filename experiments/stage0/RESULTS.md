@@ -280,6 +280,9 @@ head tracks. Step 2 touched only the tail, step 3 only the clip duration, step 4
 
 ### Recommendation
 
+Item 3 decided: a cartoon is a linear shot (`track.repeat` in `abf0721`); results and the next recommendation are in
+[Re-run as a linear shot](#re-run-as-a-linear-shot).
+
 The wording fixed what it targeted: no idle clip, a tail-only wag in every sample, and no stray keys. Next:
 
 1. Harness: after applying a plan, report nodes whose bounds lie entirely outside the artboard back to the model as
@@ -291,3 +294,94 @@ The wording fixed what it targeted: no idle clip, a tail-only wag in every sampl
 
 Not tested: other models, vision and thinking, temperature 0, more than four samples, a fixture that replaces
 existing motion, and which wording line caused each change.
+
+## Re-run as a linear shot
+
+Measured 2026-12-04, harness commit `c222abf`, same environment and unchanged fixture. Owner decision: a cartoon is
+a linear shot, a clip with `loop: "none"` and a shot length, in which one-off poses hold their last value and
+ongoing motion is keyed for one cycle and continued with `track.repeat`. Changes since
+[Re-run after wording fixes](#re-run-after-wording-fixes):
+
+- Core (`abf0721`): `track.repeat {nodeId, prop, animation?, until?, mode?}` copies a track's keys end to end up to
+  `until` (default and at most the clip duration). `anim.new` still defaults to `loop: "loop"`.
+- Harness: `track.repeat` is allowlisted. Rules: the first animation is `anim.new {"loop":"none","duration":6}`
+  (`anim.preset` would create a looping clip); ongoing motion is one cycle whose last value equals its first, then
+  `track.repeat` to the shot end; one-off motion is keyed once and holds; to retime one ongoing motion,
+  `track.delete` it, key a longer or shorter cycle and repeat it, with `anim.update scaleKeys` only for the whole
+  shot; a group is placed with x/y and its children drawn around `(0,0)`, or left at `(0,0)` with children in
+  artboard coordinates, never both. System prompt 11 714 chars,
+  [`results/system-prompt-shot.txt`](results/system-prompt-shot.txt).
+
+`qwen3.8:27b`, plain, `--temperature 0.7`, seeds 42-45 (`results/shot-qwen3.8-27b-t0.7-s4{2,3,4,5}/`). The prompt
+changed, so equal seeds do not pair these with earlier samples. 15 of 16 steps were accepted on the first attempt
+(`s43` step 3 on the third), model time was 25-50 s per run, the largest prompt + output 7 647 tokens, and every
+run ended with `final.reopenedEqual: true`. Every final has one clip, active, `loop: "none"`, created by `anim.new`
+at step 2 with duration 6. Step 2 touched only the tail, step 3 only the tail track (and in `s45` the clip
+duration), step 4 only the head (`steps[].diff`).
+
+| Run | Step 1: cat in room | Step 2: tail wag to the shot end | Step 3: slower | Step 4: head toward window, holds |
+| --- | --- | --- | --- | --- |
+| `s42` | yes: wall, floor, rug, plant, window with sun; groups at `(0,0)`, children in artboard coords | yes: 0.8 s cycle (-20° to -5°), `track.repeat` to 6 s, pivot near the ellipse's base end | yes: `track.delete`, 2 s cycle, `track.repeat` to 6 s | no: head group sits at `(0,0)` with artboard-coordinate children and no pivot set, so -18° (plus x -12) swings it about the artboard's top-left; the head leaves the body by 0.9 s and holds there to 6 s |
+| `s43` | yes: wall, floor, rug, window; groups at `(0,0)` | yes: 1 s cycle ±10°, `track.repeat` to 6 s; `setPivot` 90 px above the tail's base | yes, after two rejections: keyed one 6 s cycle, then `track.repeat` failed ("until 6 must be after the last key"); the accepted plan keys 0, 2, 4 and 5.9 s by hand (4 s cycle) and the repeat adds nothing | yes: `setPivot` at the neck, +22° toward the window from 1.2 to 2.6 s, held to 6 s |
+| `s44` | yes: wall, floor, rug, window with sun; groups placed with x/y, children around `(0,0)` | yes: 1 s cycle 0-18°, `track.repeat` to 6 s; `setPivot` 40 px below the base | yes: `track.delete`, 2 s cycle, `track.repeat` to 6 s | partly: -12° about the face centre plus 10 px toward the window by 1.5 s, held to 6 s; reads as a tilt, not a clear turn |
+| `s45` | partly: window, floor and trim only; groups placed with x/y | yes: 1.5 s cycle 0-22°, `track.repeat` to 6 s; `setPivot` at `(37, 61)`, off the base at `(0,0)` | partly: `anim.update {duration:12, scaleKeys:true}`: the wag is half speed, but the shot doubles to 12 s | yes: +12° about the face centre toward the window by 1.2 s, held to 12 s |
+
+### Against the previous four samples
+
+| Criterion | Wording (4) | Linear shot (4) |
+| --- | --- | --- |
+| Step 1 room with a window | 1 yes, 1 partly | 3 yes, 1 partly |
+| Step 1 on canvas | 3 | 4 |
+| Step 1 without animation | 4 | 4 |
+| Clip `loop: "none"` | 0 | 4 |
+| Step 2 tail-only wag that plays to the shot end | 4 (looping) | 4, all with `track.repeat` |
+| Step 2 tail pivot at the base | 3 | 1 |
+| Step 3 slower, only the tail retimed | 4 (`scaleKeys`; only the tail existed) | 3 by rebuilding the track; 1 `scaleKeys` |
+| Step 4 toward the window | 3 | 2 yes, 1 partly, 1 detached |
+| Step 4 about a neck pivot (`setPivot`) | 1 | 1 |
+| Step 4 head stays on the body | 4 | 3 |
+| Step 4 holds to the end of the shot | 0 | 4 |
+| Step 4 wag still plays, nothing else moved | 4 | 4 |
+| `track.delete` used on an existing track | 0 | 3 |
+| Steps needing a retry | 0 | 1 |
+| `reopenedEqual` | 4 | 4 |
+
+- **Turn-and-hold: fixed.** Every step 4 key ends before the shot end and the `-even.png` last frame shows the
+  turned head; no snap-back, because nothing loops.
+- **Ongoing motion across the shot: works.** All four step 2 plans keyed one cycle and called `track.repeat`
+  with `until: 6`; keys reach 6 s in every sample.
+- **Retiming one track: mostly works.** Three of four step 3 plans used `track.delete`, a longer cycle and
+  `track.repeat`, the first real use of `track.delete`. `s45` used `scaleKeys`, against the rule; with only the
+  tail animated it changed nothing else, but the shot became 12 s.
+- **Step 1 layout: better.** No sample placed a group away from `(0,0)` with artboard-coordinate children; two
+  used each convention. Whether the new sentence caused this is not isolated (four samples).
+
+### Still failing and why
+
+- **Group pivot at the artboard origin.** The rule's second option (group at `(0,0)`, children in artboard
+  coordinates) leaves the group's pivot at the artboard's top-left. `s42` rotated such a head without
+  `node.setPivot` and the head flew off the body (`results/shot-qwen3.8-27b-t0.7-s42/4-even.png`, trace step 4).
+  The existing pivot rule says to set one; the model skipped it.
+- **Pivots: worse.** Head: only `s43` set a neck pivot (1 of 4, as before). Tail: 3 of 4 pivots are 40-90 px off
+  the base (`s43`, `s44`, `s45` trace step 2), against 1 of 4 in the previous samples; the body mostly hides it.
+  Nothing in the plan or the scene summary shows where a pivot lands on the drawing.
+- **A cycle that fills the shot.** `track.repeat` errors when the keys already reach `until`. `s43` step 3 keyed a
+  6 s cycle, got that error twice, and worked around it with a key at 5.9 s
+  (`results/shot-qwen3.8-27b-t0.7-s43/trace.json`, step 3 attempts).
+- **`scaleKeys` for one motion** in `s45` (trace step 3) despite the rule.
+
+### Recommendation
+
+The linear shot fixed what it targeted: every head turn holds while the wag continues to the shot end. What
+fails now is mostly pivots. Next:
+
+1. Harness: after applying a plan, report back as a correction any node that is off-canvas, and any node whose
+   animated rotation or scale has its pivot outside the node's own bounds (`s42` head). Cheaper and more reliable
+   than more rule text, which the model already ignores for pivots.
+2. Core: `track.repeat` with keys already at or past `until` should be a no-op returning the key count, or its
+   error should say the motion already fills the shot and the call can be dropped.
+3. Then re-run with the same fixture and seeds; if tail and neck pivots stay wrong, add the pivot position relative
+   to the node's bounds to `doc.inspect`.
+
+Not tested: other models, vision and thinking, temperature 0, more than four samples, a fixture with several
+one-off moves at different times, and which rule line caused each change.
