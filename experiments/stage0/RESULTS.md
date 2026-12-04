@@ -385,3 +385,93 @@ fails now is mostly pivots. Next:
 
 Not tested: other models, vision and thinking, temperature 0, more than four samples, a fixture with several
 one-off moves at different times, and which rule line caused each change.
+
+Items 1 to 3 are done; see [Re-run with scene checks](#re-run-with-scene-checks).
+
+## Re-run with scene checks
+
+Measured 2026-12-04, harness commit `da3b6de`, same environment and unchanged fixture. Changes since
+[Re-run as a linear shot](#re-run-as-a-linear-shot):
+
+- Core (`f1c997e`): `track.repeat` adds nothing (`added: 0`) when the keys already reach `until`, instead of
+  failing.
+- Harness: scene checks after each applied plan, with rollback and a correction message on failure
+  ([README.md#apply-and-retry](README.md#apply-and-retry)). Thresholds as implemented: off-canvas means world
+  bounds entirely outside the artboard at t = 0 or, once a clip exists, its quarter points (1.5, 3, 4.5, 6 s
+  here); a pivot fails when a varying
+  rotation or scale track's pivot is outside the node's world bounds grown by max(8 px, 10% of the larger side).
+  Rules unchanged; the system prompt differs from the previous one only in the `track.repeat` description
+  (11 777 chars, [`results/system-prompt-checks.txt`](results/system-prompt-checks.txt)).
+
+Before the live runs, the checks were replayed on the accepted plans of the previous four samples: they flag
+exactly the four pivots that section called wrong (`s42` head at the artboard corner, the `s43`, `s44` and `s45`
+tails, 40-90 px outside each tail) and nothing else in the 16 steps.
+
+`qwen3.8:27b`, plain, `--temperature 0.7`, seeds 42-45 (`results/checks-qwen3.8-27b-t0.7-s4{2,3,4,5}/`). Every
+step was accepted, 12 of 16 on the first attempt; model time was 36-52 s per run, the largest prompt + output
+7 304 tokens, and every run ended with `final.reopenedEqual: true`, one `loop: "none"` 6 s clip created at step 2.
+Step 2 changed only the tail, step 3 only the tail track, step 4 only the head (`steps[].diff`); no clip
+setting changed after step 2.
+
+| Run | Step 1: cat in room | Step 2: tail wag to the shot end | Step 3: slower | Step 4: head toward window, holds |
+| --- | --- | --- | --- | --- |
+| `s42` | yes: wall, floor, rug, window with curtains; the tail path lies entirely inside the body and is drawn before it, so it is hidden | partly: check rejected a pivot 90 px below the tail; the retry's pivot passes but sits 30 px from the tip, not at the base (body centre). 1 s cycle ±12°, `track.repeat` to 6 s, invisible | yes: `track.delete`, 4 s cycle, repeat to 6 s | yes: +35° by 1 s about a neck pivot set in step 1, held to 6 s |
+| `s43` | yes: wall, floor, window (first attempt failed on an unknown `rotation` prop) | yes: check rejected a pivot 44 px below the tail; retry puts it at the base. 1.75 s damped cycle, repeat to 6 s | yes: `track.delete`, 3.5 s cycle, repeat to 6 s | yes: `setPivot` at the neck, +20° by 1 s, held |
+| `s44` | yes: wall, floor, rug, plant, window with a cloud | yes: pivot at the base (set in step 1), 1 s cycle ±18°, repeat to 6 s; no check fired | yes: `track.delete`, 2 s cycle, repeat to 6 s | no: -12° by 1.2 s, -8° at 2 s about the head's centre: tilts away from the window (on the right), held |
+| `s45` | partly: wall, floor, baseboard, rug, plant; the window group is drawn before the wall and hidden by it | yes: check rejected a pivot 91 px right of the tail; retry puts it where the tail meets the body. 1 s cycle 0-12°, repeat to 6 s | yes: `track.delete`, 2 s cycle, repeat to 6 s | partly: +25° by 1.5 s about the head's centre, toward the (hidden) window, held |
+
+### Against the linear-shot samples
+
+| Criterion | Linear shot (4) | Scene checks (4) |
+| --- | --- | --- |
+| Step 1 room with a visible window | 3 yes, 1 partly | 3 yes, 1 partly |
+| Step 1 on canvas, without animation | 4, 4 | 4, 4 |
+| Clip `loop: "none"` | 4 | 4 |
+| Step 2 tail-only wag that plays to the shot end | 4 | 4 (`s42` hidden behind the body) |
+| Step 2 tail pivot at the base | 1 | 3 |
+| Step 3 slower, only the tail retimed | 3 rebuild, 1 `scaleKeys` | 4 rebuild |
+| Step 4 toward the window | 2 yes, 1 partly, 1 detached | 3 yes, 1 away |
+| Step 4 about a neck pivot | 1 | 2 |
+| Step 4 head stays on the body | 3 | 4 |
+| Step 4 holds while the wag continues | 4 | 4 |
+| Steps needing a retry | 1 | 4 (3 by checks, 1 execute error) |
+| `reopenedEqual` | 4 | 4 |
+
+### Checks
+
+- **Fired** on 3 of 16 steps, all at step 2 on the first attempt, all pivot-outside on the tail (`s42`, `s43`,
+  `s45`); off-canvas never fired. Each was a real fault (pivot 44-91 px outside the tail), so no false positives.
+- **Corrected**: all three retries passed the checks on the next attempt; no `checkWarnings`. Two put the pivot at
+  the base; `s42` put it inside the tail but near the tip, which the check cannot tell from the base.
+- **Cost**: one extra model call per fire, 2.8-3.6 s each (9.8 s over the four runs); the checks themselves are
+  negligible.
+- **Head check not exercised live**: no step 4 plan put the head's pivot outside the head; the two centre pivots
+  (`s44`, `s45`) pass by design.
+
+### Still failing and why
+
+- **Hidden parts.** The `s42` tail lies inside the body and is drawn before it; the `s45` window is drawn before
+  the wall. Both are on canvas, so no check sees them; the wag in `s42` is keyed but invisible.
+- **Pivot at the wrong end.** A pivot anywhere inside the part passes, so the `s42` retry swapped a pivot below
+  the tail for one near its tip.
+- **Head turns about its centre** when the head group's own origin already lies inside it (`s44`, `s45`); it
+  reads as a tilt, not a neck turn.
+- **Direction.** `s44` tilted away from the window, although the scene summary gives both positions.
+
+### Recommendation
+
+The checks did what they targeted: every pivot they flagged was wrong and the model fixed it on the next attempt
+at about 3 s each, tail pivots at the base went from 1 to 3 of 4, and no head left the body.
+
+Stage 0's [exit gate](../../docs/PRODUCT_VISION.md#0--baseline-and-feasibility-next-implementation-task) is met:
+the experiment runs locally from a committed fixture, commit and options in every trace; each final document has
+named groups and parts that reopen equal; steps 3 and 4 changed only the tail track and the head; and this
+section closes with a recommendation. Not met is quality on every sample: one of four still has a hidden part,
+one turns away from the window.
+
+Next, close Stage 0 and start Stage 1 with the harness's plan, apply, check and correct loop as the prompt path.
+If another Stage 0 round is wanted first, the cheapest follow-up is a hidden-part check in `checks.ts` (a touched
+node whose bounds lie inside an opaque shape drawn after it), on the same correction path.
+
+Not tested: other models, vision and thinking, temperature 0, more than four samples, repeating a seed to
+confirm identical output at temperature 0.7, and a head pivot outside the head in a live run.
