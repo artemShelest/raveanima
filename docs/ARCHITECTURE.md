@@ -1,0 +1,37 @@
+# Architecture
+
+npm workspaces: `packages/*` and `apps/*`. One command registry is the API for the UI, CLI, MCP server and bridge,
+so every surface drives the same document through the same validated commands.
+
+## `packages/core` (TypeScript, no DOM)
+
+| Module | Role |
+| --- | --- |
+| `types.ts`, `doc.ts`, `schema.ts` | Document model: plain JSON, ids like `n1` (nodes) and `a1` (animations); zod schemas. |
+| `editor.ts` | Command registry and snapshot undo. `historyKey` coalesces drags into one undo step, `batch` is atomic. |
+| `commands.ts`, `commands-edit.ts`, `commands-sm.ts` | Every command, with zod params. Registered together in `index.ts`. |
+| `animation.ts`, `easing.ts` | Keyframe evaluation and looping. |
+| `statemachine.ts` | State machine runtime. |
+| `geometry.ts`, `props.ts`, `color.ts` | Path math, dotted property paths (`transform.x`), colour parsing. |
+| `render.ts` | Renderer over a Canvas2D subset, plus SVG export. |
+| `svg-import.ts`, `lottie.ts`, `embed.ts` | SVG import, Lottie export, self-contained HTML player page. |
+
+`PRODUCT_NAME` lives in `index.ts`.
+
+## `packages/headless`
+
+`render.ts` (PNG via `@napi-rs/canvas`, contact sheets, ffmpeg video), `cli.ts`, `mcp.ts`, `guide.ts` (the primer agents
+read via `anima_guide`), `backend.ts` (`LocalBackend` runs in-process, `BridgeBackend` drives the desktop window).
+`node build.mjs` bundles to `dist/anima.js`, which is committed so MCP setups can run it without a build.
+
+## `packages/player`
+
+`<anima-player>` web component for any web page.
+
+## `apps/desktop` (Tauri 2)
+
+- React UI. `src/store.ts` is the hub: `editProp` is a design edit, or an auto-key in Animate mode.
+- `src/canvas/Canvas.tsx`: tools, selection, handles, pen. `src/panels/*`: inspector, layers, timeline, state machine.
+- `src/platform.ts`: Tauri IPC and the bridge listener.
+- Rust `src-tauri/src/main.rs`: file IO, `video_start` / `video_frame` / `video_finish` piping frames to ffmpeg, and
+  the agent bridge HTTP server on `127.0.0.1:47900`.

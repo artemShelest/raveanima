@@ -1,25 +1,35 @@
 # RaveAnima
 
-RaveAnima (formerly Anima, repo `vibecoderkz/raveanima`, MIT): desktop 2D vector design + animation editor (clean-room alternative to Rive) that AI agents can drive.
-Research log: [RESEARCH.md](RESEARCH.md). Recon of Rive: [replica/recon.md](replica/recon.md), [replica/features.csv](replica/features.csv).
+Desktop 2D vector design and animation editor that AI agents can drive. Clean-room alternative to Rive, MIT.
 
-## Architecture
-- `packages/core` (TS, no DOM): `types.ts` document model (plain JSON, ids `n1`, `a1`), `editor.ts` command registry
-  + snapshot undo (`historyKey` coalesces drags, `batch` is atomic), `commands.ts` every command (zod params, they are
-  the API for UI, CLI, MCP and bridge), `animation.ts` evaluate/loop, `easing.ts`, `geometry.ts`, `render.ts`
-  (Canvas2D subset + SVG), `lottie.ts`.
-- `packages/headless`: `render.ts` (@napi-rs/canvas PNG, contact sheet, ffmpeg video), `mcp.ts`, `cli.ts`, `backend.ts`
-  (LocalBackend in-process, BridgeBackend -> desktop window). Build: `node build.mjs` -> `dist/anima.js`.
-- `apps/desktop`: React UI (`src/store.ts` is the hub: `editProp` = design edit or auto-key in Animate mode),
-  `src/canvas/Canvas.tsx` (tools, selection, handles, pen), `src/panels/*`, `src/platform.ts` (Tauri IPC, bridge
-  listener). Rust `src-tauri/src/main.rs`: files, video_start/frame/finish -> ffmpeg, bridge HTTP on 127.0.0.1:47900.
+## Docs
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): packages, modules, command registry, bridge.
+- [docs/CONVENTIONS.md](docs/CONVENTIONS.md): agent-first API, UI style, `anima` internal names, attribution.
+- [docs/PRODUCT_VISION.md](docs/PRODUCT_VISION.md): AI vector cartoon direction, staged experiments.
+- [README.md](README.md): setup, CLI, MCP, web player. [brand/README.md](brand/README.md): brand assets.
+- [RESEARCH.md](RESEARCH.md): research log. [replica/recon.md](replica/recon.md): Rive recon, feature matrix.
 
 ## Rules
+
 - Clean-room: learn Rive from public docs and the MIT runtime only. Never decompile or copy the Rive editor.
-- New features = new commands in `core/commands.ts` first, UI second. Agents must be able to do everything the UI does.
-- Error messages are part of the agent UX: name the field and the fix.
-- Brand: dialektai style (SF Pro, `#FF3B2E`, ink `#0a0a0b`, `#f6f6f4`), heroicons outline, no emoji, no em-dash in UI copy.
-- Attribution "Developed by Dias Zhumagaliyev: https://dias.now · hello@dias.now": About dialog, `raveanima --version`, `RaveAnima --version`, README footer. LICENSE is MIT.
-- Names: user-facing name is RaveAnima (`PRODUCT_NAME` in core). Internal ids keep "anima" on purpose: `anima` CLI alias, `.anima` files and `format:"anima"`, MCP tool names, `<anima-player>`, `packages/headless/dist/anima.js`, `~/.config/anima/bridge.token`, port 47900, Tauri identifier, Cargo crate name.
-- SF Pro font files are gitignored (Apple license forbids redistribution); never commit them.
-- Before done: `npm run build` clean (tests + typecheck + bundles).
+- Commands first, UI second: agents must be able to do everything the UI does.
+- Never commit SF Pro font files.
+- Done = `npm run build` clean (tests, typecheck, bundles).
+- This file is an index, max 3000 chars (pre-commit). Details go in `docs/`.
+
+## Non-negotiables
+
+- **Comments: default to none.** A new comment must justify itself; the reader is a competent developer and the code
+  already states the logic, so never restate it. Same bar for JSDoc. What earns one: a non-obvious *why* the code
+  cannot carry: a workaround and its cause, a trap, an invariant or unit a caller cannot infer, a `path:line` pointer
+  to the doc holding the rationale. Design rationale lives in `docs/`, not in the source. Trim, don't expand, verbose
+  comments in code you touch; a verbose neighbour is no licence to add another.
+- **Signatures carry the contract, not prose.** Prefer types and precise, short argument names over JSDoc.
+- **Tests:** before adding one, identify the durable behavior, a plausible regression, its consequence, and why this
+  test is the cheapest effective way to detect it. If any part is missing, do not add the test.
+- **Consolidate and parameterize.** One `it.each` table beats near-duplicate `it` blocks. Consolidation means fewer
+  tests and the *same* asserted cases: every input/expectation row survives, and the suite is green before and
+  after. This bar governs *adding* a test; it is never licence to delete, skip or disable one to get a green run.
+- **Docs: one fact, one home.** Cross-reference instead of restating. No implementation-history narrative: git
+  history holds what changed and when. Docs describe current state and the durable *why*.
