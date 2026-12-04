@@ -19,7 +19,7 @@ npx tsx experiments/stage0/run.ts --model gemma4:31b-it-q4_K_M --vision --steps 
 | `--steps` | all | Comma-separated step ids. Steps build on each other, so a later step alone starts from an empty scene. |
 | `--vision` | off | Attach a PNG preview of the current frame to the request. Fails if the model lacks `vision`. |
 | `--think` | off | Ollama `think`. Fails if the model lacks `thinking`. Off by default because it is slow. |
-| `--temperature`, `--seed` | `0`, `42` | Sampling. |
+| `--temperature`, `--seed` | `0`, `42` | Sampling. At temperature 0 the seed changes nothing ([RESULTS.md](RESULTS.md#re-run-after-core-fixes)); to sample, use a temperature above 0. |
 | `--num-ctx` | `16384` | Context window. Ollama's default is small and truncates silently; the system prompt alone is about 8 kB (`trace.json` records its size). |
 | `--num-predict` | `8192` | Output token cap, so a runaway reply ends as a rejected attempt. |
 | `--attempts` | `3` | Model calls per step. |
