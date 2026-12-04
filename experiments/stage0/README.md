@@ -93,4 +93,5 @@ Measured 2026-12-04.
 
 ## Results
 
-Recorded by the follow-up run.
+[RESULTS.md](RESULTS.md): run matrix across the four models, failure analysis and the recommendation for the
+next PR. Committed evidence is in [`results/`](results/).

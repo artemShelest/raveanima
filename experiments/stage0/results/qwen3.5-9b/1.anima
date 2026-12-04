@@ -1,0 +1,15 @@
+{
+  "format": "anima",
+  "version": 1,
+  "name": "cat",
+  "width": 1280,
+  "height": 720,
+  "background": "#f3ead8",
+  "fps": 30,
+  "seq": 0,
+  "nodes": {},
+  "root": [],
+  "animations": [],
+  "activeAnimation": null,
+  "stateMachines": []
+}
