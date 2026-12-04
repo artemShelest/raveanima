@@ -1,0 +1,301 @@
+{
+  "format": "anima",
+  "version": 1,
+  "name": "cat",
+  "width": 1280,
+  "height": 720,
+  "background": "#f3ead8",
+  "fps": 30,
+  "seq": 5,
+  "nodes": {
+    "n1": {
+      "id": "n1",
+      "name": "Cat",
+      "parent": null,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n2",
+        "n3",
+        "n4"
+      ],
+      "clip": false
+    },
+    "n2": {
+      "id": "n2",
+      "name": "Head",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 640,
+        "y": 360,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#FF3B2E"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 120,
+      "height": 120,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n3": {
+      "id": "n3",
+      "name": "Body",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 640,
+        "y": 420,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#FF3B2E"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 200,
+      "height": 140,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n4": {
+      "id": "n4",
+      "name": "Tail",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 840,
+        "y": 420,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#FF3B2E"
+        },
+        "width": 20,
+        "join": "round",
+        "cap": "round"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": 840,
+          "y": 420,
+          "inX": 0,
+          "inY": 0,
+          "outX": 840,
+          "outY": 420
+        },
+        {
+          "x": 960,
+          "y": 350,
+          "inX": 0,
+          "inY": 0,
+          "outX": 960,
+          "outY": 350
+        },
+        {
+          "x": 1080,
+          "y": 300,
+          "inX": 0,
+          "inY": 0,
+          "outX": 1080,
+          "outY": 300
+        },
+        {
+          "x": 1200,
+          "y": 400,
+          "inX": 0,
+          "inY": 0,
+          "outX": 1200,
+          "outY": 400
+        }
+      ],
+      "closed": false,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    }
+  },
+  "root": [
+    "n1"
+  ],
+  "animations": [
+    {
+      "id": "a5",
+      "name": "Tail Wag",
+      "duration": 30,
+      "loop": "loop",
+      "tracks": [
+        {
+          "nodeId": "n4",
+          "prop": "transform.rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3,
+              "value": 30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 6,
+              "value": 30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 7.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 9,
+              "value": 30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 10.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 12,
+              "value": 30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 13.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 15,
+              "value": 30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 16.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 18,
+              "value": 30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 19.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 21,
+              "value": 30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 22.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 24,
+              "value": 30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 25.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 27,
+              "value": 30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 28.5,
+              "value": -30,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 30,
+              "value": 30,
+              "ease": "easeInOut"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "activeAnimation": "a5",
+  "stateMachines": []
+}
