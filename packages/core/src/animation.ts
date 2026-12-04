@@ -81,8 +81,8 @@ export function repeatKeys(keys: Keyframe[], until: number, mode: "cycle" | "pin
     for (let j = 1; j < copy.length; j++) {
       const time = +(start + copy[j]!.at).toFixed(6);
       if (time > until + 1e-6) return out;
-      if (j === 1) out[out.length - 1]!.ease = copy[0]!.ease;
-      out.push({ time, value: clone(copy[j]!.value), ease: copy[j]!.ease });
+      if (j === 1) out[out.length - 1]!.ease = clone(copy[0]!.ease);
+      out.push({ time, value: clone(copy[j]!.value), ease: clone(copy[j]!.ease) });
     }
   }
 }

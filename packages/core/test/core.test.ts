@@ -160,6 +160,8 @@ describe("retime, pivot and inspect", () => {
     ["anim.update", () => ({ scaleKeys: true }), /duration/],
     ["node.setPivot", (id: string) => ({ id, originX: 10 }), /non-zero transform.scaleX/],
     ["track.repeat", (id: string) => ({ nodeId: id, prop: "fill.color" }), /key at least two times first/],
+    ["track.repeat", (id: string) => ({ nodeId: id, prop: "transform.x", until: 9 }), /raise the duration/],
+    ["track.repeat", (id: string) => ({ nodeId: id, prop: "transform.x", until: 1 }), /must be after the last key/],
   ])("%s rejects an edit it cannot honour and names the fix", (command, params, error) => {
     const { ed, id } = keyed();
     ed.execute("node.update", { id, props: { transform: { scaleX: 0 } } });

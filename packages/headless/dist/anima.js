@@ -7557,8 +7557,8 @@ function repeatKeys(keys, until, mode) {
     for (let j = 1; j < copy.length; j++) {
       const time3 = +(start + copy[j].at).toFixed(6);
       if (time3 > until + 1e-6) return out;
-      if (j === 1) out[out.length - 1].ease = copy[0].ease;
-      out.push({ time: time3, value: clone(copy[j].value), ease: copy[j].ease });
+      if (j === 1) out[out.length - 1].ease = clone(copy[0].ease);
+      out.push({ time: time3, value: clone(copy[j].value), ease: clone(copy[j].ease) });
     }
   }
 }
@@ -28400,6 +28400,7 @@ function applyPatch(node2, patch) {
   }
 }
 var round = (v, digits) => +v.toFixed(digits);
+var MAX_REPEAT_KEYS = 1e4;
 function inspectValue(prop2, v) {
   if (typeof v === "number") return round(v, 2);
   if (prop2 === "points" && Array.isArray(v)) return v.length;
@@ -28909,7 +28910,7 @@ var coreCommands = [
   defineCommand({
     id: "track.repeat",
     title: "Repeat track",
-    description: 'Keep a motion going across a linear shot (loop none): key one cycle, then repeat it until the shot end. Copies every key of the track, end to end, until `until` (seconds, default the animation duration); keys past it are dropped. mode cycle restarts each copy (key the last value equal to the first for a seamless repeat); pingpong alternates reversed and forward copies. Duration and loop mode stay. Example: {"nodeId":"n2","prop":"transform.rotation","until":6}.',
+    description: 'Keep a motion going across a linear shot (loop none): key one cycle, then repeat it until the shot end. Copies every key of the track, end to end, until `until` (seconds, default and at most the animation duration); the last copied key is the last one at or before `until`, so the motion can rest for up to one segment before it. mode cycle restarts each copy (key the last value equal to the first for a seamless repeat); pingpong alternates reversed and forward copies. Duration and loop mode stay. Example: {"nodeId":"n2","prop":"transform.rotation","until":6}.',
     params: external_exports.object({ nodeId: Id, prop: external_exports.string().min(1), animation: Id.optional(), until: Time.optional(), mode: external_exports.enum(["cycle", "pingpong"]).default("cycle") }),
     mutates: true,
     run: ({ doc }, p) => {
@@ -28918,7 +28919,13 @@ var coreCommands = [
       const keys = track?.keys ?? [];
       if (keys.length < 2 || keys[keys.length - 1].time <= keys[0].time)
         throw new Error(`track.repeat needs a cycle but ${p.nodeId}.${p.prop} has ${keys.length} key(s) in ${anim.id}: key at least two times first`);
-      track.keys = repeatKeys(keys, p.until ?? anim.duration, p.mode);
+      const last = keys[keys.length - 1].time;
+      const until = p.until ?? anim.duration;
+      if (until > anim.duration + 1e-6) throw new Error(`track.repeat until ${until} is past the end of ${anim.id} (${anim.duration}s): raise the duration with anim.update first`);
+      if (until <= last) throw new Error(`track.repeat until ${until} must be after the last key (${last}s) of ${p.nodeId}.${p.prop}`);
+      const added = Math.ceil((until - last) / (last - keys[0].time)) * (keys.length - 1);
+      if (added > MAX_REPEAT_KEYS) throw new Error(`track.repeat would add about ${added} keys: lower until or key a longer cycle`);
+      track.keys = repeatKeys(keys, until, p.mode);
       return { keys: track.keys.length };
     }
   }),
