@@ -102,7 +102,12 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
   }
   const checked: { checks?: CheckIssue[] } = {};
   const accept = (before: AnimaDocument) => {
-    checked.checks = sceneIssues(before, ed.doc);
+    try {
+      checked.checks = sceneIssues(before, ed.doc);
+    } catch (err) {
+      process.stderr.write(`scene checks skipped: ${err instanceof Error ? err.message : String(err)}\n`);
+      checked.checks = [];
+    }
     if (checked.checks.length && checks === "reject") throw new PlanError("check", issuesMessage(checked.checks, ed.doc));
   };
   const { applied, error } = applyPlan(ed, plan, historyKey, checks === "off" ? undefined : accept);

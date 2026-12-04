@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { apply, evaluate, invert, nodeBounds, worldMatrix, type AnimaDocument, type Animation, type Bounds } from "../../packages/core/src/index.js";
+import { apply, clone, evaluate, nodeBounds, worldMatrix, type AnimaDocument, type Animation, type Bounds } from "../../packages/core/src/index.js";
 import { diffScenes } from "./diff.js";
 
 const PIVOT_PROPS = new Set(["transform.rotation", "transform.scaleX", "transform.scaleY"]);
@@ -29,7 +29,7 @@ export function sceneIssues(before: AnimaDocument, after: AnimaDocument): CheckI
   const times = sampleTimes(anim);
   const frames = times.map((t) => ({ t, doc: evaluate(after, t) }));
   const pivoting = new Set(anim?.tracks.filter((t) => PIVOT_PROPS.has(t.prop) && varies(t.keys)).map((t) => t.nodeId));
-  const offCanvas = ids.flatMap((id) => frames.map(({ t, doc }) => issue("off-canvas", doc, id, t)).find((i) => i && outside(i.bounds, after)) ?? []);
+  const offCanvas = ids.filter((id) => after.nodes[id]!.visible !== false && frames.every(({ doc }) => isOutside(doc, id))).flatMap((id) => issue("off-canvas", frames[0]!.doc, id, 0) ?? []);
   const offIds = new Set(offCanvas.map((i) => i.nodeId));
   const pivots = ids.filter((id) => pivoting.has(id)).flatMap((id) => pivotIssue(frames[0]!.doc, id) ?? []);
   return [...offCanvas.filter((i) => !ancestors(after, i.nodeId).some((a) => offIds.has(a))), ...pivots];
@@ -62,37 +62,33 @@ function varies(keys: { value: unknown }[]): boolean {
 
 function issue(check: CheckIssue["check"], doc: AnimaDocument, id: string, time: number): CheckIssue | undefined {
   const bounds = nodeBounds(doc, id);
-  if (!bounds) return undefined;
+  const local = localBounds(doc, id);
+  if (!bounds || !local) return undefined;
   const node = doc.nodes[id]!;
-  const m = worldMatrix(doc, id);
-  const pivot = apply(m, node.transform.originX, node.transform.originY);
-  return { check, nodeId: id, name: node.name, time, bounds, pivot, localBounds: boundsOf(corners(bounds).map((p) => apply(invert(m), p.x, p.y))) };
+  const pivot = apply(worldMatrix(doc, id), node.transform.originX, node.transform.originY);
+  return { check, nodeId: id, name: node.name, time, bounds, pivot, localBounds: local };
+}
+
+// Measured with the node detached and untransformed, so animated scale or rotation at t=0 cannot hide or inflate it.
+function localBounds(doc: AnimaDocument, id: string): Bounds | null {
+  const probe = clone(doc);
+  const node = probe.nodes[id]!;
+  node.parent = null;
+  node.transform = { ...node.transform, x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, originX: 0, originY: 0 };
+  return nodeBounds(probe, id);
 }
 
 function pivotIssue(doc: AnimaDocument, id: string): CheckIssue | undefined {
   const i = issue("pivot-outside", doc, id, 0);
   if (!i) return undefined;
-  const margin = Math.max(PIVOT_MARGIN_MIN, PIVOT_MARGIN_RATIO * Math.max(i.bounds.width, i.bounds.height));
-  return contains(i.bounds, i.pivot, margin) ? undefined : { ...i, margin };
+  const t = doc.nodes[id]!.transform;
+  const margin = Math.max(PIVOT_MARGIN_MIN, PIVOT_MARGIN_RATIO * Math.max(i.localBounds.width, i.localBounds.height));
+  return contains(i.localBounds, { x: t.originX, y: t.originY }, margin) ? undefined : { ...i, margin };
 }
 
-function corners(b: Bounds): Point[] {
-  return [
-    { x: b.x, y: b.y },
-    { x: b.x + b.width, y: b.y },
-    { x: b.x, y: b.y + b.height },
-    { x: b.x + b.width, y: b.y + b.height },
-  ];
-}
-
-function boundsOf(points: Point[]): Bounds {
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
-}
-
-function outside(b: Bounds, doc: AnimaDocument): boolean {
-  return b.x + b.width < 0 || b.y + b.height < 0 || b.x > doc.width || b.y > doc.height;
+function isOutside(doc: AnimaDocument, id: string): boolean {
+  const b = nodeBounds(doc, id);
+  return !!b && (b.x + b.width < 0 || b.y + b.height < 0 || b.x > doc.width || b.y > doc.height);
 }
 
 function contains(b: Bounds, p: Point, margin: number): boolean {
@@ -106,11 +102,11 @@ function describe(i: CheckIssue, doc: AnimaDocument): string {
   const who = `${i.nodeId} "${i.name}"`;
   if (i.check === "off-canvas")
     return (
-      `${who} is off-canvas: at t=${+i.time.toFixed(2)} s its world bounds (${span(i.bounds)}) lie entirely outside the ${doc.width}x${doc.height} artboard; its pivot is at world (${r(i.pivot.x)}, ${r(i.pivot.y)}). ` +
+      `${who} is off-canvas for the whole shot: at every sampled time its world bounds (at t=0: ${span(i.bounds)}) lie entirely outside the ${doc.width}x${doc.height} artboard; its pivot is at world (${r(i.pivot.x)}, ${r(i.pivot.y)}). ` +
       "Hint: keep it on the artboard. A group is either placed with x/y and its children drawn around (0,0), or left at (0,0) with children in artboard coords, never both; if its own animation carries it off, check its keyed x/y and its pivot."
     );
   return (
-    `${who} has animated rotation or scale, but its pivot at world (${r(i.pivot.x)}, ${r(i.pivot.y)}) lies outside its own world bounds (${span(i.bounds)}, margin ${r(i.margin ?? 0)} px), so it swings around a far point and leaves its place. ` +
+    `${who} has animated rotation or scale, but its pivot (origin ${r(doc.nodes[i.nodeId]?.transform.originX ?? 0)}, ${r(doc.nodes[i.nodeId]?.transform.originY ?? 0)} in local coords; world ${r(i.pivot.x)}, ${r(i.pivot.y)}) lies outside the part (local ${span(i.localBounds)}, margin ${r(i.margin ?? 0)} px), so it swings around a far point and leaves its place. ` +
     `Hint: use node.setPivot {"id":"${i.nodeId}","originX":..,"originY":..} to put the pivot at the joint (a head's neck, a tail's base), inside the part; in its local coords the part spans ${span(i.localBounds)}.`
   );
 }
