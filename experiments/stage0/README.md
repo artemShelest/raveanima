@@ -1,0 +1,96 @@
+# Stage 0: local Ollama scene harness
+
+Harness for [Stage 0 — Baseline and feasibility](../../docs/PRODUCT_VISION.md#0--baseline-and-feasibility-next-implementation-task):
+natural-language prompts go to a local Ollama model, which answers with a plan of typed RaveAnima commands. The
+plan is applied atomically to one in-process editor document, and every step leaves a trace and visual evidence.
+
+## Run
+
+```sh
+npx tsx experiments/stage0/run.ts --model qwen3.5:9b
+npx tsx experiments/stage0/run.ts --model gemma4:31b-it-q4_K_M --vision --steps 1,2
+```
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--model` | required | Installed Ollama model. |
+| `--fixture` | `fixtures/cat.json` | `{ name, document: {width, height, background, fps}, steps: [{id, prompt}] }`. |
+| `--out` | `out/<model>-<timestamp>` | Output directory (`out/` is gitignored). |
+| `--steps` | all | Comma-separated step ids. Steps build on each other, so a later step alone starts from an empty scene. |
+| `--vision` | off | Attach a PNG preview of the current frame to the request. Fails if the model lacks `vision`. |
+| `--think` | off | Ollama `think`. Fails if the model lacks `thinking`. Off by default because it is slow. |
+| `--temperature`, `--seed` | `0`, `42` | Sampling. |
+| `--num-ctx` | `16384` | Context window. Ollama's default is small and truncates silently; the system prompt alone is about 8 kB (`trace.json` records its size). |
+| `--num-predict` | `8192` | Output token cap, so a runaway reply ends as a rejected attempt. |
+| `--attempts` | `3` | Model calls per step. |
+| `--ollama` | `http://127.0.0.1:11434` | Must be a loopback URL. |
+
+## Plan format
+
+Requested with Ollama structured outputs (`format` is a JSON schema):
+
+```json
+{ "steps": [
+  { "command": "node.add", "ref": "cat", "params": { "type": "group", "props": { "name": "Cat" } } },
+  { "command": "node.add", "ref": "tail", "params": { "type": "path", "parent": "$cat", "props": { "name": "Tail" } } },
+  { "command": "keyframe.set", "ref": "", "params": { "nodeId": "$tail", "prop": "transform.rotation", "time": 0 } }
+] }
+```
+
+`ref` binds the `id` a command returns; `""` binds nothing. A string param `"$name"`, at any depth, is replaced by
+the bound id. An unbound ref, a reused ref, or a command outside the allowlist rejects the plan.
+
+The system prompt (written to `system-prompt.txt` per run) is the rules in `context.ts`, the agent primer
+`packages/headless/src/guide.ts`, and the allowlisted commands with params and descriptions taken from the registry.
+The user message is the `doc.inspect` summary, selection, active animation, playhead and the prompt.
+
+## Apply and retry
+
+Each attempt runs its plan with one `historyKey`, so an accepted plan is one undo step. If any step fails, the
+coalesced entry is undone and the harness checks that document, selection and undo stack equal the pre-plan state
+(it aborts the run if not). The error (failing step index, command, message) goes back to the model in the same
+conversation with a request for a corrected full plan, up to `--attempts`. A reply cut off by the token cap is
+not echoed back, so retries do not overflow the context window. A step that exhausts its attempts leaves the
+scene unchanged and the run continues.
+
+## Output
+
+| File | Content |
+| --- | --- |
+| `trace.json` | Run metadata (commit, model, Ollama version and capabilities, options, allowlist). Per step: prompt, user message, attempts (raw reply, thinking, parsed plan, error, wall-clock latency plus Ollama load, prompt-eval and eval ms, prompt and eval token counts, `nearContextLimit`, done reason, applied commands with resolved params and ids; on a failed attempt these were rolled back), scene diff, undo stack, files. Written after every step and on abort, with `error` set if Ollama or rendering failed mid-run. |
+| `<step>.anima`, `<step>.png` | Document after the step and its frame at t = 0. |
+| `<step>-sheet.png` | Contact sheet (keyframe mode) when an animation exists. |
+| `final.anima`, `final.svg`, `final.png` | Final document, reopened and compared with the editor's (`final.reopenedEqual`), plus SVG and PNG at t = 0. |
+| `system-prompt.txt` | Exact system prompt sent. |
+
+The scene diff lists nodes added and removed, changed property paths per kept node, animation settings changes
+and tracks added, removed or changed, keyed `animationId:nodeId:prop`.
+
+## Safety
+
+Model output is untrusted data. It can only name commands from the allowlist in `context.ts` (mutating node and
+animation commands), whose params are validated by the registry. It cannot reach files, shell, network or
+`doc.load`. Image nodes and any `src` are rejected at the plan boundary, because the headless renderer loads image
+sources from files and URLs; rendering also refuses any non-`data:` image source. Inference is local Ollama only: an unreachable server, a missing model or a missing capability stops
+the run with an error, and there is no fallback.
+
+## Baseline
+
+Measured 2026-12-04.
+
+- Node v22.12.0. `npm run build` green: 4 test files, 60 tests, typecheck, player/headless/desktop bundles. The
+  only warnings are SF Pro font-not-found, expected because the fonts are not shipped.
+- ffmpeg present. GPU: NVIDIA RTX 3090, 24 GB.
+- Ollama 0.40.10 with:
+
+| Model | Capabilities | Parameters |
+| --- | --- | --- |
+| `gemma4:31b-it-q4_K_M` | vision, tools, thinking | 30.7B |
+| `qwen3.8:27b` | vision, tools, thinking | 27.3B |
+| `qwen3-coder:30b-a3b-q4_K_M` | tools | 30.5B |
+| `qwen3.5:9b` | vision, tools, thinking | 9.0B |
+| `huihui_ai/qwen3.5-abliterated:9b` | excluded | |
+
+## Results
+
+Recorded by the follow-up run.

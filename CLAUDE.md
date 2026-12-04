@@ -7,6 +7,7 @@ Desktop 2D vector design and animation editor that AI agents can drive. Clean-ro
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): packages, modules, command registry, bridge.
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md): agent-first API, UI style, `anima` internal names, attribution.
 - [docs/PRODUCT_VISION.md](docs/PRODUCT_VISION.md): AI vector cartoon direction, staged experiments.
+- [experiments/stage0/README.md](experiments/stage0/README.md): Stage 0 local Ollama harness and baseline.
 - [README.md](README.md): setup, CLI, MCP, web player. [brand/README.md](brand/README.md): brand assets.
 - [RESEARCH.md](RESEARCH.md): research log. [replica/recon.md](replica/recon.md): Rive recon, feature matrix.
 
