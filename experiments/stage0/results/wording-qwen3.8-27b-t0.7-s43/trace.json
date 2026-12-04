@@ -1,0 +1,1931 @@
+{
+  "startedAt": "2026-12-04T21:46:48.020Z",
+  "commit": "e48c8187288ad20d36819ae891ab30688a78a95d",
+  "fixture": "experiments/stage0/fixtures/cat.json",
+  "model": "qwen3.8:27b",
+  "ollama": {
+    "url": "http://127.0.0.1:11434",
+    "version": "0.40.10",
+    "capabilities": [
+      "completion",
+      "vision",
+      "tools",
+      "thinking"
+    ]
+  },
+  "options": {
+    "temperature": 0.7,
+    "seed": 43,
+    "num_ctx": 16384,
+    "num_predict": 8192,
+    "think": false,
+    "vision": false,
+    "attempts": 3
+  },
+  "allowedCommands": [
+    "node.add",
+    "node.update",
+    "node.updateMany",
+    "node.delete",
+    "node.group",
+    "node.reparent",
+    "node.setPivot",
+    "anim.new",
+    "anim.update",
+    "keyframe.set",
+    "keyframe.delete",
+    "keyframe.setEase",
+    "keyframe.move",
+    "track.delete",
+    "anim.preset"
+  ],
+  "systemPrompt": {
+    "file": "system-prompt.txt",
+    "chars": 10123
+  },
+  "steps": [
+    {
+      "id": "1",
+      "prompt": "A cartoon cat sitting on the floor of a cosy room next to a window.",
+      "ok": true,
+      "context": "Current scene:\n{\"scene\":{\"name\":\"cat\",\"width\":1280,\"height\":720,\"fps\":30,\"background\":\"#f3ead8\",\"nodes\":[],\"animations\":[]},\"selection\":[],\"activeAnimation\":null,\"time\":0}\n\nRequest: A cartoon cat sitting on the floor of a cosy room next to a window.",
+      "attempts": [
+        {
+          "attempt": 1,
+          "raw": "{\"steps\": [\n  {\"command\": \"node.add\", \"ref\": \"room\", \"params\": {\"type\": \"group\", \"props\": {\"name\": \"CozyRoom\"}}},\n  {\"command\": \"node.add\", \"ref\": \"wall\", \"params\": {\"type\": \"rect\", \"parent\": \"$room\", \"props\": {\"name\": \"Wall\", \"width\": 1280, \"height\": 480, \"fill\": \"#e8dcc8\", \"transform\": {\"x\": 640, \"y\": 240}}}},\n  {\"command\": \"node.add\", \"ref\": \"floor\", \"params\": {\"type\": \"rect\", \"parent\": \"$room\", \"props\": {\"name\": \"Floor\", \"width\": 1280, \"height\": 240, \"fill\": \"#c9a876\", \"transform\": {\"x\": 640, \"y\": 600}}}},\n  {\"command\": \"node.add\", \"ref\": \"window\", \"params\": {\"type\": \"group\", \"parent\": \"$room\", \"props\": {\"name\": \"Window\"}}},\n  {\"command\": \"node.add\", \"ref\": \"sky\", \"params\": {\"type\": \"rect\", \"parent\": \"$window\", \"props\": {\"name\": \"Sky\", \"width\": 260, \"height\": 200, \"fill\": \"#a8d8ea\", \"transform\": {\"x\": 960, \"y\": 180}}}},\n  {\"command\": \"node.add\", \"ref\": \"frame\", \"params\": {\"type\": \"rect\", \"parent\": \"$window\", \"props\": {\"name\": \"Frame\", \"width\": 280, \"height\": 220, \"fill\": null, \"stroke\": {\"paint\": \"#ffffff\", \"width\": 20}, \"transform\": {\"x\": 960, \"y\": 180}}}},\n  {\"command\": \"node.add\", \"ref\": \"curtain\", \"params\": {\"type\": \"rect\", \"parent\": \"$room\", \"props\": {\"name\": \"Curtain\", \"width\": 60, \"height\": 240, \"fill\": \"#d4a5c9\", \"transform\": {\"x\": 840, \"y\": 180}}}},\n  {\"command\": \"node.add\", \"ref\": \"cat\", \"params\": {\"type\": \"group\", \"props\": {\"name\": \"Cat\"}}},\n  {\"command\": \"node.add\", \"ref\": \"body\", \"params\": {\"type\": \"ellipse\", \"parent\": \"$cat\", \"props\": {\"name\": \"Body\", \"width\": 140, \"height\": 120, \"fill\": \"#f4a460\", \"transform\": {\"x\": 400, \"y\": 560}}}},\n  {\"command\": \"node.add\", \"ref\": \"head\", \"params\": {\"type\": \"group\", \"parent\": \"$cat\", \"props\": {\"name\": \"Head\"}}},\n  {\"command\": \"node.add\", \"ref\": \"headShape\", \"params\": {\"type\": \"ellipse\", \"parent\": \"$head\", \"props\": {\"name\": \"HeadShape\", \"width\": 100, \"height\": 90, \"fill\": \"#f4a460\", \"transform\": {\"x\": 400, \"y\": 470}}}},\n  {\"command\": \"node.add\", \"ref\": \"earL\", \"params\": {\"type\": \"polygon\", \"parent\": \"$head\", \"props\": {\"name\": \"EarL\", \"radius\": 20, \"sides\": 3, \"fill\": \"#f4a460\", \"transform\": {\"x\": 370, \"y\": 430, \"rotation\": -15}}}},\n  {\"command\": \"node.add\", \"ref\": \"earR\", \"params\": {\"type\": \"polygon\", \"parent\": \"$head\", \"props\": {\"name\": \"EarR\", \"radius\": 20, \"sides\": 3, \"fill\": \"#f4a460\", \"transform\": {\"x\": 430, \"y\": 430, \"rotation\": 15}}}},\n  {\"command\": \"node.add\", \"ref\": \"eyeL\", \"params\": {\"type\": \"ellipse\", \"parent\": \"$head\", \"props\": {\"name\": \"EyeL\", \"width\": 12, \"height\": 16, \"fill\": \"#333333\", \"transform\": {\"x\": 380, \"y\": 465}}}},\n  {\"command\": \"node.add\", \"ref\": \"eyeR\", \"params\": {\"type\": \"ellipse\", \"parent\": \"$head\", \"props\": {\"name\": \"EyeR\", \"width\": 12, \"height\": 16, \"fill\": \"#333333\", \"transform\": {\"x\": 420, \"y\": 465}}}},\n  {\"command\": \"node.add\", \"ref\": \"nose\", \"params\": {\"type\": \"ellipse\", \"parent\": \"$head\", \"props\": {\"name\": \"Nose\", \"width\": 8, \"height\": 6, \"fill\": \"#ff6b6b\", \"transform\": {\"x\": 400, \"y\": 480}}}},\n  {\"command\": \"node.add\", \"ref\": \"legs\", \"params\": {\"type\": \"group\", \"parent\": \"$cat\", \"props\": {\"name\": \"Legs\"}}},\n  {\"command\": \"node.add\", \"ref\": \"legL\", \"params\": {\"type\": \"rect\", \"parent\": \"$legs\", \"props\": {\"name\": \"LegL\", \"width\": 24, \"height\": 50, \"fill\": \"#f4a460\", \"cornerRadius\": 12, \"transform\": {\"x\": 380, \"y\": 620}}}},\n  {\"command\": \"node.add\", \"ref\": \"legR\", \"params\": {\"type\": \"rect\", \"parent\": \"$legs\", \"props\": {\"name\": \"LegR\", \"width\": 24, \"height\": 50, \"fill\": \"#f4a460\", \"cornerRadius\": 12, \"transform\": {\"x\": 420, \"y\": 620}}}},\n  {\"command\": \"node.add\", \"ref\": \"tail\", \"params\": {\"type\": \"path\", \"parent\": \"$cat\", \"props\": {\"name\": \"Tail\", \"points\": [{\"x\": 0, \"y\": 0}, {\"x\": 30, \"y\": -20, \"inX\": -10, \"inY\": 10}, {\"x\": 50, \"y\": -40, \"inX\": -10, \"inY\": 10}, {\"x\": 40, \"y\": -60, \"inX\": 10, \"inY\": -10}], \"closed\": false, \"stroke\": {\"paint\": \"#f4a460\", \"width\": 14, \"cap\": \"round\"}, \"transform\": {\"x\": 460, \"y\": 580}}}}\n] }",
+          "latencyMs": 16230,
+          "loadMs": 1,
+          "promptEvalMs": 91,
+          "evalMs": 15601,
+          "promptTokens": 2783,
+          "evalTokens": 1637,
+          "doneReason": "stop",
+          "plan": {
+            "steps": [
+              {
+                "command": "node.add",
+                "ref": "room",
+                "params": {
+                  "type": "group",
+                  "props": {
+                    "name": "CozyRoom"
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "wall",
+                "params": {
+                  "type": "rect",
+                  "parent": "$room",
+                  "props": {
+                    "name": "Wall",
+                    "width": 1280,
+                    "height": 480,
+                    "fill": "#e8dcc8",
+                    "transform": {
+                      "x": 640,
+                      "y": 240
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "floor",
+                "params": {
+                  "type": "rect",
+                  "parent": "$room",
+                  "props": {
+                    "name": "Floor",
+                    "width": 1280,
+                    "height": 240,
+                    "fill": "#c9a876",
+                    "transform": {
+                      "x": 640,
+                      "y": 600
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "window",
+                "params": {
+                  "type": "group",
+                  "parent": "$room",
+                  "props": {
+                    "name": "Window"
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "sky",
+                "params": {
+                  "type": "rect",
+                  "parent": "$window",
+                  "props": {
+                    "name": "Sky",
+                    "width": 260,
+                    "height": 200,
+                    "fill": "#a8d8ea",
+                    "transform": {
+                      "x": 960,
+                      "y": 180
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "frame",
+                "params": {
+                  "type": "rect",
+                  "parent": "$window",
+                  "props": {
+                    "name": "Frame",
+                    "width": 280,
+                    "height": 220,
+                    "fill": null,
+                    "stroke": {
+                      "paint": "#ffffff",
+                      "width": 20
+                    },
+                    "transform": {
+                      "x": 960,
+                      "y": 180
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "curtain",
+                "params": {
+                  "type": "rect",
+                  "parent": "$room",
+                  "props": {
+                    "name": "Curtain",
+                    "width": 60,
+                    "height": 240,
+                    "fill": "#d4a5c9",
+                    "transform": {
+                      "x": 840,
+                      "y": 180
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "cat",
+                "params": {
+                  "type": "group",
+                  "props": {
+                    "name": "Cat"
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "body",
+                "params": {
+                  "type": "ellipse",
+                  "parent": "$cat",
+                  "props": {
+                    "name": "Body",
+                    "width": 140,
+                    "height": 120,
+                    "fill": "#f4a460",
+                    "transform": {
+                      "x": 400,
+                      "y": 560
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "head",
+                "params": {
+                  "type": "group",
+                  "parent": "$cat",
+                  "props": {
+                    "name": "Head"
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "headShape",
+                "params": {
+                  "type": "ellipse",
+                  "parent": "$head",
+                  "props": {
+                    "name": "HeadShape",
+                    "width": 100,
+                    "height": 90,
+                    "fill": "#f4a460",
+                    "transform": {
+                      "x": 400,
+                      "y": 470
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "earL",
+                "params": {
+                  "type": "polygon",
+                  "parent": "$head",
+                  "props": {
+                    "name": "EarL",
+                    "radius": 20,
+                    "sides": 3,
+                    "fill": "#f4a460",
+                    "transform": {
+                      "x": 370,
+                      "y": 430,
+                      "rotation": -15
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "earR",
+                "params": {
+                  "type": "polygon",
+                  "parent": "$head",
+                  "props": {
+                    "name": "EarR",
+                    "radius": 20,
+                    "sides": 3,
+                    "fill": "#f4a460",
+                    "transform": {
+                      "x": 430,
+                      "y": 430,
+                      "rotation": 15
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "eyeL",
+                "params": {
+                  "type": "ellipse",
+                  "parent": "$head",
+                  "props": {
+                    "name": "EyeL",
+                    "width": 12,
+                    "height": 16,
+                    "fill": "#333333",
+                    "transform": {
+                      "x": 380,
+                      "y": 465
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "eyeR",
+                "params": {
+                  "type": "ellipse",
+                  "parent": "$head",
+                  "props": {
+                    "name": "EyeR",
+                    "width": 12,
+                    "height": 16,
+                    "fill": "#333333",
+                    "transform": {
+                      "x": 420,
+                      "y": 465
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "nose",
+                "params": {
+                  "type": "ellipse",
+                  "parent": "$head",
+                  "props": {
+                    "name": "Nose",
+                    "width": 8,
+                    "height": 6,
+                    "fill": "#ff6b6b",
+                    "transform": {
+                      "x": 400,
+                      "y": 480
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "legs",
+                "params": {
+                  "type": "group",
+                  "parent": "$cat",
+                  "props": {
+                    "name": "Legs"
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "legL",
+                "params": {
+                  "type": "rect",
+                  "parent": "$legs",
+                  "props": {
+                    "name": "LegL",
+                    "width": 24,
+                    "height": 50,
+                    "fill": "#f4a460",
+                    "cornerRadius": 12,
+                    "transform": {
+                      "x": 380,
+                      "y": 620
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "legR",
+                "params": {
+                  "type": "rect",
+                  "parent": "$legs",
+                  "props": {
+                    "name": "LegR",
+                    "width": 24,
+                    "height": 50,
+                    "fill": "#f4a460",
+                    "cornerRadius": 12,
+                    "transform": {
+                      "x": 420,
+                      "y": 620
+                    }
+                  }
+                }
+              },
+              {
+                "command": "node.add",
+                "ref": "tail",
+                "params": {
+                  "type": "path",
+                  "parent": "$cat",
+                  "props": {
+                    "name": "Tail",
+                    "points": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 30,
+                        "y": -20,
+                        "inX": -10,
+                        "inY": 10
+                      },
+                      {
+                        "x": 50,
+                        "y": -40,
+                        "inX": -10,
+                        "inY": 10
+                      },
+                      {
+                        "x": 40,
+                        "y": -60,
+                        "inX": 10,
+                        "inY": -10
+                      }
+                    ],
+                    "closed": false,
+                    "stroke": {
+                      "paint": "#f4a460",
+                      "width": 14,
+                      "cap": "round"
+                    },
+                    "transform": {
+                      "x": 460,
+                      "y": 580
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "applied": [
+            {
+              "index": 0,
+              "command": "node.add",
+              "ref": "room",
+              "params": {
+                "type": "group",
+                "props": {
+                  "name": "CozyRoom"
+                }
+              },
+              "id": "n1"
+            },
+            {
+              "index": 1,
+              "command": "node.add",
+              "ref": "wall",
+              "params": {
+                "type": "rect",
+                "parent": "n1",
+                "props": {
+                  "name": "Wall",
+                  "width": 1280,
+                  "height": 480,
+                  "fill": "#e8dcc8",
+                  "transform": {
+                    "x": 640,
+                    "y": 240
+                  }
+                }
+              },
+              "id": "n2"
+            },
+            {
+              "index": 2,
+              "command": "node.add",
+              "ref": "floor",
+              "params": {
+                "type": "rect",
+                "parent": "n1",
+                "props": {
+                  "name": "Floor",
+                  "width": 1280,
+                  "height": 240,
+                  "fill": "#c9a876",
+                  "transform": {
+                    "x": 640,
+                    "y": 600
+                  }
+                }
+              },
+              "id": "n3"
+            },
+            {
+              "index": 3,
+              "command": "node.add",
+              "ref": "window",
+              "params": {
+                "type": "group",
+                "parent": "n1",
+                "props": {
+                  "name": "Window"
+                }
+              },
+              "id": "n4"
+            },
+            {
+              "index": 4,
+              "command": "node.add",
+              "ref": "sky",
+              "params": {
+                "type": "rect",
+                "parent": "n4",
+                "props": {
+                  "name": "Sky",
+                  "width": 260,
+                  "height": 200,
+                  "fill": "#a8d8ea",
+                  "transform": {
+                    "x": 960,
+                    "y": 180
+                  }
+                }
+              },
+              "id": "n5"
+            },
+            {
+              "index": 5,
+              "command": "node.add",
+              "ref": "frame",
+              "params": {
+                "type": "rect",
+                "parent": "n4",
+                "props": {
+                  "name": "Frame",
+                  "width": 280,
+                  "height": 220,
+                  "fill": null,
+                  "stroke": {
+                    "paint": "#ffffff",
+                    "width": 20
+                  },
+                  "transform": {
+                    "x": 960,
+                    "y": 180
+                  }
+                }
+              },
+              "id": "n6"
+            },
+            {
+              "index": 6,
+              "command": "node.add",
+              "ref": "curtain",
+              "params": {
+                "type": "rect",
+                "parent": "n1",
+                "props": {
+                  "name": "Curtain",
+                  "width": 60,
+                  "height": 240,
+                  "fill": "#d4a5c9",
+                  "transform": {
+                    "x": 840,
+                    "y": 180
+                  }
+                }
+              },
+              "id": "n7"
+            },
+            {
+              "index": 7,
+              "command": "node.add",
+              "ref": "cat",
+              "params": {
+                "type": "group",
+                "props": {
+                  "name": "Cat"
+                }
+              },
+              "id": "n8"
+            },
+            {
+              "index": 8,
+              "command": "node.add",
+              "ref": "body",
+              "params": {
+                "type": "ellipse",
+                "parent": "n8",
+                "props": {
+                  "name": "Body",
+                  "width": 140,
+                  "height": 120,
+                  "fill": "#f4a460",
+                  "transform": {
+                    "x": 400,
+                    "y": 560
+                  }
+                }
+              },
+              "id": "n9"
+            },
+            {
+              "index": 9,
+              "command": "node.add",
+              "ref": "head",
+              "params": {
+                "type": "group",
+                "parent": "n8",
+                "props": {
+                  "name": "Head"
+                }
+              },
+              "id": "n10"
+            },
+            {
+              "index": 10,
+              "command": "node.add",
+              "ref": "headShape",
+              "params": {
+                "type": "ellipse",
+                "parent": "n10",
+                "props": {
+                  "name": "HeadShape",
+                  "width": 100,
+                  "height": 90,
+                  "fill": "#f4a460",
+                  "transform": {
+                    "x": 400,
+                    "y": 470
+                  }
+                }
+              },
+              "id": "n11"
+            },
+            {
+              "index": 11,
+              "command": "node.add",
+              "ref": "earL",
+              "params": {
+                "type": "polygon",
+                "parent": "n10",
+                "props": {
+                  "name": "EarL",
+                  "radius": 20,
+                  "sides": 3,
+                  "fill": "#f4a460",
+                  "transform": {
+                    "x": 370,
+                    "y": 430,
+                    "rotation": -15
+                  }
+                }
+              },
+              "id": "n12"
+            },
+            {
+              "index": 12,
+              "command": "node.add",
+              "ref": "earR",
+              "params": {
+                "type": "polygon",
+                "parent": "n10",
+                "props": {
+                  "name": "EarR",
+                  "radius": 20,
+                  "sides": 3,
+                  "fill": "#f4a460",
+                  "transform": {
+                    "x": 430,
+                    "y": 430,
+                    "rotation": 15
+                  }
+                }
+              },
+              "id": "n13"
+            },
+            {
+              "index": 13,
+              "command": "node.add",
+              "ref": "eyeL",
+              "params": {
+                "type": "ellipse",
+                "parent": "n10",
+                "props": {
+                  "name": "EyeL",
+                  "width": 12,
+                  "height": 16,
+                  "fill": "#333333",
+                  "transform": {
+                    "x": 380,
+                    "y": 465
+                  }
+                }
+              },
+              "id": "n14"
+            },
+            {
+              "index": 14,
+              "command": "node.add",
+              "ref": "eyeR",
+              "params": {
+                "type": "ellipse",
+                "parent": "n10",
+                "props": {
+                  "name": "EyeR",
+                  "width": 12,
+                  "height": 16,
+                  "fill": "#333333",
+                  "transform": {
+                    "x": 420,
+                    "y": 465
+                  }
+                }
+              },
+              "id": "n15"
+            },
+            {
+              "index": 15,
+              "command": "node.add",
+              "ref": "nose",
+              "params": {
+                "type": "ellipse",
+                "parent": "n10",
+                "props": {
+                  "name": "Nose",
+                  "width": 8,
+                  "height": 6,
+                  "fill": "#ff6b6b",
+                  "transform": {
+                    "x": 400,
+                    "y": 480
+                  }
+                }
+              },
+              "id": "n16"
+            },
+            {
+              "index": 16,
+              "command": "node.add",
+              "ref": "legs",
+              "params": {
+                "type": "group",
+                "parent": "n8",
+                "props": {
+                  "name": "Legs"
+                }
+              },
+              "id": "n17"
+            },
+            {
+              "index": 17,
+              "command": "node.add",
+              "ref": "legL",
+              "params": {
+                "type": "rect",
+                "parent": "n17",
+                "props": {
+                  "name": "LegL",
+                  "width": 24,
+                  "height": 50,
+                  "fill": "#f4a460",
+                  "cornerRadius": 12,
+                  "transform": {
+                    "x": 380,
+                    "y": 620
+                  }
+                }
+              },
+              "id": "n18"
+            },
+            {
+              "index": 18,
+              "command": "node.add",
+              "ref": "legR",
+              "params": {
+                "type": "rect",
+                "parent": "n17",
+                "props": {
+                  "name": "LegR",
+                  "width": 24,
+                  "height": 50,
+                  "fill": "#f4a460",
+                  "cornerRadius": 12,
+                  "transform": {
+                    "x": 420,
+                    "y": 620
+                  }
+                }
+              },
+              "id": "n19"
+            },
+            {
+              "index": 19,
+              "command": "node.add",
+              "ref": "tail",
+              "params": {
+                "type": "path",
+                "parent": "n8",
+                "props": {
+                  "name": "Tail",
+                  "points": [
+                    {
+                      "x": 0,
+                      "y": 0
+                    },
+                    {
+                      "x": 30,
+                      "y": -20,
+                      "inX": -10,
+                      "inY": 10
+                    },
+                    {
+                      "x": 50,
+                      "y": -40,
+                      "inX": -10,
+                      "inY": 10
+                    },
+                    {
+                      "x": 40,
+                      "y": -60,
+                      "inX": 10,
+                      "inY": -10
+                    }
+                  ],
+                  "closed": false,
+                  "stroke": {
+                    "paint": "#f4a460",
+                    "width": 14,
+                    "cap": "round"
+                  },
+                  "transform": {
+                    "x": 460,
+                    "y": 580
+                  }
+                }
+              },
+              "id": "n20"
+            }
+          ],
+          "nearContextLimit": false
+        }
+      ],
+      "applied": [
+        {
+          "index": 0,
+          "command": "node.add",
+          "ref": "room",
+          "params": {
+            "type": "group",
+            "props": {
+              "name": "CozyRoom"
+            }
+          },
+          "id": "n1"
+        },
+        {
+          "index": 1,
+          "command": "node.add",
+          "ref": "wall",
+          "params": {
+            "type": "rect",
+            "parent": "n1",
+            "props": {
+              "name": "Wall",
+              "width": 1280,
+              "height": 480,
+              "fill": "#e8dcc8",
+              "transform": {
+                "x": 640,
+                "y": 240
+              }
+            }
+          },
+          "id": "n2"
+        },
+        {
+          "index": 2,
+          "command": "node.add",
+          "ref": "floor",
+          "params": {
+            "type": "rect",
+            "parent": "n1",
+            "props": {
+              "name": "Floor",
+              "width": 1280,
+              "height": 240,
+              "fill": "#c9a876",
+              "transform": {
+                "x": 640,
+                "y": 600
+              }
+            }
+          },
+          "id": "n3"
+        },
+        {
+          "index": 3,
+          "command": "node.add",
+          "ref": "window",
+          "params": {
+            "type": "group",
+            "parent": "n1",
+            "props": {
+              "name": "Window"
+            }
+          },
+          "id": "n4"
+        },
+        {
+          "index": 4,
+          "command": "node.add",
+          "ref": "sky",
+          "params": {
+            "type": "rect",
+            "parent": "n4",
+            "props": {
+              "name": "Sky",
+              "width": 260,
+              "height": 200,
+              "fill": "#a8d8ea",
+              "transform": {
+                "x": 960,
+                "y": 180
+              }
+            }
+          },
+          "id": "n5"
+        },
+        {
+          "index": 5,
+          "command": "node.add",
+          "ref": "frame",
+          "params": {
+            "type": "rect",
+            "parent": "n4",
+            "props": {
+              "name": "Frame",
+              "width": 280,
+              "height": 220,
+              "fill": null,
+              "stroke": {
+                "paint": "#ffffff",
+                "width": 20
+              },
+              "transform": {
+                "x": 960,
+                "y": 180
+              }
+            }
+          },
+          "id": "n6"
+        },
+        {
+          "index": 6,
+          "command": "node.add",
+          "ref": "curtain",
+          "params": {
+            "type": "rect",
+            "parent": "n1",
+            "props": {
+              "name": "Curtain",
+              "width": 60,
+              "height": 240,
+              "fill": "#d4a5c9",
+              "transform": {
+                "x": 840,
+                "y": 180
+              }
+            }
+          },
+          "id": "n7"
+        },
+        {
+          "index": 7,
+          "command": "node.add",
+          "ref": "cat",
+          "params": {
+            "type": "group",
+            "props": {
+              "name": "Cat"
+            }
+          },
+          "id": "n8"
+        },
+        {
+          "index": 8,
+          "command": "node.add",
+          "ref": "body",
+          "params": {
+            "type": "ellipse",
+            "parent": "n8",
+            "props": {
+              "name": "Body",
+              "width": 140,
+              "height": 120,
+              "fill": "#f4a460",
+              "transform": {
+                "x": 400,
+                "y": 560
+              }
+            }
+          },
+          "id": "n9"
+        },
+        {
+          "index": 9,
+          "command": "node.add",
+          "ref": "head",
+          "params": {
+            "type": "group",
+            "parent": "n8",
+            "props": {
+              "name": "Head"
+            }
+          },
+          "id": "n10"
+        },
+        {
+          "index": 10,
+          "command": "node.add",
+          "ref": "headShape",
+          "params": {
+            "type": "ellipse",
+            "parent": "n10",
+            "props": {
+              "name": "HeadShape",
+              "width": 100,
+              "height": 90,
+              "fill": "#f4a460",
+              "transform": {
+                "x": 400,
+                "y": 470
+              }
+            }
+          },
+          "id": "n11"
+        },
+        {
+          "index": 11,
+          "command": "node.add",
+          "ref": "earL",
+          "params": {
+            "type": "polygon",
+            "parent": "n10",
+            "props": {
+              "name": "EarL",
+              "radius": 20,
+              "sides": 3,
+              "fill": "#f4a460",
+              "transform": {
+                "x": 370,
+                "y": 430,
+                "rotation": -15
+              }
+            }
+          },
+          "id": "n12"
+        },
+        {
+          "index": 12,
+          "command": "node.add",
+          "ref": "earR",
+          "params": {
+            "type": "polygon",
+            "parent": "n10",
+            "props": {
+              "name": "EarR",
+              "radius": 20,
+              "sides": 3,
+              "fill": "#f4a460",
+              "transform": {
+                "x": 430,
+                "y": 430,
+                "rotation": 15
+              }
+            }
+          },
+          "id": "n13"
+        },
+        {
+          "index": 13,
+          "command": "node.add",
+          "ref": "eyeL",
+          "params": {
+            "type": "ellipse",
+            "parent": "n10",
+            "props": {
+              "name": "EyeL",
+              "width": 12,
+              "height": 16,
+              "fill": "#333333",
+              "transform": {
+                "x": 380,
+                "y": 465
+              }
+            }
+          },
+          "id": "n14"
+        },
+        {
+          "index": 14,
+          "command": "node.add",
+          "ref": "eyeR",
+          "params": {
+            "type": "ellipse",
+            "parent": "n10",
+            "props": {
+              "name": "EyeR",
+              "width": 12,
+              "height": 16,
+              "fill": "#333333",
+              "transform": {
+                "x": 420,
+                "y": 465
+              }
+            }
+          },
+          "id": "n15"
+        },
+        {
+          "index": 15,
+          "command": "node.add",
+          "ref": "nose",
+          "params": {
+            "type": "ellipse",
+            "parent": "n10",
+            "props": {
+              "name": "Nose",
+              "width": 8,
+              "height": 6,
+              "fill": "#ff6b6b",
+              "transform": {
+                "x": 400,
+                "y": 480
+              }
+            }
+          },
+          "id": "n16"
+        },
+        {
+          "index": 16,
+          "command": "node.add",
+          "ref": "legs",
+          "params": {
+            "type": "group",
+            "parent": "n8",
+            "props": {
+              "name": "Legs"
+            }
+          },
+          "id": "n17"
+        },
+        {
+          "index": 17,
+          "command": "node.add",
+          "ref": "legL",
+          "params": {
+            "type": "rect",
+            "parent": "n17",
+            "props": {
+              "name": "LegL",
+              "width": 24,
+              "height": 50,
+              "fill": "#f4a460",
+              "cornerRadius": 12,
+              "transform": {
+                "x": 380,
+                "y": 620
+              }
+            }
+          },
+          "id": "n18"
+        },
+        {
+          "index": 18,
+          "command": "node.add",
+          "ref": "legR",
+          "params": {
+            "type": "rect",
+            "parent": "n17",
+            "props": {
+              "name": "LegR",
+              "width": 24,
+              "height": 50,
+              "fill": "#f4a460",
+              "cornerRadius": 12,
+              "transform": {
+                "x": 420,
+                "y": 620
+              }
+            }
+          },
+          "id": "n19"
+        },
+        {
+          "index": 19,
+          "command": "node.add",
+          "ref": "tail",
+          "params": {
+            "type": "path",
+            "parent": "n8",
+            "props": {
+              "name": "Tail",
+              "points": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 30,
+                  "y": -20,
+                  "inX": -10,
+                  "inY": 10
+                },
+                {
+                  "x": 50,
+                  "y": -40,
+                  "inX": -10,
+                  "inY": 10
+                },
+                {
+                  "x": 40,
+                  "y": -60,
+                  "inX": 10,
+                  "inY": -10
+                }
+              ],
+              "closed": false,
+              "stroke": {
+                "paint": "#f4a460",
+                "width": 14,
+                "cap": "round"
+              },
+              "transform": {
+                "x": 460,
+                "y": 580
+              }
+            }
+          },
+          "id": "n20"
+        }
+      ],
+      "diff": {
+        "doc": [
+          "root",
+          "seq"
+        ],
+        "nodes": {
+          "added": [
+            {
+              "id": "n1",
+              "name": "CozyRoom",
+              "type": "group"
+            },
+            {
+              "id": "n10",
+              "name": "Head",
+              "type": "group"
+            },
+            {
+              "id": "n11",
+              "name": "HeadShape",
+              "type": "ellipse"
+            },
+            {
+              "id": "n12",
+              "name": "EarL",
+              "type": "polygon"
+            },
+            {
+              "id": "n13",
+              "name": "EarR",
+              "type": "polygon"
+            },
+            {
+              "id": "n14",
+              "name": "EyeL",
+              "type": "ellipse"
+            },
+            {
+              "id": "n15",
+              "name": "EyeR",
+              "type": "ellipse"
+            },
+            {
+              "id": "n16",
+              "name": "Nose",
+              "type": "ellipse"
+            },
+            {
+              "id": "n17",
+              "name": "Legs",
+              "type": "group"
+            },
+            {
+              "id": "n18",
+              "name": "LegL",
+              "type": "rect"
+            },
+            {
+              "id": "n19",
+              "name": "LegR",
+              "type": "rect"
+            },
+            {
+              "id": "n2",
+              "name": "Wall",
+              "type": "rect"
+            },
+            {
+              "id": "n20",
+              "name": "Tail",
+              "type": "path"
+            },
+            {
+              "id": "n3",
+              "name": "Floor",
+              "type": "rect"
+            },
+            {
+              "id": "n4",
+              "name": "Window",
+              "type": "group"
+            },
+            {
+              "id": "n5",
+              "name": "Sky",
+              "type": "rect"
+            },
+            {
+              "id": "n6",
+              "name": "Frame",
+              "type": "rect"
+            },
+            {
+              "id": "n7",
+              "name": "Curtain",
+              "type": "rect"
+            },
+            {
+              "id": "n8",
+              "name": "Cat",
+              "type": "group"
+            },
+            {
+              "id": "n9",
+              "name": "Body",
+              "type": "ellipse"
+            }
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "animations": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "tracks": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "undoSteps": [
+        "Add shape"
+      ],
+      "files": [
+        "1.anima",
+        "1.png"
+      ]
+    },
+    {
+      "id": "2",
+      "prompt": "Make the cat wag its tail.",
+      "ok": true,
+      "context": "Current scene:\n{\"scene\":{\"name\":\"cat\",\"width\":1280,\"height\":720,\"fps\":30,\"background\":\"#f3ead8\",\"nodes\":[{\"id\":\"n1\",\"type\":\"group\",\"name\":\"CozyRoom\",\"depth\":0,\"parent\":null,\"visible\":true,\"bounds\":{\"x\":0,\"y\":0,\"width\":1280,\"height\":720},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n2\",\"type\":\"rect\",\"name\":\"Wall\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":0,\"y\":0,\"width\":1280,\"height\":480},\"transform\":{\"x\":640,\"y\":240,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n3\",\"type\":\"rect\",\"name\":\"Floor\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":0,\"y\":480,\"width\":1280,\"height\":240},\"transform\":{\"x\":640,\"y\":600,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n4\",\"type\":\"group\",\"name\":\"Window\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":820,\"y\":70,\"width\":280,\"height\":220},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n5\",\"type\":\"rect\",\"name\":\"Sky\",\"depth\":2,\"parent\":\"n4\",\"visible\":true,\"bounds\":{\"x\":830,\"y\":80,\"width\":260,\"height\":200},\"transform\":{\"x\":960,\"y\":180,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n6\",\"type\":\"rect\",\"name\":\"Frame\",\"depth\":2,\"parent\":\"n4\",\"visible\":true,\"bounds\":{\"x\":820,\"y\":70,\"width\":280,\"height\":220},\"transform\":{\"x\":960,\"y\":180,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n7\",\"type\":\"rect\",\"name\":\"Curtain\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":810,\"y\":60,\"width\":60,\"height\":240},\"transform\":{\"x\":840,\"y\":180,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n8\",\"type\":\"group\",\"name\":\"Cat\",\"depth\":0,\"parent\":null,\"visible\":true,\"bounds\":{\"x\":330,\"y\":410.7,\"width\":180,\"height\":234.3},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n9\",\"type\":\"ellipse\",\"name\":\"Body\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":330,\"y\":500,\"width\":140,\"height\":120},\"transform\":{\"x\":400,\"y\":560,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n10\",\"type\":\"group\",\"name\":\"Head\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":350,\"y\":410.7,\"width\":100,\"height\":104.3},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n11\",\"type\":\"ellipse\",\"name\":\"HeadShape\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":350,\"y\":425,\"width\":100,\"height\":90},\"transform\":{\"x\":400,\"y\":470,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n12\",\"type\":\"polygon\",\"name\":\"EarL\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":355.9,\"y\":410.7,\"width\":33.5,\"height\":33.5},\"transform\":{\"x\":370,\"y\":430,\"rotation\":-15,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n13\",\"type\":\"polygon\",\"name\":\"EarR\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":410.7,\"y\":410.7,\"width\":33.5,\"height\":33.5},\"transform\":{\"x\":430,\"y\":430,\"rotation\":15,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n14\",\"type\":\"ellipse\",\"name\":\"EyeL\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":374,\"y\":457,\"width\":12,\"height\":16},\"transform\":{\"x\":380,\"y\":465,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n15\",\"type\":\"ellipse\",\"name\":\"EyeR\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":414,\"y\":457,\"width\":12,\"height\":16},\"transform\":{\"x\":420,\"y\":465,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n16\",\"type\":\"ellipse\",\"name\":\"Nose\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":396,\"y\":477,\"width\":8,\"height\":6},\"transform\":{\"x\":400,\"y\":480,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n17\",\"type\":\"group\",\"name\":\"Legs\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":368,\"y\":595,\"width\":64,\"height\":50},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n18\",\"type\":\"rect\",\"name\":\"LegL\",\"depth\":2,\"parent\":\"n17\",\"visible\":true,\"bounds\":{\"x\":368,\"y\":595,\"width\":24,\"height\":50},\"transform\":{\"x\":380,\"y\":620,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n19\",\"type\":\"rect\",\"name\":\"LegR\",\"depth\":2,\"parent\":\"n17\",\"visible\":true,\"bounds\":{\"x\":408,\"y\":595,\"width\":24,\"height\":50},\"transform\":{\"x\":420,\"y\":620,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n20\",\"type\":\"path\",\"name\":\"Tail\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":460,\"y\":518,\"width\":50,\"height\":62},\"transform\":{\"x\":460,\"y\":580,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}}],\"animations\":[]},\"selection\":[\"n20\"],\"activeAnimation\":null,\"time\":0}\n\nRequest: Make the cat wag its tail.",
+      "attempts": [
+        {
+          "attempt": 1,
+          "raw": "{\"steps\": [{\"command\": \"node.setPivot\", \"ref\": \"\", \"params\": {\"id\": \"n20\", \"originX\": 0, \"originY\": 62}}, {\"command\": \"anim.new\", \"ref\": \"wag\", \"params\": {\"name\": \"TailWag\", \"duration\": 1, \"loop\": \"loop\"}}, {\"command\": \"keyframe.set\", \"ref\": \"\", \"params\": {\"nodeId\": \"n20\", \"prop\": \"transform.rotation\", \"time\": 0, \"value\": 0, \"ease\": \"easeInOut\", \"animation\": \"$wag\"}}, {\"command\": \"keyframe.set\", \"ref\": \"\", \"params\": {\"nodeId\": \"n20\", \"prop\": \"transform.rotation\", \"time\": 0.25, \"value\": 12, \"ease\": \"easeInOut\", \"animation\": \"$wag\"}}, {\"command\": \"keyframe.set\", \"ref\": \"\", \"params\": {\"nodeId\": \"n20\", \"prop\": \"transform.rotation\", \"time\": 0.5, \"value\": 0, \"ease\": \"easeInOut\", \"animation\": \"$wag\"}}, {\"command\": \"keyframe.set\", \"ref\": \"\", \"params\": {\"nodeId\": \"n20\", \"prop\": \"transform.rotation\", \"time\": 0.75, \"value\": -12, \"ease\": \"easeInOut\", \"animation\": \"$wag\"}}, {\"command\": \"keyframe.set\", \"ref\": \"\", \"params\": {\"nodeId\": \"n20\", \"prop\": \"transform.rotation\", \"time\": 1, \"value\": 0, \"ease\": \"easeInOut\", \"animation\": \"$wag\"}}]}",
+          "latencyMs": 5307,
+          "loadMs": 1,
+          "promptEvalMs": 1726,
+          "evalMs": 3562,
+          "promptTokens": 4599,
+          "evalTokens": 381,
+          "doneReason": "stop",
+          "plan": {
+            "steps": [
+              {
+                "command": "node.setPivot",
+                "params": {
+                  "id": "n20",
+                  "originX": 0,
+                  "originY": 62
+                }
+              },
+              {
+                "command": "anim.new",
+                "ref": "wag",
+                "params": {
+                  "name": "TailWag",
+                  "duration": 1,
+                  "loop": "loop"
+                }
+              },
+              {
+                "command": "keyframe.set",
+                "params": {
+                  "nodeId": "n20",
+                  "prop": "transform.rotation",
+                  "time": 0,
+                  "value": 0,
+                  "ease": "easeInOut",
+                  "animation": "$wag"
+                }
+              },
+              {
+                "command": "keyframe.set",
+                "params": {
+                  "nodeId": "n20",
+                  "prop": "transform.rotation",
+                  "time": 0.25,
+                  "value": 12,
+                  "ease": "easeInOut",
+                  "animation": "$wag"
+                }
+              },
+              {
+                "command": "keyframe.set",
+                "params": {
+                  "nodeId": "n20",
+                  "prop": "transform.rotation",
+                  "time": 0.5,
+                  "value": 0,
+                  "ease": "easeInOut",
+                  "animation": "$wag"
+                }
+              },
+              {
+                "command": "keyframe.set",
+                "params": {
+                  "nodeId": "n20",
+                  "prop": "transform.rotation",
+                  "time": 0.75,
+                  "value": -12,
+                  "ease": "easeInOut",
+                  "animation": "$wag"
+                }
+              },
+              {
+                "command": "keyframe.set",
+                "params": {
+                  "nodeId": "n20",
+                  "prop": "transform.rotation",
+                  "time": 1,
+                  "value": 0,
+                  "ease": "easeInOut",
+                  "animation": "$wag"
+                }
+              }
+            ]
+          },
+          "applied": [
+            {
+              "index": 0,
+              "command": "node.setPivot",
+              "params": {
+                "id": "n20",
+                "originX": 0,
+                "originY": 62
+              },
+              "id": "n20"
+            },
+            {
+              "index": 1,
+              "command": "anim.new",
+              "ref": "wag",
+              "params": {
+                "name": "TailWag",
+                "duration": 1,
+                "loop": "loop"
+              },
+              "id": "a21"
+            },
+            {
+              "index": 2,
+              "command": "keyframe.set",
+              "params": {
+                "nodeId": "n20",
+                "prop": "transform.rotation",
+                "time": 0,
+                "value": 0,
+                "ease": "easeInOut",
+                "animation": "a21"
+              }
+            },
+            {
+              "index": 3,
+              "command": "keyframe.set",
+              "params": {
+                "nodeId": "n20",
+                "prop": "transform.rotation",
+                "time": 0.25,
+                "value": 12,
+                "ease": "easeInOut",
+                "animation": "a21"
+              }
+            },
+            {
+              "index": 4,
+              "command": "keyframe.set",
+              "params": {
+                "nodeId": "n20",
+                "prop": "transform.rotation",
+                "time": 0.5,
+                "value": 0,
+                "ease": "easeInOut",
+                "animation": "a21"
+              }
+            },
+            {
+              "index": 5,
+              "command": "keyframe.set",
+              "params": {
+                "nodeId": "n20",
+                "prop": "transform.rotation",
+                "time": 0.75,
+                "value": -12,
+                "ease": "easeInOut",
+                "animation": "a21"
+              }
+            },
+            {
+              "index": 6,
+              "command": "keyframe.set",
+              "params": {
+                "nodeId": "n20",
+                "prop": "transform.rotation",
+                "time": 1,
+                "value": 0,
+                "ease": "easeInOut",
+                "animation": "a21"
+              }
+            }
+          ],
+          "nearContextLimit": false
+        }
+      ],
+      "applied": [
+        {
+          "index": 0,
+          "command": "node.setPivot",
+          "params": {
+            "id": "n20",
+            "originX": 0,
+            "originY": 62
+          },
+          "id": "n20"
+        },
+        {
+          "index": 1,
+          "command": "anim.new",
+          "ref": "wag",
+          "params": {
+            "name": "TailWag",
+            "duration": 1,
+            "loop": "loop"
+          },
+          "id": "a21"
+        },
+        {
+          "index": 2,
+          "command": "keyframe.set",
+          "params": {
+            "nodeId": "n20",
+            "prop": "transform.rotation",
+            "time": 0,
+            "value": 0,
+            "ease": "easeInOut",
+            "animation": "a21"
+          }
+        },
+        {
+          "index": 3,
+          "command": "keyframe.set",
+          "params": {
+            "nodeId": "n20",
+            "prop": "transform.rotation",
+            "time": 0.25,
+            "value": 12,
+            "ease": "easeInOut",
+            "animation": "a21"
+          }
+        },
+        {
+          "index": 4,
+          "command": "keyframe.set",
+          "params": {
+            "nodeId": "n20",
+            "prop": "transform.rotation",
+            "time": 0.5,
+            "value": 0,
+            "ease": "easeInOut",
+            "animation": "a21"
+          }
+        },
+        {
+          "index": 5,
+          "command": "keyframe.set",
+          "params": {
+            "nodeId": "n20",
+            "prop": "transform.rotation",
+            "time": 0.75,
+            "value": -12,
+            "ease": "easeInOut",
+            "animation": "a21"
+          }
+        },
+        {
+          "index": 6,
+          "command": "keyframe.set",
+          "params": {
+            "nodeId": "n20",
+            "prop": "transform.rotation",
+            "time": 1,
+            "value": 0,
+            "ease": "easeInOut",
+            "animation": "a21"
+          }
+        }
+      ],
+      "diff": {
+        "doc": [
+          "activeAnimation",
+          "seq"
+        ],
+        "nodes": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            {
+              "id": "n20",
+              "name": "Tail",
+              "type": "path",
+              "props": [
+                "transform.originY",
+                "transform.y"
+              ]
+            }
+          ]
+        },
+        "animations": {
+          "added": [
+            "a21"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "tracks": {
+          "added": [
+            "a21:n20:transform.rotation"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "undoSteps": [
+        "Add shape",
+        "Set pivot"
+      ],
+      "files": [
+        "2.anima",
+        "2.png",
+        "2-sheet.png",
+        "2-even.png"
+      ]
+    },
+    {
+      "id": "3",
+      "prompt": "Make the tail wag slower.",
+      "ok": true,
+      "context": "Current scene:\n{\"scene\":{\"name\":\"cat\",\"width\":1280,\"height\":720,\"fps\":30,\"background\":\"#f3ead8\",\"nodes\":[{\"id\":\"n1\",\"type\":\"group\",\"name\":\"CozyRoom\",\"depth\":0,\"parent\":null,\"visible\":true,\"bounds\":{\"x\":0,\"y\":0,\"width\":1280,\"height\":720},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n2\",\"type\":\"rect\",\"name\":\"Wall\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":0,\"y\":0,\"width\":1280,\"height\":480},\"transform\":{\"x\":640,\"y\":240,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n3\",\"type\":\"rect\",\"name\":\"Floor\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":0,\"y\":480,\"width\":1280,\"height\":240},\"transform\":{\"x\":640,\"y\":600,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n4\",\"type\":\"group\",\"name\":\"Window\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":820,\"y\":70,\"width\":280,\"height\":220},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n5\",\"type\":\"rect\",\"name\":\"Sky\",\"depth\":2,\"parent\":\"n4\",\"visible\":true,\"bounds\":{\"x\":830,\"y\":80,\"width\":260,\"height\":200},\"transform\":{\"x\":960,\"y\":180,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n6\",\"type\":\"rect\",\"name\":\"Frame\",\"depth\":2,\"parent\":\"n4\",\"visible\":true,\"bounds\":{\"x\":820,\"y\":70,\"width\":280,\"height\":220},\"transform\":{\"x\":960,\"y\":180,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n7\",\"type\":\"rect\",\"name\":\"Curtain\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":810,\"y\":60,\"width\":60,\"height\":240},\"transform\":{\"x\":840,\"y\":180,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n8\",\"type\":\"group\",\"name\":\"Cat\",\"depth\":0,\"parent\":null,\"visible\":true,\"bounds\":{\"x\":330,\"y\":410.7,\"width\":180,\"height\":234.3},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n9\",\"type\":\"ellipse\",\"name\":\"Body\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":330,\"y\":500,\"width\":140,\"height\":120},\"transform\":{\"x\":400,\"y\":560,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n10\",\"type\":\"group\",\"name\":\"Head\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":350,\"y\":410.7,\"width\":100,\"height\":104.3},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n11\",\"type\":\"ellipse\",\"name\":\"HeadShape\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":350,\"y\":425,\"width\":100,\"height\":90},\"transform\":{\"x\":400,\"y\":470,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n12\",\"type\":\"polygon\",\"name\":\"EarL\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":355.9,\"y\":410.7,\"width\":33.5,\"height\":33.5},\"transform\":{\"x\":370,\"y\":430,\"rotation\":-15,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n13\",\"type\":\"polygon\",\"name\":\"EarR\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":410.7,\"y\":410.7,\"width\":33.5,\"height\":33.5},\"transform\":{\"x\":430,\"y\":430,\"rotation\":15,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n14\",\"type\":\"ellipse\",\"name\":\"EyeL\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":374,\"y\":457,\"width\":12,\"height\":16},\"transform\":{\"x\":380,\"y\":465,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n15\",\"type\":\"ellipse\",\"name\":\"EyeR\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":414,\"y\":457,\"width\":12,\"height\":16},\"transform\":{\"x\":420,\"y\":465,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n16\",\"type\":\"ellipse\",\"name\":\"Nose\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":396,\"y\":477,\"width\":8,\"height\":6},\"transform\":{\"x\":400,\"y\":480,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n17\",\"type\":\"group\",\"name\":\"Legs\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":368,\"y\":595,\"width\":64,\"height\":50},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n18\",\"type\":\"rect\",\"name\":\"LegL\",\"depth\":2,\"parent\":\"n17\",\"visible\":true,\"bounds\":{\"x\":368,\"y\":595,\"width\":24,\"height\":50},\"transform\":{\"x\":380,\"y\":620,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n19\",\"type\":\"rect\",\"name\":\"LegR\",\"depth\":2,\"parent\":\"n17\",\"visible\":true,\"bounds\":{\"x\":408,\"y\":595,\"width\":24,\"height\":50},\"transform\":{\"x\":420,\"y\":620,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n20\",\"type\":\"path\",\"name\":\"Tail\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":460,\"y\":518,\"width\":50,\"height\":62},\"transform\":{\"x\":460,\"y\":642,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":62}}],\"animations\":[{\"id\":\"a21\",\"name\":\"TailWag\",\"duration\":1,\"loop\":\"loop\",\"active\":true,\"tracks\":[{\"nodeId\":\"n20\",\"prop\":\"transform.rotation\",\"keys\":5,\"times\":[0,0.25,0.5,0.75,1],\"values\":[0,12,0,-12,0]}]}]},\"selection\":[\"n20\"],\"activeAnimation\":\"a21\",\"time\":0}\n\nRequest: Make the tail wag slower.",
+      "attempts": [
+        {
+          "attempt": 1,
+          "raw": "{\"steps\":[{\"command\":\"anim.update\",\"ref\":\"\",\"params\":{\"id\":\"a21\",\"duration\":2,\"scaleKeys\":true}}]}",
+          "latencyMs": 834,
+          "loadMs": 1,
+          "promptEvalMs": 515,
+          "evalMs": 306,
+          "promptTokens": 4678,
+          "evalTokens": 29,
+          "doneReason": "stop",
+          "plan": {
+            "steps": [
+              {
+                "command": "anim.update",
+                "params": {
+                  "id": "a21",
+                  "duration": 2,
+                  "scaleKeys": true
+                }
+              }
+            ]
+          },
+          "applied": [
+            {
+              "index": 0,
+              "command": "anim.update",
+              "params": {
+                "id": "a21",
+                "duration": 2,
+                "scaleKeys": true
+              },
+              "id": "a21"
+            }
+          ],
+          "nearContextLimit": false
+        }
+      ],
+      "applied": [
+        {
+          "index": 0,
+          "command": "anim.update",
+          "params": {
+            "id": "a21",
+            "duration": 2,
+            "scaleKeys": true
+          },
+          "id": "a21"
+        }
+      ],
+      "diff": {
+        "doc": [],
+        "nodes": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "animations": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            {
+              "id": "a21",
+              "props": [
+                "duration"
+              ]
+            }
+          ]
+        },
+        "tracks": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "a21:n20:transform.rotation"
+          ]
+        }
+      },
+      "undoSteps": [
+        "Add shape",
+        "Set pivot",
+        "Animation settings"
+      ],
+      "files": [
+        "3.anima",
+        "3.png",
+        "3-sheet.png",
+        "3-even.png"
+      ]
+    },
+    {
+      "id": "4",
+      "prompt": "The cat turns its head toward the window.",
+      "ok": true,
+      "context": "Current scene:\n{\"scene\":{\"name\":\"cat\",\"width\":1280,\"height\":720,\"fps\":30,\"background\":\"#f3ead8\",\"nodes\":[{\"id\":\"n1\",\"type\":\"group\",\"name\":\"CozyRoom\",\"depth\":0,\"parent\":null,\"visible\":true,\"bounds\":{\"x\":0,\"y\":0,\"width\":1280,\"height\":720},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n2\",\"type\":\"rect\",\"name\":\"Wall\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":0,\"y\":0,\"width\":1280,\"height\":480},\"transform\":{\"x\":640,\"y\":240,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n3\",\"type\":\"rect\",\"name\":\"Floor\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":0,\"y\":480,\"width\":1280,\"height\":240},\"transform\":{\"x\":640,\"y\":600,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n4\",\"type\":\"group\",\"name\":\"Window\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":820,\"y\":70,\"width\":280,\"height\":220},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n5\",\"type\":\"rect\",\"name\":\"Sky\",\"depth\":2,\"parent\":\"n4\",\"visible\":true,\"bounds\":{\"x\":830,\"y\":80,\"width\":260,\"height\":200},\"transform\":{\"x\":960,\"y\":180,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n6\",\"type\":\"rect\",\"name\":\"Frame\",\"depth\":2,\"parent\":\"n4\",\"visible\":true,\"bounds\":{\"x\":820,\"y\":70,\"width\":280,\"height\":220},\"transform\":{\"x\":960,\"y\":180,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n7\",\"type\":\"rect\",\"name\":\"Curtain\",\"depth\":1,\"parent\":\"n1\",\"visible\":true,\"bounds\":{\"x\":810,\"y\":60,\"width\":60,\"height\":240},\"transform\":{\"x\":840,\"y\":180,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n8\",\"type\":\"group\",\"name\":\"Cat\",\"depth\":0,\"parent\":null,\"visible\":true,\"bounds\":{\"x\":330,\"y\":410.7,\"width\":180,\"height\":234.3},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n9\",\"type\":\"ellipse\",\"name\":\"Body\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":330,\"y\":500,\"width\":140,\"height\":120},\"transform\":{\"x\":400,\"y\":560,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n10\",\"type\":\"group\",\"name\":\"Head\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":350,\"y\":410.7,\"width\":100,\"height\":104.3},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n11\",\"type\":\"ellipse\",\"name\":\"HeadShape\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":350,\"y\":425,\"width\":100,\"height\":90},\"transform\":{\"x\":400,\"y\":470,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n12\",\"type\":\"polygon\",\"name\":\"EarL\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":355.9,\"y\":410.7,\"width\":33.5,\"height\":33.5},\"transform\":{\"x\":370,\"y\":430,\"rotation\":-15,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n13\",\"type\":\"polygon\",\"name\":\"EarR\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":410.7,\"y\":410.7,\"width\":33.5,\"height\":33.5},\"transform\":{\"x\":430,\"y\":430,\"rotation\":15,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n14\",\"type\":\"ellipse\",\"name\":\"EyeL\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":374,\"y\":457,\"width\":12,\"height\":16},\"transform\":{\"x\":380,\"y\":465,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n15\",\"type\":\"ellipse\",\"name\":\"EyeR\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":414,\"y\":457,\"width\":12,\"height\":16},\"transform\":{\"x\":420,\"y\":465,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n16\",\"type\":\"ellipse\",\"name\":\"Nose\",\"depth\":2,\"parent\":\"n10\",\"visible\":true,\"bounds\":{\"x\":396,\"y\":477,\"width\":8,\"height\":6},\"transform\":{\"x\":400,\"y\":480,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n17\",\"type\":\"group\",\"name\":\"Legs\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":368,\"y\":595,\"width\":64,\"height\":50},\"transform\":{\"x\":0,\"y\":0,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n18\",\"type\":\"rect\",\"name\":\"LegL\",\"depth\":2,\"parent\":\"n17\",\"visible\":true,\"bounds\":{\"x\":368,\"y\":595,\"width\":24,\"height\":50},\"transform\":{\"x\":380,\"y\":620,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n19\",\"type\":\"rect\",\"name\":\"LegR\",\"depth\":2,\"parent\":\"n17\",\"visible\":true,\"bounds\":{\"x\":408,\"y\":595,\"width\":24,\"height\":50},\"transform\":{\"x\":420,\"y\":620,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":0}},{\"id\":\"n20\",\"type\":\"path\",\"name\":\"Tail\",\"depth\":1,\"parent\":\"n8\",\"visible\":true,\"bounds\":{\"x\":460,\"y\":518,\"width\":50,\"height\":62},\"transform\":{\"x\":460,\"y\":642,\"rotation\":0,\"scaleX\":1,\"scaleY\":1,\"originX\":0,\"originY\":62}}],\"animations\":[{\"id\":\"a21\",\"name\":\"TailWag\",\"duration\":2,\"loop\":\"loop\",\"active\":true,\"tracks\":[{\"nodeId\":\"n20\",\"prop\":\"transform.rotation\",\"keys\":5,\"times\":[0,0.5,1,1.5,2],\"values\":[0,12,0,-12,0]}]}]},\"selection\":[\"n20\"],\"activeAnimation\":\"a21\",\"time\":0}\n\nRequest: The cat turns its head toward the window.",
+      "attempts": [
+        {
+          "attempt": 1,
+          "raw": "{\"steps\":[{\"command\":\"node.setPivot\",\"ref\":\"\",\"params\":{\"id\":\"n10\",\"originX\":400,\"originY\":500}},{\"command\":\"keyframe.set\",\"ref\":\"\",\"params\":{\"nodeId\":\"n10\",\"prop\":\"transform.rotation\",\"time\":0,\"value\":0}},{\"command\":\"keyframe.set\",\"ref\":\"\",\"params\":{\"nodeId\":\"n10\",\"prop\":\"transform.rotation\",\"time\":0.5,\"value\":15,\"ease\":\"easeOut\"}}]}",
+          "latencyMs": 1511,
+          "loadMs": 1,
+          "promptEvalMs": 453,
+          "evalMs": 1042,
+          "promptTokens": 4677,
+          "evalTokens": 106,
+          "doneReason": "stop",
+          "plan": {
+            "steps": [
+              {
+                "command": "node.setPivot",
+                "params": {
+                  "id": "n10",
+                  "originX": 400,
+                  "originY": 500
+                }
+              },
+              {
+                "command": "keyframe.set",
+                "params": {
+                  "nodeId": "n10",
+                  "prop": "transform.rotation",
+                  "time": 0,
+                  "value": 0
+                }
+              },
+              {
+                "command": "keyframe.set",
+                "params": {
+                  "nodeId": "n10",
+                  "prop": "transform.rotation",
+                  "time": 0.5,
+                  "value": 15,
+                  "ease": "easeOut"
+                }
+              }
+            ]
+          },
+          "applied": [
+            {
+              "index": 0,
+              "command": "node.setPivot",
+              "params": {
+                "id": "n10",
+                "originX": 400,
+                "originY": 500
+              },
+              "id": "n10"
+            },
+            {
+              "index": 1,
+              "command": "keyframe.set",
+              "params": {
+                "nodeId": "n10",
+                "prop": "transform.rotation",
+                "time": 0,
+                "value": 0
+              }
+            },
+            {
+              "index": 2,
+              "command": "keyframe.set",
+              "params": {
+                "nodeId": "n10",
+                "prop": "transform.rotation",
+                "time": 0.5,
+                "value": 15,
+                "ease": "easeOut"
+              }
+            }
+          ],
+          "nearContextLimit": false
+        }
+      ],
+      "applied": [
+        {
+          "index": 0,
+          "command": "node.setPivot",
+          "params": {
+            "id": "n10",
+            "originX": 400,
+            "originY": 500
+          },
+          "id": "n10"
+        },
+        {
+          "index": 1,
+          "command": "keyframe.set",
+          "params": {
+            "nodeId": "n10",
+            "prop": "transform.rotation",
+            "time": 0,
+            "value": 0
+          }
+        },
+        {
+          "index": 2,
+          "command": "keyframe.set",
+          "params": {
+            "nodeId": "n10",
+            "prop": "transform.rotation",
+            "time": 0.5,
+            "value": 15,
+            "ease": "easeOut"
+          }
+        }
+      ],
+      "diff": {
+        "doc": [],
+        "nodes": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            {
+              "id": "n10",
+              "name": "Head",
+              "type": "group",
+              "props": [
+                "transform.originX",
+                "transform.originY",
+                "transform.x",
+                "transform.y"
+              ]
+            }
+          ]
+        },
+        "animations": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "tracks": {
+          "added": [
+            "a21:n10:transform.rotation"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "undoSteps": [
+        "Add shape",
+        "Set pivot",
+        "Animation settings",
+        "Set pivot"
+      ],
+      "files": [
+        "4.anima",
+        "4.png",
+        "4-sheet.png",
+        "4-even.png"
+      ]
+    }
+  ],
+  "final": {
+    "files": [
+      "final.anima",
+      "final.svg",
+      "final.png"
+    ],
+    "time": 0,
+    "reopenedEqual": true,
+    "reopenedDiff": []
+  }
+}
