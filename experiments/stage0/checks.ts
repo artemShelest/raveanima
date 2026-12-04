@@ -46,7 +46,7 @@ function shown(doc: AnimaDocument, id: string): boolean {
 
 function touchedNodes(before: AnimaDocument, after: AnimaDocument): string[] {
   const diff = diffScenes(before, after);
-  const fromTracks = [...diff.tracks.added, ...diff.tracks.changed].map((key) => key.split(":")[1]!);
+  const fromTracks = [...diff.tracks.added, ...diff.tracks.changed, ...diff.tracks.removed].map((key) => key.split(":")[1]!);
   const ids = [...diff.nodes.added.map((n) => n.id), ...diff.nodes.changed.map((n) => n.id), ...fromTracks];
   return [...new Set(ids)].filter((id) => after.nodes[id]);
 }
