@@ -5,8 +5,8 @@ RaveAnima is a 2D vector design and animation editor. Everything (UI, CLI, MCP) 
 
 ## Coordinates
 - Artboard: doc.width x doc.height px, origin top-left, y grows down.
-- Shapes are centred on transform.x / transform.y. rotation is degrees clockwise. scaleX/scaleY are factors (1 = 100%).
-- transform.originX/originY move the pivot (local coords; 0,0 = shape centre). node.setPivot {id, originX, originY} moves it without moving the node.
+- transform.x / transform.y place the pivot, transform.originX/originY in local coords (default 0,0). rotation (degrees clockwise) and scaleX/scaleY (factors, 1 = 100%) apply about it.
+- Local 0,0 is the centre of rect, ellipse, polygon, star, text and image; for a path, the origin of its point coordinates; for a group, the origin of its children's coordinates. node.setPivot {id, originX, originY} moves the pivot without moving the node.
 - Colours are hex strings: "#FF3B2E" or "#FF3B2E80" (with alpha).
 
 ## Nodes
