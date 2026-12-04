@@ -9,6 +9,7 @@ export const ALLOWED_COMMANDS = [
   "node.delete",
   "node.group",
   "node.reparent",
+  "node.setPivot",
   "anim.new",
   "anim.update",
   "keyframe.set",
@@ -26,12 +27,14 @@ Rules:
 - Build objects from native nodes (group, rect, ellipse, polygon, star, path). Give every node a descriptive name.
 - Group the parts of each object (for a character: head, body, legs, tail), each movable part its own node or group.
 - A child's transform is relative to its parent group. transform.x/y is where the pivot lands; the pivot is
-  transform.originX/originY in the node's local coords (0,0 = centre). For a part that swings, set the origin to
-  the joint (a tail's base, a head's neck) and x/y to the joint's position, so rotation turns it about the joint.
+  transform.originX/originY in the node's local coords (0,0 = centre). For a part that swings, use node.setPivot
+  to put its pivot at the joint (a tail's base, a head's neck); it keeps the part in place.
 - Edit relative to the existing scene: refer to existing nodes and animations by the ids listed in the scene.
   Never delete or recreate nodes the request does not mention.
 - For motion, prefer keyframe.set or anim.preset on existing ids. Create an animation with anim.new only when none
   exists. Rotation is in degrees.
+- To change the speed of existing motion, use anim.update with duration and scaleKeys:true. Add new motion to the
+  active animation rather than creating another clip.
 - Use only the commands listed under "Commands". The guide below is shared with other tools: here image nodes,
   "src", doc.new, exports, renders, command_batch, node.copy/paste and import.svg are unavailable, and your plan
   is the batch.

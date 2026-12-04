@@ -104,6 +104,8 @@ tracks (5 runs); move the tail on-canvas (`qwen3.8-27b-think`); fix the window f
 
 ## Missing engine functionality hit
 
+PR #4 added items 1, 3 and 5 and the pivot setter of item 2: see [Re-run after core fixes](#re-run-after-core-fixes).
+
 1. A retime: scale key times with the animation duration (`anim.update` option or a separate command).
 2. A pivot setter that keeps the world position, and groups whose pivot defaults to their content, not `(0,0)`.
 3. `doc.inspect` without local transform, origin or key values; `node.get` exists but is outside the allowlist and
@@ -119,6 +121,8 @@ Other fixtures; more than one sample per configuration (except the qwen3.8 repea
 instead of the harness plan; the desktop app.
 
 ## Recommendation for the next small PR
+
+Done in PR #4 and harness `e8f4240`; the updated recommendation is in [Re-run after core fixes](#re-run-after-core-fixes).
 
 Fix the engine semantics that caused most wrong-but-valid results, then re-run this fixture unchanged with
 `qwen3.8:27b` as the default model (best in this sample; confirm with the re-run), three samples, no vision or
@@ -136,3 +140,76 @@ scene-plan compiler for scene creation in this sample, but the two were not comp
 a visual self-check loop stay candidates once the semantics above no longer produce wrong-but-valid plans.
 RaveAnima is a viable foundation: ids, rollback of rejected plans, save/reopen and SVG/PNG export held in every run;
 the failures sit in a few command semantics an agent cannot see.
+
+## Re-run after core fixes
+
+Measured 2026-12-04, harness at `e8f4240`, same environment and unchanged fixture. Since the runs above:
+
+- Core ([PR #4](https://github.com/artemShelest/raveanima/pull/4)): `anim.update` takes `scaleKeys`, `node.setPivot`
+  moves a pivot without moving the node, `doc.inspect` adds each node's local `transform` and each track's key
+  `values`, and `anim.new` says a document plays only its active clip.
+- Harness: `node.setPivot` is allowlisted; the rules send joints to `node.setPivot`, speed changes to `anim.update`
+  with `scaleKeys:true`, and new motion into the active clip; the plan schema has `minItems: 1`; each step also
+  writes `<step>-even.png` over the whole clip. System prompt 9 547 chars, stored once as
+  [`results/system-prompt-rerun.txt`](results/system-prompt-rerun.txt).
+
+`qwen3.8:27b`, plain, default options, seeds 42, 43 and 44 (`results/rerun-qwen3.8-27b-s4{2,3,4}/`). The three runs
+are byte-identical (replies, documents, renders): at temperature 0 the seed changes nothing, so they are one sample,
+listed once below as `t0`. For variation, three more runs used `--temperature 0.7` with the same seeds
+(`results/rerun-qwen3.8-27b-t0.7-s4{2,3,4}/`). All 24 steps were accepted on the first attempt (no empty
+plan), model time was 30-52 s per run, the largest prompt + output 7 047 tokens, and every run ended with
+`final.reopenedEqual: true`. No step after step 1 called `anim.new`: each final document has one clip, it is active,
+and it holds the tail and head tracks. Step 2 touched only the tail (and in `t0.7-s44` the clip duration) and step 4 only the head (`steps[].diff`).
+
+| Run | Step 1: cat in room | Step 2: tail only | Step 3: slower | Step 4: head toward window |
+| --- | --- | --- | --- | --- |
+| `t0` (s42 = s43 = s44) | yes, window, no rug; plus an unrequested idle clip (tail sway 0-18° over 4 s, head bob, breathing) | no: only `node.setPivot` on the tail, moving its pivot 60 px off the base; the step-1 sway is unchanged | yes: `scaleKeys` 4 → 6 s | partly: neck pivot (set in step 1), +14° toward the window, wag still plays; the idle head key (-4° at 3 s) stays, so the head swings back past neutral mid-hold |
+| `t0.7-s42` | yes, best: rug, plant, lamp, window with sun; plus idle clip with blink and float | no: only `node.setPivot`, to the tail's joint (correct); the step-1 sway is unchanged | yes: 4 → 6 s | partly: `setPivot` at the neck, +14° toward the window; leftover idle key (4° at 3 s) dips it mid-hold |
+| `t0.7-s43` | partly: the window is a blank pale rect and the tail hides behind the body; plus idle clip | yes: ±25° over 4 s, replacing the idle keys | yes: 4 → 8 s | partly: `setPivot` at the neck, -18° toward the window (left); leftover idle key (4° at 4 s) reverses it mid-hold |
+| `t0.7-s44` | no room: `Room` group at (640, 360) with absolute-coordinate children puts floor, window and plant off-canvas; plus idle clip | partly: ±10° every 0.4 s, merged with the idle keys (18° at 1.5 s, 0° at 3 s), last key at 3.2 s past the 3 s clip | yes: 3.2 → 4.8 s | partly: `setPivot` at the neck, +16° toward the off-canvas window; merged idle keys snap it 6° → 16° in 0.15 s |
+
+The `-even.png` sheets show no hold after the last key in any run: scaled keys end at the clip end.
+
+### Against the plain `qwen3.8-27b` Stage 0 runs
+
+- **Slower: fixed.** 0 of 2 before, 4 of 4 samples now; every step 3 was `anim.update {duration, scaleKeys:true}`.
+- **Clip: fixed.** `qwen3.8-27b` answered step 4 with a new clip that stopped the wag; now the wag plays in every final.
+- **Head pivot: better, not done.** 1 of 2 usable head transforms before; now all 4 samples turn the head toward the
+  window about a neck pivot set with `node.setPivot`, but none turns and holds cleanly (next section).
+- **Format: better.** Both Stage 0 runs sent an empty plan at step 2; none did now. The prompt changed too, so this
+  does not isolate `minItems`.
+- **Step 2: worse.** Both Stage 0 runs keyed a wag; now 2 of 4 samples only moved the tail pivot.
+- **Unrequested idle clip at step 1:** 1 of 2 before, 4 of 4 now.
+- **Reproducibility:** `qwen3.8-27b` and `-repeat` differed at the same settings; the three temperature-0 runs here
+  did not.
+
+### Still failing and why
+
+- **The step-1 idle clip drives the other failures.** The rule "Create an animation with anim.new only when none
+  exists" reads as permission at step 1, when none exists. With the tail already swaying, two samples treated
+  "wag" as done and only re-pivoted (`results/rerun-qwen3.8-27b-s42/trace.json`,
+  `results/rerun-qwen3.8-27b-t0.7-s42/trace.json`, step 2).
+- **New keys merge into old tracks.** `keyframe.set` adds or replaces one key and keeps the rest. No sample deleted
+  the idle keys before keying a new motion on the same property, although `doc.inspect` now lists their times and
+  values; every step 4 left a stray head key (all four `trace.json`, step 4; `results/rerun-qwen3.8-27b-t0.7-s44`
+  steps 2 and 4 also merge the wag). The `-sheet.png` frames show the mid-hold reversal.
+- **Path pivots are misdescribed.** The guide and the rules say local `(0,0)` is the shape centre; for a path it is
+  the origin of its points, here the tail base. The `t0` sample moved the tail pivot to `(-45, 40)`, the base
+  measured from the bounding-box centre, which is 60 px off; the body hides it.
+- **Group placement** (Stage 0, unchanged): a group placed away from `(0,0)` with absolute-coordinate children
+  (`results/rerun-qwen3.8-27b-t0.7-s44/1.png`).
+
+### Updated recommendation
+
+The PR #4 fixes worked where they applied: retime and clip handling are now right in every sample, and the head turns
+about a sensible pivot. The next small PR is again rules and guide text, then a re-run at temperature 0.7 with three
+or more seeds:
+
+1. Rules: create an animation only when the request asks for motion.
+2. Rules: to replace a motion, clear the property's old keys (`track.delete`) before keying the new one. If samples
+   still merge, add a core command that sets a track's keys in one call.
+3. Guide and rules: a path's local `(0,0)` is the origin of its points, not its centre.
+
+Group pivots defaulting to their content (item 2 of the Stage 0 list) stay open. Not tested: other models, vision
+and thinking with the new commands, more than three distinct samples, and which change (core or rules) caused each
+improvement.

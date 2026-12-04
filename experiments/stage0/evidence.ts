@@ -25,8 +25,11 @@ export async function writeStepEvidence(out: string, stepId: string, doc: AnimaD
   writeDocument(join(out, files[0]!), doc);
   writeFileSync(join(out, files[1]!), await renderPng(doc, { time: 0 }));
   if (doc.animations.length > 0) {
-    files.push(`${stepId}-sheet.png`);
-    writeFileSync(join(out, files[2]!), await renderContactSheet(doc, { mode: "keys" }));
+    const sheets = { [`${stepId}-sheet.png`]: "keys", [`${stepId}-even.png`]: "even" } as const;
+    for (const [file, mode] of Object.entries(sheets)) {
+      writeFileSync(join(out, file), await renderContactSheet(doc, { mode }));
+      files.push(file);
+    }
   }
   return files;
 }
