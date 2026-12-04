@@ -31,6 +31,7 @@ ease (curve to the NEXT key): linear, hold, easeIn, easeOut, easeInOut, backIn, 
 Values not keyed stay at the rest pose. node.update edits the rest pose.
 A document plays only its active animation: add motion to it rather than a new clip.
 anim.update {duration} keeps key times; add scaleKeys:true to slow down or speed up the motion.
+A linear shot (anim.new loop "none") holds one-off poses; track.repeat {nodeId, prop} keeps a keyed cycle going to the end.
 
 ## Workflow
 1. doc.new {width,height,background} (or doc_open)

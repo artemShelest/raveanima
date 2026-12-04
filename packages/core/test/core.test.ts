@@ -159,6 +159,9 @@ describe("retime, pivot and inspect", () => {
   it.each([
     ["anim.update", () => ({ scaleKeys: true }), /duration/],
     ["node.setPivot", (id: string) => ({ id, originX: 10 }), /non-zero transform.scaleX/],
+    ["track.repeat", (id: string) => ({ nodeId: id, prop: "fill.color" }), /key at least two times first/],
+    ["track.repeat", (id: string) => ({ nodeId: id, prop: "transform.x", until: 9 }), /raise the duration/],
+    ["track.repeat", (id: string) => ({ nodeId: id, prop: "transform.x", until: 1 }), /must be after the last key/],
   ])("%s rejects an edit it cannot honour and names the fix", (command, params, error) => {
     const { ed, id } = keyed();
     ed.execute("node.update", { id, props: { transform: { scaleX: 0 } } });
@@ -185,6 +188,22 @@ describe("retime, pivot and inspect", () => {
     sample().forEach((m, i) => m.forEach((v, j) => expect(v).toBeCloseTo(before[i]![j]!, 6)));
     ed.undo();
     expect(ed.doc.nodes[id]!.transform).toMatchObject({ originX: 5, originY: 5 });
+  });
+
+  it.each([
+    ["cycle", [[0, 0, "easeIn"], [0.5, 20, "easeOut"], [1, 0, "linear"]], [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], [0, 20, 0, 20, 0, 20, 0, 20], [[0.2, 1.2], [0.7, 2.7]]],
+    ["pingpong", [[0, 0, "easeIn"], [1, 20, "linear"]], [0, 1, 2, 3], [0, 20, 0, 20], [[0.2, 1.8], [0.2, 2.2]]],
+  ] as const)("track.repeat %s until 3.5s appends the repeated keys and replays the cycle's phases", (mode, frames, times, values, phases) => {
+    const ed = createEditor();
+    const id = ed.execute<{ id: string }>("node.add", { type: "rect" }).id;
+    ed.execute("anim.new", { duration: 4, loop: "none" });
+    for (const [time, value, ease] of frames) ed.execute("keyframe.set", { nodeId: id, prop: "transform.x", time, value, ease });
+    ed.execute("track.repeat", { nodeId: id, prop: "transform.x", until: 3.5, mode });
+    const anim = ed.doc.animations[0]!;
+    expect(anim.tracks[0]!.keys.map((k) => [k.time, k.value])).toEqual(times.map((t, i) => [t, values[i]]));
+    expect(anim).toMatchObject({ duration: 4, loop: "none" });
+    const x = (t: number) => evaluate(ed.doc, t).nodes[id]!.transform.x;
+    for (const [first, later] of phases) expect(x(later)).toBeCloseTo(x(first), 6);
   });
 
   it("doc.inspect reports local transforms and key values", () => {

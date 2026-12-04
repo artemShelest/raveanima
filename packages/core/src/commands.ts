@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { evaluate, upsertKey } from "./animation.js";
+import { evaluate, repeatKeys, upsertKey } from "./animation.js";
 import { clone, createDocument, defaultStroke, getAnimation, migrateDocument, getNode, insertNode, isAncestor, makeNode, nextId, removeNode, siblingsOf, walkNodes } from "./doc.js";
 import { defineCommand, type CommandDef } from "./editor.js";
 import { apply, invert, localMatrix, multiply, nodeBounds, worldMatrix, type Mat } from "./geometry.js";
@@ -47,6 +47,7 @@ export function applyPatch(node: AnimaNode, patch: z.output<typeof NodePatch>): 
 }
 
 const round = (v: number, digits: number) => +v.toFixed(digits);
+const MAX_REPEAT_KEYS = 10_000;
 
 function inspectValue(prop: string, v: unknown): unknown {
   if (typeof v === "number") return round(v, 2);
@@ -565,6 +566,29 @@ export const coreCommands: CommandDef[] = [
       const anim = getAnimation(doc, p.animation);
       anim.tracks = anim.tracks.filter((t) => !(t.nodeId === p.nodeId && t.prop === p.prop));
       return { ok: true };
+    },
+  }),
+  defineCommand({
+    id: "track.repeat",
+    title: "Repeat track",
+    description:
+      'Keep a motion going across a linear shot (loop none): key one cycle, then repeat it until the shot end. Copies every key of the track, end to end, until `until` (seconds, default and at most the animation duration); the last copied key is the last one at or before `until`, so the motion can rest for up to one segment before it. mode cycle restarts each copy (key the last value equal to the first for a seamless repeat); pingpong alternates reversed and forward copies. Duration and loop mode stay. Example: {"nodeId":"n2","prop":"transform.rotation","until":6}.',
+    params: z.object({ nodeId: Id, prop: z.string().min(1), animation: Id.optional(), until: Time.optional(), mode: z.enum(["cycle", "pingpong"]).default("cycle") }),
+    mutates: true,
+    run: ({ doc }, p) => {
+      const anim = getAnimation(doc, p.animation);
+      const track = anim.tracks.find((t) => t.nodeId === p.nodeId && t.prop === p.prop);
+      const keys = track?.keys ?? [];
+      if (keys.length < 2 || keys[keys.length - 1]!.time <= keys[0]!.time)
+        throw new Error(`track.repeat needs a cycle but ${p.nodeId}.${p.prop} has ${keys.length} key(s) in ${anim.id}: key at least two times first`);
+      const last = keys[keys.length - 1]!.time;
+      const until = p.until ?? anim.duration;
+      if (until > anim.duration + 1e-6) throw new Error(`track.repeat until ${until} is past the end of ${anim.id} (${anim.duration}s): raise the duration with anim.update first`);
+      if (until <= last) throw new Error(`track.repeat until ${until} must be after the last key (${last}s) of ${p.nodeId}.${p.prop}`);
+      const added = Math.ceil((until - last) / (last - keys[0]!.time)) * (keys.length - 1);
+      if (added > MAX_REPEAT_KEYS) throw new Error(`track.repeat would add about ${added} keys: lower until or key a longer cycle`);
+      track!.keys = repeatKeys(keys, until, p.mode);
+      return { keys: track!.keys.length };
     },
   }),
   defineCommand({

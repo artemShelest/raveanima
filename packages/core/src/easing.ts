@@ -62,6 +62,15 @@ export function applyEase(e: Ease, p: number): number {
   return cubicBezier(c[0], c[1], c[2], c[3], p);
 }
 
+const REVERSED: Partial<Record<EasePreset, EasePreset>> = { easeIn: "easeOut", easeOut: "easeIn", backIn: "backOut", backOut: "backIn" };
+
+/** The ease that plays a segment backwards in time. hold has no mirror and stays hold. */
+export function reverseEase(e: Ease): Ease {
+  if (typeof e === "string") return REVERSED[e] ?? e;
+  const [x1, y1, x2, y2] = e.cubic;
+  return { cubic: [1 - x2, 1 - y2, 1 - x1, 1 - y1] };
+}
+
 export function isEase(v: unknown): v is Ease {
   if (typeof v === "string") return (EASE_NAMES as string[]).includes(v);
   return (
