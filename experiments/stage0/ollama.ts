@@ -1,0 +1,102 @@
+import { z } from "zod";
+
+const REQUEST_TIMEOUT_MS = 15 * 60_000;
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+export interface ModelOptions {
+  temperature: number;
+  seed: number;
+  num_ctx: number;
+  num_predict: number;
+}
+
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+  images?: string[];
+}
+
+export interface ChatRequest {
+  model: string;
+  messages: readonly ChatMessage[];
+  format: object;
+  think: boolean;
+  options: ModelOptions;
+}
+
+export interface ChatResult {
+  content: string;
+  thinking?: string;
+  latencyMs: number;
+  promptTokens?: number;
+  evalTokens?: number;
+  doneReason?: string;
+}
+
+const ChatResponse = z.object({
+  message: z.object({ content: z.string(), thinking: z.string().optional() }),
+  done_reason: z.string().optional(),
+  prompt_eval_count: z.number().optional(),
+  eval_count: z.number().optional(),
+});
+
+const ShowResponse = z.object({ capabilities: z.array(z.string()).default([]) });
+const VersionResponse = z.object({ version: z.string() });
+
+export class OllamaClient {
+  readonly base: string;
+
+  constructor(base: string) {
+    const url = new URL(base);
+    if (!LOOPBACK_HOSTS.has(url.hostname)) throw new Error(`--ollama must be a loopback URL (127.0.0.1, localhost or [::1]); got ${base}. Inference stays local.`);
+    this.base = url.origin;
+  }
+
+  async version(): Promise<string> {
+    return VersionResponse.parse(await this.request("/api/version")).version;
+  }
+
+  async capabilities(model: string): Promise<string[]> {
+    return ShowResponse.parse(await this.request("/api/show", { model })).capabilities;
+  }
+
+  async chat(req: ChatRequest): Promise<ChatResult> {
+    const started = performance.now();
+    const res = ChatResponse.parse(await this.request("/api/chat", { ...req, stream: false }));
+    return {
+      content: res.message.content,
+      thinking: res.message.thinking || undefined,
+      latencyMs: Math.round(performance.now() - started),
+      promptTokens: res.prompt_eval_count,
+      evalTokens: res.eval_count,
+      doneReason: res.done_reason,
+    };
+  }
+
+  private async request(path: string, body?: object): Promise<unknown> {
+    let res: Response;
+    try {
+      res = await fetch(this.base + path, {
+        method: body ? "POST" : "GET",
+        headers: body ? { "content-type": "application/json" } : undefined,
+        body: body && JSON.stringify(body),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (err) {
+      throw new Error(`Ollama is not reachable at ${this.base} (${causeOf(err)}). Start it with "ollama serve".`);
+    }
+    const text = await res.text();
+    if (res.status === 404 && path === "/api/show") {
+      const model = (body as { model: string }).model;
+      throw new Error(`Model "${model}" is not installed in Ollama at ${this.base}. Run "ollama list" to see installed models or "ollama pull ${model}".`);
+    }
+    if (!res.ok) throw new Error(`Ollama ${path} failed with HTTP ${res.status}: ${text.slice(0, 500)}`);
+    return JSON.parse(text);
+  }
+}
+
+function causeOf(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause instanceof Error ? `: ${err.cause.message}` : "";
+  return err.message + cause;
+}

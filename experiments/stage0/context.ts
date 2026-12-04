@@ -1,0 +1,97 @@
+import { z } from "zod";
+import type { Editor } from "../../packages/core/src/index.js";
+import { GUIDE } from "../../packages/headless/src/guide.js";
+
+export const ALLOWED_COMMANDS = [
+  "node.add",
+  "node.update",
+  "node.updateMany",
+  "node.delete",
+  "node.group",
+  "node.reparent",
+  "anim.new",
+  "anim.update",
+  "keyframe.set",
+  "keyframe.delete",
+  "keyframe.setEase",
+  "keyframe.move",
+  "track.delete",
+  "anim.preset",
+] as const;
+
+const RULES = `You edit a RaveAnima vector animation document. Reply with a JSON plan of commands; the harness runs
+the whole plan atomically. If a step fails nothing is applied and you get the error to fix.
+
+Rules:
+- Build objects from native nodes (group, rect, ellipse, polygon, star, path). Give every node a descriptive name.
+- Group the parts of each object (for a character: head, body, legs, tail), each movable part its own node or group.
+- A child's transform is relative to its parent group. transform.x/y is where the pivot lands; the pivot is
+  transform.originX/originY in the node's local coords (0,0 = centre). For a part that swings, set the origin to
+  the joint (a tail's base, a head's neck) and x/y to the joint's position, so rotation turns it about the joint.
+- Edit relative to the existing scene: refer to existing nodes and animations by the ids listed in the scene.
+  Never delete or recreate nodes the request does not mention.
+- For motion, prefer keyframe.set or anim.preset on existing ids. Create an animation with anim.new only when none
+  exists. Rotation is in degrees.
+- Use only the commands listed under "Commands".
+
+Plan format:
+{"steps":[{"command":"node.add","ref":"cat","params":{"type":"group","props":{"name":"Cat"}}},
+ {"command":"node.add","ref":"tail","params":{"type":"path","parent":"$cat","props":{"name":"Tail"}}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":0,"value":0}}]}
+"ref" binds the id the command returns (node.add, node.group, anim.new); use "" when no later step needs it.
+Any later param value "$name" is replaced by that id. A "$name" must be bound by an earlier step's "ref".
+Use refs for nodes this plan creates and real ids (n1, a1) for existing ones.`;
+
+export function systemPrompt(ed: Editor): string {
+  return `${RULES}\n\n${GUIDE}\n## Commands\n${commandReference(ed)}\n`;
+}
+
+export function commandReference(ed: Editor): string {
+  return ALLOWED_COMMANDS.map((id) => {
+    const def = ed.command(id);
+    return `- ${id} ${paramSignature(def.params)}: ${def.description}`;
+  }).join("\n");
+}
+
+interface JsonSchema {
+  type?: string | string[];
+  enum?: unknown[];
+  items?: JsonSchema;
+  anyOf?: JsonSchema[];
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+}
+
+function paramSignature(params: z.ZodType): string {
+  const schema = z.toJSONSchema(params, { io: "input", unrepresentable: "any" }) as JsonSchema;
+  const required = new Set(schema.required ?? []);
+  const fields = Object.entries(schema.properties ?? {}).map(([name, s]) => `${name}${required.has(name) ? "" : "?"}: ${typeName(s)}`);
+  return `{${fields.join(", ")}}`;
+}
+
+function typeName(s: JsonSchema): string {
+  if (s.enum) return s.enum.map((v) => JSON.stringify(v)).join("|");
+  if (s.anyOf) return [...new Set(s.anyOf.map(typeName))].join("|");
+  if (s.type === "array") return `${s.items ? typeName(s.items) : "unknown"}[]`;
+  if (Array.isArray(s.type)) return s.type.join("|");
+  return s.type ?? "any";
+}
+
+export interface SceneContext {
+  scene: unknown;
+  selection: string[];
+  activeAnimation: string | null;
+  time: number;
+}
+
+export function sceneContext(ed: Editor): SceneContext {
+  return { scene: ed.execute("doc.inspect"), selection: [...ed.state.selection], activeAnimation: ed.doc.activeAnimation, time: ed.state.time };
+}
+
+export function userMessage(ed: Editor, prompt: string): string {
+  return `Current scene:\n${JSON.stringify(sceneContext(ed))}\n\nRequest: ${prompt}`;
+}
+
+export function correctionMessage(error: string): string {
+  return `The plan was rejected and the scene is unchanged.\nError: ${error}\nReply with a corrected full plan (all steps, not only the fix).`;
+}

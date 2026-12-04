@@ -1,0 +1,10 @@
+{
+  "name": "cat",
+  "document": { "width": 1280, "height": 720, "background": "#f3ead8", "fps": 30 },
+  "steps": [
+    { "id": "1", "prompt": "A cartoon cat sitting on the floor of a cosy room next to a window." },
+    { "id": "2", "prompt": "Make the cat wag its tail." },
+    { "id": "3", "prompt": "Make the tail wag slower." },
+    { "id": "4", "prompt": "The cat turns its head toward the window." }
+  ]
+}
