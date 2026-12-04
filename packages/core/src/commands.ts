@@ -46,10 +46,19 @@ export function applyPatch(node: AnimaNode, patch: z.output<typeof NodePatch>): 
   }
 }
 
+const round = (v: number, digits: number) => +v.toFixed(digits);
+
+function inspectValue(prop: string, v: unknown): unknown {
+  if (typeof v === "number") return round(v, 2);
+  if (prop === "points" && Array.isArray(v)) return v.length;
+  return v;
+}
+
 function summary(doc: AnimaDocument) {
   const tree: unknown[] = [];
   walkNodes(doc, (n, depth) => {
     const b = nodeBounds(doc, n.id);
+    const t = n.transform;
     tree.push({
       id: n.id,
       type: n.type,
@@ -57,7 +66,16 @@ function summary(doc: AnimaDocument) {
       depth,
       parent: n.parent,
       visible: n.visible,
-      bounds: b && { x: +b.x.toFixed(1), y: +b.y.toFixed(1), width: +b.width.toFixed(1), height: +b.height.toFixed(1) },
+      bounds: b && { x: round(b.x, 1), y: round(b.y, 1), width: round(b.width, 1), height: round(b.height, 1) },
+      transform: {
+        x: round(t.x, 1),
+        y: round(t.y, 1),
+        rotation: round(t.rotation, 1),
+        scaleX: round(t.scaleX, 1),
+        scaleY: round(t.scaleY, 1),
+        originX: round(t.originX, 1),
+        originY: round(t.originY, 1),
+      },
     });
   });
   return {
@@ -73,7 +91,13 @@ function summary(doc: AnimaDocument) {
       duration: a.duration,
       loop: a.loop,
       active: a.id === doc.activeAnimation,
-      tracks: a.tracks.map((t) => ({ nodeId: t.nodeId, prop: t.prop, keys: t.keys.length, times: t.keys.map((k) => k.time) })),
+      tracks: a.tracks.map((t) => ({
+        nodeId: t.nodeId,
+        prop: t.prop,
+        keys: t.keys.length,
+        times: t.keys.map((k) => k.time),
+        values: t.keys.map((k) => inspectValue(t.prop, k.value)),
+      })),
     })),
   };
 }
@@ -152,7 +176,8 @@ export const coreCommands: CommandDef[] = [
   defineCommand({
     id: "doc.inspect",
     title: "Inspect document",
-    description: "Compact overview: artboard, node tree with world bounds, animations and their tracks.",
+    description:
+      "Compact overview: artboard, node tree with world bounds and local transform, animations and their tracks with key times and values (path points as point counts).",
     params: z.object({}),
     mutates: false,
     run: ({ doc }) => summary(doc),
@@ -219,6 +244,35 @@ export const coreCommands: CommandDef[] = [
     params: z.object({ id: Id }),
     mutates: false,
     run: ({ doc }, p) => ({ node: getNode(doc, p.id), bounds: nodeBounds(doc, p.id), worldMatrix: worldMatrix(doc, p.id) }),
+  }),
+  defineCommand({
+    id: "node.setPivot",
+    title: "Set pivot",
+    description:
+      "Move the pivot (transform.originX/originY, local coords) without moving the node: x/y and the node's transform.x/y keys in every animation shift to compensate (origin keys move with the pivot). Exact for the rest pose and animated translation; if rotation or scale are animated, the new pivot changes the arc of that motion (that is what a pivot is for).",
+    params: z.object({ id: Id, originX: z.number().finite().optional(), originY: z.number().finite().optional() }),
+    mutates: true,
+    run: ({ doc }, p) => {
+      if (p.originX === undefined && p.originY === undefined) throw new Error("node.setPivot needs originX, originY or both");
+      const n = getNode(doc, p.id);
+      const t = n.transform;
+      const m = localMatrix(t);
+      const ox = (p.originX ?? t.originX) - t.originX;
+      const oy = (p.originY ?? t.originY) - t.originY;
+      const dx = m[0] * ox + m[2] * oy;
+      const dy = m[1] * ox + m[3] * oy;
+      const shift: Record<string, number> = { "transform.x": dx, "transform.y": dy, "transform.originX": ox, "transform.originY": oy };
+      for (const a of doc.animations)
+        for (const track of a.tracks) {
+          const d = track.nodeId === n.id ? shift[track.prop] : undefined;
+          if (d) for (const k of track.keys) if (typeof k.value === "number") k.value += d;
+        }
+      t.x += dx;
+      t.y += dy;
+      t.originX = p.originX ?? t.originX;
+      t.originY = p.originY ?? t.originY;
+      return { id: n.id, transform: t };
+    },
   }),
   defineCommand({
     id: "node.delete",
@@ -363,7 +417,8 @@ export const coreCommands: CommandDef[] = [
   defineCommand({
     id: "anim.new",
     title: "New animation",
-    description: "Create a timeline (animation clip) and make it active. loop: none, loop or pingpong.",
+    description:
+      "Create a timeline (animation clip) and make it the active one. loop: none, loop or pingpong. A document plays only its active animation, so a new clip stops the existing motion from playing; to add motion alongside it, keyframe.set on the active animation instead.",
     params: z.object({ name: z.string().default("Animation"), duration: z.number().positive().default(2), loop: z.enum(["none", "loop", "pingpong"]).default("loop") }),
     mutates: true,
     run: ({ doc }, p) => {
@@ -376,13 +431,27 @@ export const coreCommands: CommandDef[] = [
   defineCommand({
     id: "anim.update",
     title: "Animation settings",
-    description: "Rename an animation or change its duration / loop mode.",
-    params: z.object({ id: Id.optional(), name: z.string().optional(), duration: z.number().positive().optional(), loop: z.enum(["none", "loop", "pingpong"]).optional() }),
+    description:
+      "Rename an animation or change its duration / loop mode. duration alone keeps key times: motion runs at the same speed and the clip just holds or ends later. To make motion slower or faster, pass duration with scaleKeys:true, which scales every key time of this animation by newDuration/oldDuration.",
+    params: z.object({
+      id: Id.optional(),
+      name: z.string().optional(),
+      duration: z.number().positive().optional(),
+      scaleKeys: z.boolean().default(false),
+      loop: z.enum(["none", "loop", "pingpong"]).optional(),
+    }),
     mutates: true,
     run: ({ doc }, p) => {
+      if (p.scaleKeys && p.duration === undefined) throw new Error("scaleKeys needs a new duration: pass duration together with scaleKeys:true");
       const a = getAnimation(doc, p.id);
       if (p.name !== undefined) a.name = p.name;
-      if (p.duration !== undefined) a.duration = p.duration;
+      if (p.duration !== undefined) {
+        if (p.scaleKeys) {
+          const k = p.duration / a.duration;
+          for (const t of a.tracks) for (const key of t.keys) key.time *= k;
+        }
+        a.duration = p.duration;
+      }
       if (p.loop !== undefined) a.loop = p.loop;
       return { id: a.id };
     },
