@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEase, createEditor, cubicBezier, evaluate, exportLottie, exportSvg, lerpColor, localTime, nodeBounds, renderFrame, type Ctx2D } from "../src/index.js";
+import { applyEase, createEditor, cubicBezier, evaluate, exportLottie, exportSvg, lerpColor, localTime, nodeBounds, renderFrame, worldMatrix, type Ctx2D } from "../src/index.js";
 
 describe("easing", () => {
   it("solves cubic-bezier endpoints and symmetry", () => {
@@ -131,6 +131,70 @@ describe("animation", () => {
     const { ed, id } = bouncing();
     ed.execute("node.delete", { ids: [id] });
     expect(ed.doc.animations[0]!.tracks).toHaveLength(0);
+  });
+});
+
+describe("retime, pivot and inspect", () => {
+  function keyed() {
+    const ed = createEditor();
+    const id = ed.execute<{ id: string }>("node.add", { type: "rect", props: { fill: "#ff0000", transform: { x: 100, y: 100 } } }).id;
+    ed.execute("anim.new", { duration: 2 });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.x", time: 0.5, value: 120 });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.x", time: 2, value: 300 });
+    ed.execute("keyframe.set", { nodeId: id, prop: "fill.color", time: 1, value: "#00ff00" });
+    return { ed, id };
+  }
+  const times = (ed: ReturnType<typeof createEditor>) => ed.doc.animations[0]!.tracks.map((t) => t.keys.map((k) => k.time));
+
+  it.each([
+    [true, [[1, 4], [2]]],
+    [false, [[0.5, 2], [1]]],
+  ])("anim.update duration 4 with scaleKeys %s gives key times %j", (scaleKeys, expected) => {
+    const { ed } = keyed();
+    ed.execute("anim.update", { duration: 4, scaleKeys });
+    expect(times(ed)).toEqual(expected);
+    expect(ed.doc.animations[0]!.duration).toBe(4);
+  });
+
+  it.each([
+    ["anim.update", () => ({ scaleKeys: true }), /duration/],
+    ["node.setPivot", (id: string) => ({ id, originX: 10 }), /non-zero transform.scaleX/],
+  ])("%s rejects an edit it cannot honour and names the fix", (command, params, error) => {
+    const { ed, id } = keyed();
+    ed.execute("node.update", { id, props: { transform: { scaleX: 0 } } });
+    expect(() => ed.execute(command, params(id))).toThrow(error);
+  });
+
+  it.each([
+    { rotation: 30, scaleX: 2, scaleY: 0.5, originX: 20, originY: -40 },
+    { rotation: -135, scaleX: -1, scaleY: 1.5, originX: -15, originY: 25 },
+  ])("node.setPivot keeps the world placement and the animated path: %j", ({ rotation, scaleX, scaleY, originX, originY }) => {
+    const { ed, id } = keyed();
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.y", time: 1, value: 50 });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.originX", time: 1, value: 12 });
+    const second = ed.execute<{ id: string }>("anim.new", { duration: 1 }).id;
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.x", time: 0.5, value: 160 });
+    ed.execute("node.update", { id, props: { transform: { rotation, scaleX, scaleY, originX: 5, originY: 5 } } });
+    const g = ed.execute<{ id: string }>("node.group", { ids: [id] }).id;
+    ed.execute("node.update", { id: g, props: { transform: { x: 40, rotation: 20, scaleX: 1.3 } } });
+    const first = ed.doc.animations[0]!.id;
+    const sample = () => [worldMatrix(ed.doc, id), ...[0.5, 1, 2].map((t) => worldMatrix(evaluate(ed.doc, t, first), id)), worldMatrix(evaluate(ed.doc, 0.5, second), id)];
+    const before = sample();
+    ed.execute("node.setPivot", { id, originX, originY });
+    expect(ed.doc.nodes[id]!.transform).toMatchObject({ originX, originY });
+    sample().forEach((m, i) => m.forEach((v, j) => expect(v).toBeCloseTo(before[i]![j]!, 6)));
+    ed.undo();
+    expect(ed.doc.nodes[id]!.transform).toMatchObject({ originX: 5, originY: 5 });
+  });
+
+  it("doc.inspect reports local transforms and key values", () => {
+    const { ed, id } = keyed();
+    ed.execute("node.update", { id, props: { transform: { rotation: 12.345, scaleX: 0.04, originY: 10 } } });
+    const p = ed.execute<{ id: string }>("node.add", { type: "path", props: { points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] } }).id;
+    ed.execute("keyframe.set", { nodeId: p, prop: "points", time: 0 });
+    const out = ed.execute<{ nodes: { id: string; transform: unknown }[]; animations: { tracks: { prop: string; values: unknown[] }[] }[] }>("doc.inspect");
+    expect(out.nodes.find((n) => n.id === id)!.transform).toEqual({ x: 100, y: 100, rotation: 12.3, scaleX: 0.04, scaleY: 1, originX: 0, originY: 10 });
+    expect(out.animations[0]!.tracks.map((t) => t.values)).toEqual([[120, 300], ["#00ff00"], [2]]);
   });
 });
 

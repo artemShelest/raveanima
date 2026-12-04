@@ -28376,10 +28376,17 @@ function applyPatch(node2, patch) {
     } else n[key] = value;
   }
 }
+var round = (v, digits) => +v.toFixed(digits);
+function inspectValue(prop2, v) {
+  if (typeof v === "number") return round(v, 2);
+  if (prop2 === "points" && Array.isArray(v)) return v.length;
+  return v;
+}
 function summary(doc) {
   const tree = [];
   walkNodes(doc, (n, depth) => {
     const b = nodeBounds(doc, n.id);
+    const t = n.transform;
     tree.push({
       id: n.id,
       type: n.type,
@@ -28387,7 +28394,16 @@ function summary(doc) {
       depth,
       parent: n.parent,
       visible: n.visible,
-      bounds: b && { x: +b.x.toFixed(1), y: +b.y.toFixed(1), width: +b.width.toFixed(1), height: +b.height.toFixed(1) }
+      bounds: b && { x: round(b.x, 1), y: round(b.y, 1), width: round(b.width, 1), height: round(b.height, 1) },
+      transform: {
+        x: round(t.x, 1),
+        y: round(t.y, 1),
+        rotation: round(t.rotation, 1),
+        scaleX: round(t.scaleX, 3),
+        scaleY: round(t.scaleY, 3),
+        originX: round(t.originX, 1),
+        originY: round(t.originY, 1)
+      }
     });
   });
   return {
@@ -28403,7 +28419,13 @@ function summary(doc) {
       duration: a.duration,
       loop: a.loop,
       active: a.id === doc.activeAnimation,
-      tracks: a.tracks.map((t) => ({ nodeId: t.nodeId, prop: t.prop, keys: t.keys.length, times: t.keys.map((k) => k.time) }))
+      tracks: a.tracks.map((t) => ({
+        nodeId: t.nodeId,
+        prop: t.prop,
+        keys: t.keys.length,
+        times: t.keys.map((k) => k.time),
+        values: t.keys.map((k) => inspectValue(t.prop, k.value))
+      }))
     }))
   };
 }
@@ -28477,7 +28499,7 @@ var coreCommands = [
   defineCommand({
     id: "doc.inspect",
     title: "Inspect document",
-    description: "Compact overview: artboard, node tree with world bounds, animations and their tracks.",
+    description: "Compact overview: artboard, node tree with world bounds and local transform, animations and their tracks with key times and values (path points as point counts).",
     params: external_exports.object({}),
     mutates: false,
     run: ({ doc }) => summary(doc)
@@ -28541,6 +28563,37 @@ var coreCommands = [
     params: external_exports.object({ id: Id }),
     mutates: false,
     run: ({ doc }, p) => ({ node: getNode(doc, p.id), bounds: nodeBounds(doc, p.id), worldMatrix: worldMatrix(doc, p.id) })
+  }),
+  defineCommand({
+    id: "node.setPivot",
+    title: "Set pivot",
+    description: "Move the pivot (transform.originX/originY, local coords) without moving the node: x/y and the node's transform.x/y keys in every animation shift to compensate (origin keys move with the pivot). Exact for the rest pose and animated translation; if rotation or scale are animated, the new pivot changes the arc of that motion (that is what a pivot is for).",
+    params: external_exports.object({ id: Id, originX: external_exports.number().finite().optional(), originY: external_exports.number().finite().optional() }),
+    mutates: true,
+    run: ({ doc }, p) => {
+      if (p.originX === void 0 && p.originY === void 0) throw new Error("node.setPivot needs originX, originY or both");
+      const n = getNode(doc, p.id);
+      const t = n.transform;
+      if (t.scaleX === 0 || t.scaleY === 0) throw new Error(`node.setPivot needs a non-zero transform.scaleX and scaleY on ${n.id}: set the rest scale first, then the pivot`);
+      const m = localMatrix(t);
+      const ox = (p.originX ?? t.originX) - t.originX;
+      const oy = (p.originY ?? t.originY) - t.originY;
+      const dx = m[0] * ox + m[2] * oy;
+      const dy = m[1] * ox + m[3] * oy;
+      const shift = { "transform.x": dx, "transform.y": dy, "transform.originX": ox, "transform.originY": oy };
+      for (const a of doc.animations)
+        for (const track of a.tracks) {
+          const d = track.nodeId === n.id ? shift[track.prop] : void 0;
+          if (d) {
+            for (const k of track.keys) if (typeof k.value === "number") k.value += d;
+          }
+        }
+      t.x += dx;
+      t.y += dy;
+      t.originX = p.originX ?? t.originX;
+      t.originY = p.originY ?? t.originY;
+      return { id: n.id, transform: t };
+    }
   }),
   defineCommand({
     id: "node.delete",
@@ -28683,7 +28736,7 @@ var coreCommands = [
   defineCommand({
     id: "anim.new",
     title: "New animation",
-    description: "Create a timeline (animation clip) and make it active. loop: none, loop or pingpong.",
+    description: "Create a timeline (animation clip) and make it the active one. loop: none, loop or pingpong. A document plays only its active animation, so a new clip stops the existing motion from playing; to add motion alongside it, keyframe.set on the active animation instead.",
     params: external_exports.object({ name: external_exports.string().default("Animation"), duration: external_exports.number().positive().default(2), loop: external_exports.enum(["none", "loop", "pingpong"]).default("loop") }),
     mutates: true,
     run: ({ doc }, p) => {
@@ -28696,13 +28749,26 @@ var coreCommands = [
   defineCommand({
     id: "anim.update",
     title: "Animation settings",
-    description: "Rename an animation or change its duration / loop mode.",
-    params: external_exports.object({ id: Id.optional(), name: external_exports.string().optional(), duration: external_exports.number().positive().optional(), loop: external_exports.enum(["none", "loop", "pingpong"]).optional() }),
+    description: "Rename an animation or change its duration / loop mode. duration alone keeps key times: motion runs at the same speed and the clip just holds or ends later. To make motion slower or faster, pass duration with scaleKeys:true, which scales every key time of this animation by newDuration/oldDuration.",
+    params: external_exports.object({
+      id: Id.optional(),
+      name: external_exports.string().optional(),
+      duration: external_exports.number().positive().optional(),
+      scaleKeys: external_exports.boolean().default(false),
+      loop: external_exports.enum(["none", "loop", "pingpong"]).optional()
+    }),
     mutates: true,
     run: ({ doc }, p) => {
+      if (p.scaleKeys && p.duration === void 0) throw new Error("scaleKeys needs a new duration: pass duration together with scaleKeys:true");
       const a = getAnimation(doc, p.id);
       if (p.name !== void 0) a.name = p.name;
-      if (p.duration !== void 0) a.duration = p.duration;
+      if (p.duration !== void 0) {
+        if (p.scaleKeys) {
+          for (const t of a.tracks)
+            for (const key of t.keys) key.time = key.time === a.duration ? p.duration : round(key.time * p.duration / a.duration, 6);
+        }
+        a.duration = p.duration;
+      }
       if (p.loop !== void 0) a.loop = p.loop;
       return { id: a.id };
     }
@@ -30857,7 +30923,7 @@ RaveAnima is a 2D vector design and animation editor. Everything (UI, CLI, MCP) 
 ## Coordinates
 - Artboard: doc.width x doc.height px, origin top-left, y grows down.
 - Shapes are centred on transform.x / transform.y. rotation is degrees clockwise. scaleX/scaleY are factors (1 = 100%).
-- transform.originX/originY move the pivot (local coords; 0,0 = shape centre).
+- transform.originX/originY move the pivot (local coords; 0,0 = shape centre). node.setPivot {id, originX, originY} moves it without moving the node.
 - Colours are hex strings: "#FF3B2E" or "#FF3B2E80" (with alpha).
 
 ## Nodes
@@ -30881,6 +30947,8 @@ Fast motion: anim.preset {nodeId, preset, time} with fadeIn, popIn, slideInUp/Le
 pulse, heartbeat, float, wiggle, shake, spin, blink, draw (trim), fadeOut, popOut.
 ease (curve to the NEXT key): linear, hold, easeIn, easeOut, easeInOut, backIn, backOut, backInOut, {"cubic":[x1,y1,x2,y2]}.
 Values not keyed stay at the rest pose. node.update edits the rest pose.
+A document plays only its active animation: add motion to it rather than a new clip.
+anim.update {duration} keeps key times; add scaleKeys:true to slow down or speed up the motion.
 
 ## Workflow
 1. doc.new {width,height,background} (or doc_open)

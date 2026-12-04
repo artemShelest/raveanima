@@ -6,7 +6,7 @@ RaveAnima is a 2D vector design and animation editor. Everything (UI, CLI, MCP) 
 ## Coordinates
 - Artboard: doc.width x doc.height px, origin top-left, y grows down.
 - Shapes are centred on transform.x / transform.y. rotation is degrees clockwise. scaleX/scaleY are factors (1 = 100%).
-- transform.originX/originY move the pivot (local coords; 0,0 = shape centre).
+- transform.originX/originY move the pivot (local coords; 0,0 = shape centre). node.setPivot {id, originX, originY} moves it without moving the node.
 - Colours are hex strings: "#FF3B2E" or "#FF3B2E80" (with alpha).
 
 ## Nodes
@@ -29,6 +29,8 @@ Fast motion: anim.preset {nodeId, preset, time} with fadeIn, popIn, slideInUp/Le
 pulse, heartbeat, float, wiggle, shake, spin, blink, draw (trim), fadeOut, popOut.
 ease (curve to the NEXT key): linear, hold, easeIn, easeOut, easeInOut, backIn, backOut, backInOut, {"cubic":[x1,y1,x2,y2]}.
 Values not keyed stay at the rest pose. node.update edits the rest pose.
+A document plays only its active animation: add motion to it rather than a new clip.
+anim.update {duration} keeps key times; add scaleKeys:true to slow down or speed up the motion.
 
 ## Workflow
 1. doc.new {width,height,background} (or doc_open)
