@@ -23,6 +23,7 @@ export const PLAN_FORMAT = {
   properties: {
     steps: {
       type: "array",
+      minItems: 1,
       items: {
         type: "object",
         properties: { command: { type: "string", enum: ALLOWED_COMMANDS }, ref: { type: "string" }, params: { type: "object" } },

@@ -59,7 +59,7 @@ scene unchanged and the run continues.
 | --- | --- |
 | `trace.json` | Run metadata (commit, model, Ollama version and capabilities, options, allowlist). Per step: prompt, user message, attempts (raw reply, thinking, parsed plan, error, wall-clock latency plus Ollama load, prompt-eval and eval ms, prompt and eval token counts, `nearContextLimit`, done reason, applied commands with resolved params and ids; on a failed attempt these were rolled back), scene diff, undo stack, files. Written after every step and on abort, with `error` set if Ollama or rendering failed mid-run. |
 | `<step>.anima`, `<step>.png` | Document after the step and its frame at t = 0. |
-| `<step>-sheet.png` | Contact sheet (keyframe mode) when an animation exists. |
+| `<step>-sheet.png`, `<step>-even.png` | Contact sheets of the active animation when one exists: at key times and their midpoints (ends at the last key), and evenly spaced over the full duration (shows a hold after the keys). |
 | `final.anima`, `final.svg`, `final.png` | Final document, reopened and compared with the editor's (`final.reopenedEqual`), plus SVG and PNG at t = 0. |
 | `system-prompt.txt` | Exact system prompt sent. |
 
@@ -69,7 +69,7 @@ and tracks added, removed or changed, keyed `animationId:nodeId:prop`.
 ## Safety
 
 Model output is untrusted data. It can only name commands from the allowlist in `context.ts` (mutating node and
-animation commands), whose params are validated by the registry. It cannot reach files, shell, network or
+animation commands, including `node.setPivot`), whose params are validated by the registry. It cannot reach files, shell, network or
 `doc.load`. Image nodes and any `src` are rejected at the plan boundary, because the headless renderer loads image
 sources from files and URLs; rendering also refuses any non-`data:` image source. Inference is local Ollama only: an unreachable server, a missing model or a missing capability stops
 the run with an error, and there is no fallback.
