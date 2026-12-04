@@ -84,14 +84,22 @@ function resultId(result: unknown): string | undefined {
   return typeof id === "string" ? id : undefined;
 }
 
+const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 const hasSrc = (value: unknown): boolean =>
   value === "src" ||
   (Array.isArray(value) ? value.some(hasSrc) : !!value && typeof value === "object" && Object.entries(value).some(([k, v]) => k === "src" || hasSrc(v)));
 
-// The headless renderer loads image src from files and URLs, so model output must never create or point one.
-function assertNoImageSource(step: Plan["steps"][number]): void {
+const hasPrototypeKey = (value: unknown): boolean =>
+  (typeof value === "string" && value.split(".").some((s) => PROTOTYPE_KEYS.has(s))) ||
+  (Array.isArray(value) ? value.some(hasPrototypeKey) : !!value && typeof value === "object" && Object.entries(value).some(([k, v]) => PROTOTYPE_KEYS.has(k) || hasPrototypeKey(v)));
+
+// The headless renderer loads image src from files and URLs, and core getProp/setProp walk inherited keys,
+// so model output must never set an image source or name a prototype member.
+function assertSafeStep(step: Plan["steps"][number]): void {
   if (step.command === "node.add" && step.params.type === "image") throw new Error("image nodes are not allowed; draw with shapes and paths");
   if (hasSrc(step.params)) throw new Error('"src" is not allowed; image sources cannot be set');
+  if (hasPrototypeKey(step.params)) throw new Error('"__proto__", "constructor" and "prototype" are not allowed in keys or property paths');
 }
 
 function runSteps(ed: Editor, plan: Plan, historyKey: string, applied: AppliedStep[]): void {
@@ -99,7 +107,7 @@ function runSteps(ed: Editor, plan: Plan, historyKey: string, applied: AppliedSt
   plan.steps.forEach((step, index) => {
     try {
       if (step.ref && refs.has(step.ref)) throw new Error(`ref "${step.ref}" is already bound to ${refs.get(step.ref)}`);
-      assertNoImageSource(step);
+      assertSafeStep(step);
       const params = resolveRefs(step.params, refs);
       const id = resultId(ed.execute(step.command, params, { historyKey }));
       applied.push({ index, command: step.command, ref: step.ref, params, id });

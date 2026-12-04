@@ -17,9 +17,13 @@ export interface AttemptTrace {
   raw: string;
   thinking?: string;
   latencyMs: number;
+  loadMs?: number;
+  promptEvalMs?: number;
+  evalMs?: number;
   promptTokens?: number;
   evalTokens?: number;
   doneReason?: string;
+  nearContextLimit: boolean;
   plan?: Plan;
   applied: AppliedStep[];
   error?: { stage: PlanError["stage"]; message: string; stepIndex?: number; command?: string };
@@ -31,6 +35,18 @@ export interface StepOutcome {
   applied?: AppliedStep[];
 }
 
+export class StepAborted extends Error {
+  constructor(
+    readonly outcome: StepOutcome,
+    cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  }
+}
+
+// Ollama truncates an overflowing prompt silently; flag attempts that may have lost context.
+const CONTEXT_MARGIN = 0.95;
+
 export async function runStep(client: OllamaClient, ed: Editor, cfg: SessionConfig, system: string, stepId: string, prompt: string): Promise<StepOutcome> {
   const context = userMessage(ed, prompt);
   const images = cfg.vision ? [await previewBase64(ed.doc, ed.state.time)] : undefined;
@@ -40,8 +56,14 @@ export async function runStep(client: OllamaClient, ed: Editor, cfg: SessionConf
   ];
   const attempts: AttemptTrace[] = [];
   for (let n = 1; n <= cfg.attempts; n++) {
-    const reply = await client.chat({ model: cfg.model, messages, format: PLAN_FORMAT, think: cfg.think, options: cfg.options });
-    const attempt = applyReply(ed, reply, n, `stage0-${stepId}-${n}`);
+    let reply: ChatResult;
+    try {
+      reply = await client.chat({ model: cfg.model, messages, format: PLAN_FORMAT, think: cfg.think, options: cfg.options });
+    } catch (err) {
+      throw new StepAborted({ context, attempts }, err);
+    }
+    const nearContextLimit = (reply.promptTokens ?? 0) + (reply.evalTokens ?? 0) >= cfg.options.num_ctx * CONTEXT_MARGIN;
+    const attempt = { ...applyReply(ed, reply, n, `stage0-${stepId}-${n}`), nearContextLimit };
     attempts.push(attempt);
     log(stepId, attempt);
     if (!attempt.error) return { context, attempts, applied: attempt.applied };
@@ -59,8 +81,9 @@ function echoed(reply: ChatResult): string {
   return wasCutOff(reply) ? `(reply cut off after ${reply.evalTokens ?? "?"} tokens; omitted)` : reply.content;
 }
 
-function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string): AttemptTrace {
-  const base = { attempt, raw: reply.content, thinking: reply.thinking, latencyMs: reply.latencyMs, promptTokens: reply.promptTokens, evalTokens: reply.evalTokens, doneReason: reply.doneReason };
+function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string): Omit<AttemptTrace, "nearContextLimit"> {
+  const { content: raw, ...meta } = reply;
+  const base = { attempt, raw, ...meta };
   let plan: Plan;
   try {
     plan = parsePlan(reply.content);

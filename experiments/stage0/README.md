@@ -57,7 +57,7 @@ scene unchanged and the run continues.
 
 | File | Content |
 | --- | --- |
-| `trace.json` | Run metadata (commit, model, Ollama version and capabilities, options, allowlist). Per step: prompt, user message, attempts (raw reply, thinking, parsed plan, error, latency, prompt and eval token counts, done reason, applied commands with resolved params and ids), scene diff, undo stack, files. Written after every step. |
+| `trace.json` | Run metadata (commit, model, Ollama version and capabilities, options, allowlist). Per step: prompt, user message, attempts (raw reply, thinking, parsed plan, error, wall-clock latency plus Ollama load, prompt-eval and eval ms, prompt and eval token counts, `nearContextLimit`, done reason, applied commands with resolved params and ids; on a failed attempt these were rolled back), scene diff, undo stack, files. Written after every step and on abort, with `error` set if Ollama or rendering failed mid-run. |
 | `<step>.anima`, `<step>.png` | Document after the step and its frame at t = 0. |
 | `<step>-sheet.png` | Contact sheet (keyframe mode) when an animation exists. |
 | `final.anima`, `final.svg`, `final.png` | Final document, reopened and compared with the editor's (`final.reopenedEqual`), plus SVG and PNG at t = 0. |

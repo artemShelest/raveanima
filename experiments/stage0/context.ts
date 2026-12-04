@@ -32,7 +32,9 @@ Rules:
   Never delete or recreate nodes the request does not mention.
 - For motion, prefer keyframe.set or anim.preset on existing ids. Create an animation with anim.new only when none
   exists. Rotation is in degrees.
-- Use only the commands listed under "Commands".
+- Use only the commands listed under "Commands". The guide below is shared with other tools: here image nodes,
+  "src", doc.new, exports, renders, command_batch, node.copy/paste and import.svg are unavailable, and your plan
+  is the batch.
 
 Plan format:
 {"steps":[{"command":"node.add","ref":"cat","params":{"type":"group","props":{"name":"Cat"}}},

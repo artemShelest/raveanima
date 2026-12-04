@@ -9,7 +9,7 @@ import { ALLOWED_COMMANDS, systemPrompt } from "./context.js";
 import { diffScenes, type SceneDiff } from "./diff.js";
 import { writeFinalEvidence, writeStepEvidence, type FinalEvidence } from "./evidence.js";
 import { OllamaClient } from "./ollama.js";
-import { runStep, type AttemptTrace, type SessionConfig } from "./session.js";
+import { runStep, StepAborted, type AttemptTrace, type SessionConfig } from "./session.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 
@@ -134,15 +134,27 @@ async function main(): Promise<void> {
     systemPrompt: { file: "system-prompt.txt", chars: system.length },
     steps: [] as StepTrace[],
     final: undefined as FinalEvidence | undefined,
+    error: undefined as string | undefined,
   };
   const save = () => writeFileSync(join(out, "trace.json"), JSON.stringify(trace, null, 2) + "\n");
 
-  for (const step of steps) {
-    trace.steps.push(await runFixtureStep(client, ed, cfg, system, out, step));
+  try {
+    for (const step of steps) {
+      try {
+        trace.steps.push(await runFixtureStep(client, ed, cfg, system, out, step));
+      } catch (err) {
+        if (err instanceof StepAborted) trace.steps.push({ id: step.id, prompt: step.prompt, ok: false, ...err.outcome, undoSteps: ed.history().undo, files: [] });
+        throw err;
+      }
+      save();
+    }
+    trace.final = await writeFinalEvidence(out, ed.doc);
+  } catch (err) {
+    trace.error = err instanceof Error ? err.message : String(err);
+    throw err;
+  } finally {
     save();
   }
-  trace.final = await writeFinalEvidence(out, ed.doc);
-  save();
   const summary = trace.steps.map((s) => `${s.id}:${s.ok ? "ok" : "failed"}/${s.attempts.length}`).join(" ");
   process.stdout.write(`${JSON.stringify({ out, steps: summary, reopenedEqual: trace.final.reopenedEqual })}\n`);
 }

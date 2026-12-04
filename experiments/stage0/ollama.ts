@@ -28,6 +28,9 @@ export interface ChatResult {
   content: string;
   thinking?: string;
   latencyMs: number;
+  loadMs?: number;
+  promptEvalMs?: number;
+  evalMs?: number;
   promptTokens?: number;
   evalTokens?: number;
   doneReason?: string;
@@ -38,7 +41,12 @@ const ChatResponse = z.object({
   done_reason: z.string().optional(),
   prompt_eval_count: z.number().optional(),
   eval_count: z.number().optional(),
+  load_duration: z.number().optional(),
+  prompt_eval_duration: z.number().optional(),
+  eval_duration: z.number().optional(),
 });
+
+const nsToMs = (ns: number | undefined) => (ns === undefined ? undefined : Math.round(ns / 1e6));
 
 const ShowResponse = z.object({ capabilities: z.array(z.string()).default([]) });
 const VersionResponse = z.object({ version: z.string() });
@@ -67,6 +75,9 @@ export class OllamaClient {
       content: res.message.content,
       thinking: res.message.thinking || undefined,
       latencyMs: Math.round(performance.now() - started),
+      loadMs: nsToMs(res.load_duration),
+      promptEvalMs: nsToMs(res.prompt_eval_duration),
+      evalMs: nsToMs(res.eval_duration),
       promptTokens: res.prompt_eval_count,
       evalTokens: res.eval_count,
       doneReason: res.done_reason,
@@ -81,8 +92,10 @@ export class OllamaClient {
         headers: body ? { "content-type": "application/json" } : undefined,
         body: body && JSON.stringify(body),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        redirect: "error",
       });
     } catch (err) {
+      if (err instanceof DOMException && err.name === "TimeoutError") throw new Error(`Ollama ${path} did not answer within ${REQUEST_TIMEOUT_MS / 60_000} min.`);
       throw new Error(`Ollama is not reachable at ${this.base} (${causeOf(err)}). Start it with "ollama serve".`);
     }
     const text = await res.text();
