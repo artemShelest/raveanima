@@ -55,7 +55,7 @@ not echoed back, so retries do not overflow the context window. A step that exha
 scene unchanged and the run continues.
 
 After a plan applies, scene checks (`checks.ts`, off with `--no-checks`) look at the nodes it added, changed or
-animated: a visible node off-canvas at t = 0 and at every quarter point of the clip (so entrances and exits pass), or a
+animated: a node shown (it and its ancestors visible) and off-canvas at t = 0 and at every quarter point of the clip (so entrances and exits pass), or a
 rotation or scale track whose pivot lies outside the part, measured in its own untransformed local coords and grown
 by max(8 px, 10%). A failure is rolled back and sent back like a failed step with
 each node, its bounds, pivot and a `node.setPivot` hint; the last attempt's plan is kept with `checkWarnings`

@@ -29,7 +29,7 @@ export function sceneIssues(before: AnimaDocument, after: AnimaDocument): CheckI
   const times = sampleTimes(anim);
   const frames = times.map((t) => ({ t, doc: evaluate(after, t) }));
   const pivoting = new Set(anim?.tracks.filter((t) => PIVOT_PROPS.has(t.prop) && varies(t.keys)).map((t) => t.nodeId));
-  const offCanvas = ids.filter((id) => after.nodes[id]!.visible !== false && frames.every(({ doc }) => isOutside(doc, id))).flatMap((id) => issue("off-canvas", frames[0]!.doc, id, 0) ?? []);
+  const offCanvas = ids.filter((id) => shown(after, id) && frames.every(({ doc }) => isOutside(doc, id))).flatMap((id) => issue("off-canvas", frames[0]!.doc, id, 0) ?? []);
   const offIds = new Set(offCanvas.map((i) => i.nodeId));
   const pivots = ids.filter((id) => pivoting.has(id)).flatMap((id) => pivotIssue(frames[0]!.doc, id) ?? []);
   return [...offCanvas.filter((i) => !ancestors(after, i.nodeId).some((a) => offIds.has(a))), ...pivots];
@@ -38,6 +38,10 @@ export function sceneIssues(before: AnimaDocument, after: AnimaDocument): CheckI
 function ancestors(doc: AnimaDocument, id: string): string[] {
   const parent = doc.nodes[id]?.parent;
   return parent ? [parent, ...ancestors(doc, parent)] : [];
+}
+
+function shown(doc: AnimaDocument, id: string): boolean {
+  return [id, ...ancestors(doc, id)].every((n) => doc.nodes[n]?.visible !== false);
 }
 
 function touchedNodes(before: AnimaDocument, after: AnimaDocument): string[] {
