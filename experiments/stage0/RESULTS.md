@@ -201,6 +201,9 @@ The `-even.png` sheets show no hold after the last key in any run: scaled keys e
 
 ### Updated recommendation
 
+Items 1-3 done in `e48c818`; results and the next recommendation are in
+[Re-run after wording fixes](#re-run-after-wording-fixes).
+
 The PR #4 fixes worked where they applied: retime and clip handling are now right in every sample, and the head turns
 about a sensible pivot. The next small PR is again rules and guide text, then a re-run at temperature 0.7 with three
 or more seeds:
@@ -213,3 +216,78 @@ or more seeds:
 Group pivots defaulting to their content (item 2 of the Stage 0 list) stay open. Not tested: other models, vision
 and thinking with the new commands, more than three distinct samples, and which change (core or rules) caused each
 improvement.
+
+## Re-run after wording fixes
+
+Measured 2026-12-04, commit `e48c818`, same environment and unchanged fixture. Changes since
+[Re-run after core fixes](#re-run-after-core-fixes), text only (no new commands):
+
+- Rules: animate only what the request asks to move, no idle or ambient motion; `keyframe.set` keeps a track's
+  other keys, so to replace or redo motion on a property `track.delete` its track first.
+- Rules and guide: local `(0,0)` is the centre of a rect, ellipse, polygon, star, text or image, the origin of a
+  path's point coordinates, and the origin of a group's children's coordinates (checked against `localMatrix`,
+  `shapeContour`, `textLayout` and image drawing in `packages/core/src`). System prompt 10 123 chars,
+  [`results/system-prompt-wording.txt`](results/system-prompt-wording.txt).
+
+`qwen3.8:27b`, plain, `--temperature 0.7`, seeds 42-45 (`results/wording-qwen3.8-27b-t0.7-s4{2,3,4,5}/`). The prompt
+changed, so equal seeds do not pair these with the earlier `t0.7` samples. All 16 steps were accepted on the first
+attempt, model time was 16-52 s per run, the largest prompt + output 6 877 tokens, and every run ended with
+`final.reopenedEqual: true`. Every final has one active clip, created by `anim.new` at step 2, holding the tail and
+head tracks. Step 2 touched only the tail, step 3 only the clip duration, step 4 only the head (`steps[].diff`).
+
+| Run | Step 1: cat in room | Step 2: tail only | Step 3: slower | Step 4: head toward window |
+| --- | --- | --- | --- | --- |
+| `s42` | yes: window, rug, plant, picture; no animation | yes: `setPivot` at the path's first point (the base), ±18° | yes: `scaleKeys` 1.2 → 2.4 s | partly: +24° toward the window by 0.8 s, held to the clip end, then snaps to 0 at the loop restart; no pivot set, so it turns about the face centre |
+| `s43` | partly: window with curtain, floor, no furniture; no animation | yes: ±12°, but `setPivot (0, 62)` puts the pivot 62 px below the tail's base (its first point is `(0,0)`) | yes: 1 → 2 s | partly: `setPivot` at the chin in the head group's (absolute) child coords, +15° toward the window, held, snaps back at the loop restart |
+| `s44` | no: blank frame, `Room` and `Cat` groups placed away from `(0,0)` with absolute-coordinate children push everything off-canvas; no animation | yes: ±18° about the base (pivot set at step 1) | yes: 2 → 4 s | partly: `track.delete` (no head track existed), +12° toward the off-canvas window, holds 1.5-3 s, turns back by 4 s; turns about the face centre |
+| `s45` | no: a cat only, no room or window; no animation | yes: ±25° about the base (pivot set at step 1) | yes: 2 → 4 s | no window to turn toward: +25°, held, snaps back at the loop restart; turns about the head centre |
+
+### Against the previous `t0.7` samples
+
+| Criterion | Before (3) | Now (4) |
+| --- | --- | --- |
+| Step 1 room with a window | 1 yes, 1 partly | 1 yes, 1 partly |
+| Step 1 without animation | 0 | 4 |
+| Step 2 tail-only wag that plays | 1 (+1 partly) | 4 |
+| Step 3 `scaleKeys` | 3 | 4 |
+| Step 4 toward the window | 3 | 3 |
+| Step 4 about a neck pivot (`setPivot`) | 3 | 1 |
+| Step 4 without a mid-hold reversal | 0 | 4 |
+| Step 4 wag still plays, nothing else moved | 3 | 4 |
+| `track.delete` used | 0 | 1 (no-op) |
+| `reopenedEqual` | 3 | 4 |
+
+- **Idle clip: fixed.** No sample animated at step 1, so step 2 always keyed a real wag and no head track existed
+  for step 4 to merge into; the stray-key reversal is gone for that reason.
+- **`track.delete`: not exercised.** Only `s44` used it, on a property with no track. The fixture never asks to
+  replace existing motion, so the new rule is untested where it matters.
+- **Path pivots: 3 of 4 tails** pivot at their first point, the base; `s43` is 62 px off
+  (`results/wording-qwen3.8-27b-t0.7-s43/trace.json`, step 2).
+- **Head pivot: worse.** 3 of 3 before set a neck pivot at step 4; now only `s43` did. The others rotate the head
+  group about its origin, which here is the face centre (`s42`, `s44`, `s45` `trace.json`, step 4). The wording that
+  changed was the local-coordinates text; whether it, the absence of the idle clip, or sampling caused this is not
+  isolated.
+
+### Still failing and why
+
+- **Step 1 layout** (unchanged since Stage 0): `s44` renders blank because its groups sit at `(640, 360)` and
+  `(500, 540)` with children in artboard coordinates (`results/wording-qwen3.8-27b-t0.7-s44/1.png`); `s45` draws no
+  room at all (`results/wording-qwen3.8-27b-t0.7-s45/1.png`). Nothing tells the model its scene is off-canvas.
+- **Turn-and-hold inside a looping clip.** The head turn lives in the wag clip, which loops, so it snaps back to
+  rest at every loop restart (`-even.png` last frame of `s42`, `s43`, `s45`); `s44` hides the snap by turning back.
+  One active clip cannot hold a one-shot pose while another track loops.
+- **Head pivot not set** in 3 of 4 samples (above).
+
+### Recommendation
+
+The wording fixed what it targeted: no idle clip, a tail-only wag in every sample, and no stray keys. Next:
+
+1. Harness: after applying a plan, report nodes whose bounds lie entirely outside the artboard back to the model as
+   a correction, the cheapest check for the most damaging remaining failure.
+2. Fixture: add a step that redoes existing motion (for example "wag the tail wider") so `track.delete` is tested,
+   and a rule or `doc.inspect` hint that shows a rotated part's pivot relative to its bounds.
+3. Owner decision before any engine work: how a held pose coexists with a looping motion (non-looping tracks, a hold
+   at the clip end, or layered clips via the state machine).
+
+Not tested: other models, vision and thinking, temperature 0, more than four samples, a fixture that replaces
+existing motion, and which wording line caused each change.

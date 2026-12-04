@@ -1,0 +1,1418 @@
+{
+  "format": "anima",
+  "version": 1,
+  "name": "cat",
+  "width": 1280,
+  "height": 720,
+  "background": "#f3ead8",
+  "fps": 30,
+  "seq": 42,
+  "nodes": {
+    "n1": {
+      "id": "n1",
+      "name": "Room",
+      "parent": null,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n2",
+        "n3",
+        "n4",
+        "n5",
+        "n11",
+        "n16"
+      ],
+      "clip": false
+    },
+    "n2": {
+      "id": "n2",
+      "name": "Wall",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 640,
+        "y": 280,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e9d9c3"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 1280,
+      "height": 560,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n3": {
+      "id": "n3",
+      "name": "Floor",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 640,
+        "y": 640,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#c9a27a"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 1280,
+      "height": 160,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n4": {
+      "id": "n4",
+      "name": "Rug",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 560,
+        "y": 675,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#b96a5a"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 520,
+      "height": 90,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n5": {
+      "id": "n5",
+      "name": "Window",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 930,
+        "y": 250,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n6",
+        "n7",
+        "n8",
+        "n9",
+        "n10"
+      ],
+      "clip": false
+    },
+    "n6": {
+      "id": "n6",
+      "name": "Window Frame",
+      "parent": "n5",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#8a6a4f"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#5f4632"
+        },
+        "width": 6,
+        "join": "round",
+        "cap": "round"
+      },
+      "type": "rect",
+      "width": 260,
+      "height": 300,
+      "cornerRadius": 10,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n7": {
+      "id": "n7",
+      "name": "Window Glass",
+      "parent": "n5",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#bfe0e8"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 232,
+      "height": 272,
+      "cornerRadius": 6,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n8": {
+      "id": "n8",
+      "name": "Window Bar V",
+      "parent": "n5",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#8a6a4f"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 10,
+      "height": 272,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n9": {
+      "id": "n9",
+      "name": "Window Bar H",
+      "parent": "n5",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#8a6a4f"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 232,
+      "height": 10,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n10": {
+      "id": "n10",
+      "name": "Window Sill",
+      "parent": "n5",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 156,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#a98a68"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 290,
+      "height": 22,
+      "cornerRadius": 6,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n11": {
+      "id": "n11",
+      "name": "Plant",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 1210,
+        "y": 600,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n12",
+        "n13",
+        "n14",
+        "n15"
+      ],
+      "clip": false
+    },
+    "n12": {
+      "id": "n12",
+      "name": "Pot",
+      "parent": "n11",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 20,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#c0563f"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 34,
+      "sides": 4,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n13": {
+      "id": "n13",
+      "name": "Leaf 1",
+      "parent": "n11",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -14,
+        "y": -20,
+        "rotation": -25,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#5f8f4e"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 30,
+      "height": 70,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n14": {
+      "id": "n14",
+      "name": "Leaf 2",
+      "parent": "n11",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 14,
+        "y": -22,
+        "rotation": 22,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#6fa05a"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 30,
+      "height": 78,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n15": {
+      "id": "n15",
+      "name": "Leaf 3",
+      "parent": "n11",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": -34,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#55834a"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 26,
+      "height": 66,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n16": {
+      "id": "n16",
+      "name": "Picture",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 300,
+        "y": 210,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n17",
+        "n18",
+        "n19",
+        "n20"
+      ],
+      "clip": false
+    },
+    "n17": {
+      "id": "n17",
+      "name": "Picture Frame",
+      "parent": "n16",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#a98a68"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#6b4f38"
+        },
+        "width": 6,
+        "join": "round",
+        "cap": "round"
+      },
+      "type": "rect",
+      "width": 130,
+      "height": 160,
+      "cornerRadius": 6,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n18": {
+      "id": "n18",
+      "name": "Picture Art",
+      "parent": "n16",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e7c98f"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 104,
+      "height": 134,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n19": {
+      "id": "n19",
+      "name": "Picture Hill",
+      "parent": "n16",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 40,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#8fb57a"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 120,
+      "height": 60,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n20": {
+      "id": "n20",
+      "name": "Picture Sun",
+      "parent": "n16",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 28,
+        "y": -34,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f2b134"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 34,
+      "height": 34,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n21": {
+      "id": "n21",
+      "name": "Cat",
+      "parent": null,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 560,
+        "y": 560,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n22",
+        "n23",
+        "n24",
+        "n25",
+        "n30"
+      ],
+      "clip": false
+    },
+    "n22": {
+      "id": "n22",
+      "name": "Tail",
+      "parent": "n21",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 30,
+        "y": 40,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 30,
+        "originY": 40
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#d98a3a"
+        },
+        "width": 22,
+        "join": "round",
+        "cap": "round"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": 30,
+          "y": 40,
+          "inX": 0,
+          "inY": 0,
+          "outX": 60,
+          "outY": 60
+        },
+        {
+          "x": 70,
+          "y": 55,
+          "inX": 40,
+          "inY": 15,
+          "outX": 40,
+          "outY": -10
+        },
+        {
+          "x": 60,
+          "y": 0,
+          "inX": 10,
+          "inY": 55,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": false,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n23": {
+      "id": "n23",
+      "name": "Body",
+      "parent": "n21",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 20,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e8a352"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 150,
+      "height": 120,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n24": {
+      "id": "n24",
+      "name": "Belly",
+      "parent": "n21",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 40,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f6dcb0"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 90,
+      "height": 80,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n25": {
+      "id": "n25",
+      "name": "Legs",
+      "parent": "n21",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n26",
+        "n27",
+        "n28",
+        "n29"
+      ],
+      "clip": false
+    },
+    "n26": {
+      "id": "n26",
+      "name": "Leg Left",
+      "parent": "n25",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -40,
+        "y": 70,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e8a352"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 34,
+      "height": 44,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n27": {
+      "id": "n27",
+      "name": "Leg Right",
+      "parent": "n25",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 40,
+        "y": 70,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e8a352"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 34,
+      "height": 44,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n28": {
+      "id": "n28",
+      "name": "Paw Left",
+      "parent": "n25",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -40,
+        "y": 84,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f6dcb0"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 40,
+      "height": 26,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n29": {
+      "id": "n29",
+      "name": "Paw Right",
+      "parent": "n25",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 40,
+        "y": 84,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f6dcb0"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 40,
+      "height": 26,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n30": {
+      "id": "n30",
+      "name": "Head",
+      "parent": "n21",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": -40,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n31",
+        "n32",
+        "n33",
+        "n34",
+        "n35",
+        "n36",
+        "n37",
+        "n38",
+        "n39",
+        "n40",
+        "n41"
+      ],
+      "clip": false
+    },
+    "n31": {
+      "id": "n31",
+      "name": "Ear Left",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -34,
+        "y": -34,
+        "rotation": -20,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e8a352"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 26,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n32": {
+      "id": "n32",
+      "name": "Ear Right",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 34,
+        "y": -34,
+        "rotation": 20,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e8a352"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 26,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n33": {
+      "id": "n33",
+      "name": "Ear Inner Left",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -34,
+        "y": -30,
+        "rotation": -20,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e58fa0"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 14,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n34": {
+      "id": "n34",
+      "name": "Ear Inner Right",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 34,
+        "y": -30,
+        "rotation": 20,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e58fa0"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 14,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n35": {
+      "id": "n35",
+      "name": "Face",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e8a352"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 96,
+      "height": 84,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n36": {
+      "id": "n36",
+      "name": "Muzzle",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 16,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f6dcb0"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 54,
+      "height": 40,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n37": {
+      "id": "n37",
+      "name": "Eye Left",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -18,
+        "y": -4,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#3a2a20"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 12,
+      "height": 16,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n38": {
+      "id": "n38",
+      "name": "Eye Right",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 18,
+        "y": -4,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#3a2a20"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 12,
+      "height": 16,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n39": {
+      "id": "n39",
+      "name": "Nose",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 12,
+        "rotation": 180,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#d95f78"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 7,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n40": {
+      "id": "n40",
+      "name": "Whisker Left",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#7a5a3a"
+        },
+        "width": 2,
+        "join": "round",
+        "cap": "round"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": -26,
+          "y": 16,
+          "inX": 0,
+          "inY": 0,
+          "outX": -20,
+          "outY": -4
+        },
+        {
+          "x": -46,
+          "y": 12,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": false,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n41": {
+      "id": "n41",
+      "name": "Whisker Right",
+      "parent": "n30",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#7a5a3a"
+        },
+        "width": 2,
+        "join": "round",
+        "cap": "round"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": 26,
+          "y": 16,
+          "inX": 0,
+          "inY": 0,
+          "outX": 20,
+          "outY": -4
+        },
+        {
+          "x": 46,
+          "y": 12,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": false,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    }
+  },
+  "root": [
+    "n1",
+    "n21"
+  ],
+  "animations": [
+    {
+      "id": "a42",
+      "name": "Tail Wag",
+      "duration": 1.2,
+      "loop": "loop",
+      "tracks": [
+        {
+          "nodeId": "n22",
+          "prop": "transform.rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.3,
+              "value": 18,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.6,
+              "value": 0,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.9,
+              "value": -18,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1.2,
+              "value": 0,
+              "ease": "easeInOut"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "activeAnimation": "a42",
+  "stateMachines": []
+}

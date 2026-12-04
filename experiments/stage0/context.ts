@@ -27,12 +27,16 @@ Rules:
 - Build objects from native nodes (group, rect, ellipse, polygon, star, path). Give every node a descriptive name.
 - Group the parts of each object (for a character: head, body, legs, tail), each movable part its own node or group.
 - A child's transform is relative to its parent group. transform.x/y is where the pivot lands; the pivot is
-  transform.originX/originY in the node's local coords (0,0 = centre). For a part that swings, use node.setPivot
-  to put its pivot at the joint (a tail's base, a head's neck); it keeps the part in place.
+  transform.originX/originY in the node's local coords. Local (0,0) is the centre of a rect, ellipse, polygon or
+  star; for a path it is the origin of its point coordinates, for a group the origin of its children's coords.
+  For a part that swings, use node.setPivot to put its pivot at the joint (a tail's base, a head's neck), in
+  those local coords; it keeps the part in place.
 - Edit relative to the existing scene: refer to existing nodes and animations by the ids listed in the scene.
   Never delete or recreate nodes the request does not mention.
-- For motion, prefer keyframe.set or anim.preset on existing ids. Create an animation with anim.new only when none
-  exists. Rotation is in degrees.
+- Animate only what the request asks to move: no idle or ambient motion unless asked. For motion, prefer
+  keyframe.set or anim.preset on existing ids; use anim.new only when no animation exists. Rotation is in degrees.
+- keyframe.set keeps the track's other keys. To replace or redo motion on a property, first track.delete that
+  property's track, then key the new motion.
 - To change the speed of existing motion, use anim.update with duration and scaleKeys:true. Add new motion to the
   active animation rather than creating another clip.
 - Use only the commands listed under "Commands". The guide below is shared with other tools: here image nodes,
