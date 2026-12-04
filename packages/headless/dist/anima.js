@@ -28399,8 +28399,8 @@ function summary(doc) {
         x: round(t.x, 1),
         y: round(t.y, 1),
         rotation: round(t.rotation, 1),
-        scaleX: round(t.scaleX, 1),
-        scaleY: round(t.scaleY, 1),
+        scaleX: round(t.scaleX, 3),
+        scaleY: round(t.scaleY, 3),
         originX: round(t.originX, 1),
         originY: round(t.originY, 1)
       }
@@ -28574,6 +28574,7 @@ var coreCommands = [
       if (p.originX === void 0 && p.originY === void 0) throw new Error("node.setPivot needs originX, originY or both");
       const n = getNode(doc, p.id);
       const t = n.transform;
+      if (t.scaleX === 0 || t.scaleY === 0) throw new Error(`node.setPivot needs a non-zero transform.scaleX and scaleY on ${n.id}: set the rest scale first, then the pivot`);
       const m = localMatrix(t);
       const ox = (p.originX ?? t.originX) - t.originX;
       const oy = (p.originY ?? t.originY) - t.originY;
@@ -28763,8 +28764,8 @@ var coreCommands = [
       if (p.name !== void 0) a.name = p.name;
       if (p.duration !== void 0) {
         if (p.scaleKeys) {
-          const k = p.duration / a.duration;
-          for (const t of a.tracks) for (const key of t.keys) key.time *= k;
+          for (const t of a.tracks)
+            for (const key of t.keys) key.time = key.time === a.duration ? p.duration : round(key.time * p.duration / a.duration, 6);
         }
         a.duration = p.duration;
       }
