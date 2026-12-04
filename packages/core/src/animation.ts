@@ -1,5 +1,5 @@
 import { clone, getAnimation } from "./doc.js";
-import { applyEase } from "./easing.js";
+import { applyEase, reverseEase } from "./easing.js";
 import { interpolate, setProp } from "./props.js";
 import type { AnimaDocument, Animation, Keyframe, Track } from "./types.js";
 
@@ -62,5 +62,27 @@ export function upsertKey(track: Track, key: Keyframe): void {
   else {
     track.keys.push(key);
     track.keys.sort((a, b) => a.time - b.time);
+  }
+}
+
+/**
+ * Keys extended by copies of the whole key span until `until` (seconds). Copies share their seam key with the
+ * previous copy; that key keeps its value and takes the ease of the copy's first segment.
+ */
+export function repeatKeys(keys: Keyframe[], until: number, mode: "cycle" | "pingpong"): Keyframe[] {
+  const t0 = keys[0]!.time;
+  const span = keys[keys.length - 1]!.time - t0;
+  const forward = keys.map((k) => ({ at: k.time - t0, value: k.value, ease: k.ease }));
+  const backward = [...keys].reverse().map((k, i, r) => ({ at: t0 + span - k.time, value: k.value, ease: reverseEase(r[i + 1]?.ease ?? k.ease) }));
+  const out = keys.map((k) => ({ ...k, value: clone(k.value) }));
+  for (let c = 1; ; c++) {
+    const copy = mode === "pingpong" && c % 2 === 1 ? backward : forward;
+    const start = t0 + c * span;
+    for (let j = 1; j < copy.length; j++) {
+      const time = +(start + copy[j]!.at).toFixed(6);
+      if (time > until + 1e-6) return out;
+      if (j === 1) out[out.length - 1]!.ease = copy[0]!.ease;
+      out.push({ time, value: clone(copy[j]!.value), ease: copy[j]!.ease });
+    }
   }
 }

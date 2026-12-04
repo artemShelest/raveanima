@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { evaluate, upsertKey } from "./animation.js";
+import { evaluate, repeatKeys, upsertKey } from "./animation.js";
 import { clone, createDocument, defaultStroke, getAnimation, migrateDocument, getNode, insertNode, isAncestor, makeNode, nextId, removeNode, siblingsOf, walkNodes } from "./doc.js";
 import { defineCommand, type CommandDef } from "./editor.js";
 import { apply, invert, localMatrix, multiply, nodeBounds, worldMatrix, type Mat } from "./geometry.js";
@@ -565,6 +565,23 @@ export const coreCommands: CommandDef[] = [
       const anim = getAnimation(doc, p.animation);
       anim.tracks = anim.tracks.filter((t) => !(t.nodeId === p.nodeId && t.prop === p.prop));
       return { ok: true };
+    },
+  }),
+  defineCommand({
+    id: "track.repeat",
+    title: "Repeat track",
+    description:
+      'Keep a motion going across a linear shot (loop none): key one cycle, then repeat it until the shot end. Copies every key of the track, end to end, until `until` (seconds, default the animation duration); keys past it are dropped. mode cycle restarts each copy (key the last value equal to the first for a seamless repeat); pingpong alternates reversed and forward copies. Duration and loop mode stay. Example: {"nodeId":"n2","prop":"transform.rotation","until":6}.',
+    params: z.object({ nodeId: Id, prop: z.string().min(1), animation: Id.optional(), until: Time.optional(), mode: z.enum(["cycle", "pingpong"]).default("cycle") }),
+    mutates: true,
+    run: ({ doc }, p) => {
+      const anim = getAnimation(doc, p.animation);
+      const track = anim.tracks.find((t) => t.nodeId === p.nodeId && t.prop === p.prop);
+      const keys = track?.keys ?? [];
+      if (keys.length < 2 || keys[keys.length - 1]!.time <= keys[0]!.time)
+        throw new Error(`track.repeat needs a cycle but ${p.nodeId}.${p.prop} has ${keys.length} key(s) in ${anim.id}: key at least two times first`);
+      track!.keys = repeatKeys(keys, p.until ?? anim.duration, p.mode);
+      return { keys: track!.keys.length };
     },
   }),
   defineCommand({
