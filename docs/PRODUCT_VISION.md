@@ -56,7 +56,9 @@ RaveAnima's current path model has limits (for example compound subpaths are not
 
 Each stage should leave a runnable, inspectable result. Keep PRs small, with reproducible examples, acceptance checks and a short record of findings. The owner reviews the result and steers the next stage; do not automatically implement all future phases. No speculative framework, large refactor or new dependency simply because a later stage might need it.
 
-### 0 — Baseline and feasibility (next implementation task)
+### 0 — Baseline and feasibility (done)
+
+Closed by the owner on 2026-12-05: exit gate met, findings and recommendation in [experiments/stage0/RESULTS.md](../experiments/stage0/RESULTS.md).
 
 - Run the upstream setup, tests and build; record environment, model availability and any baseline failures.
 - Use the existing headless CLI/MCP command surface with a local Ollama model to create a simple recognizable cartoon from a prompt, using named and grouped native nodes.
@@ -66,7 +68,7 @@ Each stage should leave a runnable, inspectable result. Keep PRs small, with rep
 
 **Exit gate:** a reproducible local experiment, evidence of persistent editable objects and targeted animation edits, plus an explicit recommendation for the next small PR. A negative result is useful; do not disguise it with hardcoded output or a remote model. No desktop redesign, new scene format or new renderer in this stage.
 
-### 1 — Minimal authoring loop
+### 1 — Minimal authoring loop (next; scope under owner review)
 
 Introduce the smallest useful integrated prompt-to-scene flow in the existing desktop editor. Support manual drawing and selection, automatic object naming/grouping where feasible, prompt-driven edits, previews, cancellation and undo. Save/reopen the project. Test that an unrelated object's geometry is not changed by a targeted request.
 

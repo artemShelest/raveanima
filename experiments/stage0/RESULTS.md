@@ -466,7 +466,7 @@ setting changed after step 2.
 The checks did what they targeted: every pivot they flagged was wrong and the model fixed it on the next attempt
 at about 3 s each, tail pivots at the base went from 1 to 3 of 4, and no head left the body.
 
-Stage 0's [exit gate](../../docs/PRODUCT_VISION.md#0--baseline-and-feasibility-next-implementation-task) is met:
+Stage 0's [exit gate](../../docs/PRODUCT_VISION.md#0--baseline-and-feasibility-done) is met:
 the experiment runs locally from a committed fixture, commit and options in every trace; each final document has
 named groups and parts that reopen equal; steps 3 and 4 changed only the tail track and the head; and this
 section closes with a recommendation. Not met is quality on every sample: one of four still has a hidden part,

@@ -1,6 +1,6 @@
 # Stage 0: local Ollama scene harness
 
-Harness for [Stage 0 — Baseline and feasibility](../../docs/PRODUCT_VISION.md#0--baseline-and-feasibility-next-implementation-task):
+Harness for [Stage 0 — Baseline and feasibility](../../docs/PRODUCT_VISION.md#0--baseline-and-feasibility-done):
 natural-language prompts go to a local Ollama model, which answers with a plan of typed RaveAnima commands. The
 plan is applied atomically to one in-process editor document, and every step leaves a trace and visual evidence.
 
