@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AttemptTrace, CheckIssue } from "@raveanima/agent";
-import { editor } from "../store";
+import { editor, getUi } from "../store";
 import { ATTEMPTS, ollama, RECOMMENDED_MODEL, sessionConfig, startPrompt, type PromptResult, type PromptRun } from "../prompt";
 import { Icon } from "../icons";
 
@@ -74,15 +74,22 @@ export function PromptPanel() {
   const [finished, setFinished] = useState<Finished | null>(null);
   const [now, setNow] = useState(() => performance.now());
 
+  const loads = useRef(0);
   const load = useCallback(async () => {
+    const id = ++loads.current;
     setModels({ state: "loading" });
     try {
-      setModels({ state: "ready", names: await ollama.models() });
+      const names = await ollama.models();
+      if (id === loads.current) setModels({ state: "ready", names });
     } catch (e) {
-      setModels({ state: "error", message: (e as Error).message });
+      if (id === loads.current) setModels({ state: "error", message: (e as Error).message });
     }
   }, []);
   useEffect(() => void load(), [load]);
+
+  const runRef = useRef<Running | null>(null);
+  runRef.current = run;
+  useEffect(() => () => runRef.current?.handle.cancel(), []);
 
   useEffect(() => {
     if (!run) return;
@@ -92,19 +99,21 @@ export function PromptPanel() {
 
   const names = models.state === "ready" ? models.names : [];
   const model = pickModel(names, saved);
-  const canRun = !run && !!model && !!text.trim();
+  const ui = getUi();
+  const canRun = !run && !ui.smPreview && !!model && !!text.trim();
 
   const start = () => {
     if (!canRun || !model) return;
     const started = performance.now();
-    const handle = startPrompt(editor, ollama, sessionConfig(model), text.trim(), (a) => setRun((r) => r && { ...r, attempts: [...r.attempts, a] }));
+    const sent = text.trim();
+    const handle = startPrompt(editor, ollama, sessionConfig(model), sent, (a) => setRun((r) => r && { ...r, attempts: [...r.attempts, a] }));
     setRun({ handle, started, attempts: [] });
     setNow(started);
     setFinished(null);
     void handle.done.then((result) => {
       setRun(null);
       setFinished({ result, ms: performance.now() - started });
-      if (result.kind === "applied") setText("");
+      if (result.kind === "applied") setText((t) => (t.trim() === sent ? "" : t));
     });
   };
 
@@ -139,7 +148,7 @@ export function PromptPanel() {
                 <option key={n}>{n}</option>
               ))}
             </select>
-            <button className="pill ghost" title="Reload models from Ollama" disabled={!!run} onClick={() => void load()}>
+            <button className="pill ghost" title="Reload models from Ollama" disabled={!!run || models.state === "loading"} onClick={() => void load()}>
               <Icon name="refresh" />
             </button>
           </div>
@@ -157,7 +166,7 @@ export function PromptPanel() {
             }}
           />
           <div className="row">
-            <span className="prompt-hint">{run ? "Scene edits stop the run" : "Ctrl+Enter to run"}</span>
+            <span className="prompt-hint">{run ? "Scene edits stop the run" : ui.smPreview ? "Stop the preview to run" : "Ctrl+Enter to run"}</span>
             {run ? (
               <button className="pill" onClick={() => run.handle.cancel()}>
                 Cancel
