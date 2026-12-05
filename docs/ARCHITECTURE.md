@@ -41,5 +41,8 @@ apply with rollback, scene checks (`checks.ts`) and correction retries in `sessi
 - React UI. `src/store.ts` is the hub: `editProp` is a design edit, or an auto-key in Animate mode.
 - `src/canvas/Canvas.tsx`: tools, selection, handles, pen. `src/panels/*`: inspector, layers, timeline, state machine.
 - `src/platform.ts`: Tauri IPC and the bridge listener.
+- `src/prompt.ts`, `src/panels/Prompt.tsx`: the Prompt panel drives `@raveanima/agent` `runStep` on the live editor
+  and stops a run whose scene changed while the model was answering. The webview calls Ollama directly, so the CSP
+  `connect-src` in `src-tauri/tauri.conf.json` allows `http://127.0.0.1:11434` only.
 - Rust `src-tauri/src/main.rs`: file IO, `video_start` / `video_frame` / `video_finish` piping frames to ffmpeg, and
   the agent bridge HTTP server on `127.0.0.1:47900`.

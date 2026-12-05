@@ -50,6 +50,7 @@ const nsToMs = (ns: number | undefined) => (ns === undefined ? undefined : Math.
 
 const ShowResponse = z.object({ capabilities: z.array(z.string()).default([]) });
 const VersionResponse = z.object({ version: z.string() });
+const TagsResponse = z.object({ models: z.array(z.object({ name: z.string() })) });
 
 export class OllamaClient {
   readonly base: string;
@@ -62,6 +63,10 @@ export class OllamaClient {
 
   async version(): Promise<string> {
     return VersionResponse.parse(await this.request("/api/version")).version;
+  }
+
+  async models(): Promise<string[]> {
+    return TagsResponse.parse(await this.request("/api/tags")).models.map((m) => m.name);
   }
 
   async capabilities(model: string): Promise<string[]> {
