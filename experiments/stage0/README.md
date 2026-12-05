@@ -3,6 +3,8 @@
 Harness for [Stage 0 — Baseline and feasibility](../../docs/PRODUCT_VISION.md#0--baseline-and-feasibility-done):
 natural-language prompts go to a local Ollama model, which answers with a plan of typed RaveAnima commands. The
 plan is applied atomically to one in-process editor document, and every step leaves a trace and visual evidence.
+The loop itself lives in [`packages/agent`](../../packages/agent/src) (`@raveanima/agent`); this directory keeps the
+CLI (`run.ts`), the Node-only evidence rendering (`evidence.ts`) and the fixtures.
 
 ## Run
 
@@ -42,7 +44,7 @@ Requested with Ollama structured outputs (`format` is a JSON schema):
 the bound id. An unbound ref, a reused ref, or a command outside the allowlist rejects the plan.
 
 The system prompt (written to `system-prompt.txt` per run) is the rules in `context.ts`, the agent primer
-`packages/headless/src/guide.ts`, and the allowlisted commands with params and descriptions taken from the registry.
+`packages/core/src/guide.ts`, and the allowlisted commands with params and descriptions taken from the registry.
 The user message is the `doc.inspect` summary, selection, active animation, playhead and the prompt.
 
 ## Apply and retry

@@ -5,9 +5,8 @@ import { loadImage } from "@napi-rs/canvas";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { ANIMA_VERSION, createEditor } from "@raveanima/core";
+import { ANIMA_VERSION, GUIDE, createEditor } from "@raveanima/core";
 import type { Backend } from "./backend.js";
-import { GUIDE } from "./guide.js";
 import { exportTo, readDocument } from "./io.js";
 import { renderContactSheet, renderPng } from "./render.js";
 

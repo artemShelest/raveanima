@@ -15,6 +15,7 @@ export * from "./svg-import.js";
 export * from "./statemachine.js";
 export * from "./commands-sm.js";
 export * from "./embed.js";
+export * from "./guide.js";
 
 import { coreCommands } from "./commands.js";
 import { editCommands } from "./commands-edit.js";

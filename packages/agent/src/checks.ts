@@ -1,5 +1,5 @@
-import { isDeepStrictEqual } from "node:util";
-import { apply, clone, evaluate, nodeBounds, worldMatrix, type AnimaDocument, type Animation, type Bounds } from "../../packages/core/src/index.js";
+import { apply, clone, evaluate, nodeBounds, worldMatrix, type AnimaDocument, type Animation, type Bounds } from "@raveanima/core";
+import { deepEqual } from "./equal.js";
 
 const PIVOT_PROPS = new Set(["transform.rotation", "transform.scaleX", "transform.scaleY"]);
 const PIVOT_MARGIN_RATIO = 0.1;
@@ -59,7 +59,7 @@ function sampleTimes(anim: Animation | undefined): number[] {
 }
 
 function varies(keys: { value: unknown }[]): boolean {
-  return keys.some((k) => !isDeepStrictEqual(k.value, keys[0]!.value));
+  return keys.some((k) => !deepEqual(k.value, keys[0]!.value));
 }
 
 function issue(check: CheckIssue["check"], doc: AnimaDocument, id: string, time: number): CheckIssue | undefined {

@@ -1,7 +1,7 @@
-import { isDeepStrictEqual } from "node:util";
+import { clone, type AnimaDocument, type Editor } from "@raveanima/core";
 import { z } from "zod";
-import { clone, type AnimaDocument, type Editor } from "../../packages/core/src/index.js";
 import { ALLOWED_COMMANDS } from "./context.js";
+import { deepEqual } from "./equal.js";
 
 const REF = /^[A-Za-z_][\w-]*$/;
 
@@ -129,8 +129,8 @@ export function applyPlan(ed: Editor, plan: Plan, historyKey: string, accept?: (
     accept?.(before.doc);
     return { applied };
   } catch (err) {
-    if (!isDeepStrictEqual(ed.history().undo, before.undo)) ed.undo();
-    const restored = isDeepStrictEqual(ed.doc, before.doc) && isDeepStrictEqual(ed.state.selection, before.selection) && isDeepStrictEqual(ed.history().undo, before.undo);
+    if (!deepEqual(ed.history().undo, before.undo)) ed.undo();
+    const restored = deepEqual(ed.doc, before.doc) && deepEqual(ed.state.selection, before.selection) && deepEqual(ed.history().undo, before.undo);
     if (!restored) throw new Error(`Rollback did not restore the pre-plan state after: ${(err as Error).message}`);
     return { applied, error: err as PlanError };
   }

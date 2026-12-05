@@ -1,5 +1,5 @@
-import { isDeepStrictEqual } from "node:util";
-import type { AnimaDocument, AnimaNode } from "../../packages/core/src/index.js";
+import type { AnimaDocument, AnimaNode } from "@raveanima/core";
+import { deepEqual } from "./equal.js";
 
 export interface NodeRef {
   id: string;
@@ -64,7 +64,7 @@ function diffTracks(before: AnimaDocument, after: AnimaDocument): SceneDiff["tra
   const b = tracks(before);
   const a = tracks(after);
   const { added, removed, kept } = keyDiff(b, a);
-  return { added, removed, changed: kept.filter((k) => !isDeepStrictEqual(b.get(k), a.get(k))) };
+  return { added, removed, changed: kept.filter((k) => !deepEqual(b.get(k), a.get(k))) };
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -72,7 +72,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 export function changedPaths(before: unknown, after: unknown, prefix = ""): string[] {
-  if (!isPlainObject(before) || !isPlainObject(after)) return isDeepStrictEqual(before, after) ? [] : [prefix || "(value)"];
+  if (!isPlainObject(before) || !isPlainObject(after)) return deepEqual(before, after) ? [] : [prefix || "(value)"];
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
   return keys.flatMap((k) => changedPaths(before[k], after[k], prefix ? `${prefix}.${k}` : k));
 }
