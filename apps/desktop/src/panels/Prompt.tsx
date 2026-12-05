@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useState } from "react";
+import type { AttemptTrace, CheckIssue } from "@raveanima/agent";
+import { editor } from "../store";
+import { ATTEMPTS, ollama, RECOMMENDED_MODEL, sessionConfig, startPrompt, type PromptResult, type PromptRun } from "../prompt";
+import { Icon } from "../icons";
+
+const MODEL_KEY = "anima.promptModel";
+
+type Models = { state: "loading" } | { state: "ready"; names: string[] } | { state: "error"; message: string };
+
+interface Running {
+  handle: PromptRun;
+  started: number;
+  attempts: AttemptTrace[];
+}
+
+interface Finished {
+  result: PromptResult;
+  ms: number;
+}
+
+const seconds = (ms: number) => `${Math.round(ms / 1000)} s`;
+
+const CHECK_LABEL: Record<CheckIssue["check"], string> = { "off-canvas": "off canvas", "pivot-outside": "pivot outside the part" };
+
+function readModel(): string | null {
+  try {
+    return localStorage.getItem(MODEL_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberModel(name: string) {
+  try {
+    localStorage.setItem(MODEL_KEY, name);
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+
+function pickModel(names: string[], saved: string | null): string | undefined {
+  if (saved && names.includes(saved)) return saved;
+  return names.includes(RECOMMENDED_MODEL) ? RECOMMENDED_MODEL : names[0];
+}
+
+function resultText({ result, ms }: Finished): { text: string; error?: boolean } {
+  switch (result.kind) {
+    case "applied":
+      return { text: `Applied ${result.commands} commands in ${seconds(ms)}. Undo reverts the whole prompt.` };
+    case "rejected":
+      return { text: `Rejected after ${result.attempts} attempts, scene unchanged: ${result.reason}`, error: true };
+    case "cancelled":
+      return { text: "Cancelled, scene unchanged." };
+    case "stale":
+      return { text: "Not applied: the scene changed while the model was working. Run again.", error: true };
+    case "error":
+      return { text: result.message, error: true };
+  }
+}
+
+function runningText(run: Running, now: number): string {
+  const last = run.attempts.at(-1);
+  const status = `Attempt ${run.attempts.length + 1} of ${ATTEMPTS} · waiting for model · ${seconds(now - run.started)}`;
+  return last?.error ? `${status}\nCorrecting: ${last.error.message}` : status;
+}
+
+export function PromptPanel() {
+  const [open, setOpen] = useState(true);
+  const [models, setModels] = useState<Models>({ state: "loading" });
+  const [saved, setSaved] = useState(readModel);
+  const [text, setText] = useState("");
+  const [run, setRun] = useState<Running | null>(null);
+  const [finished, setFinished] = useState<Finished | null>(null);
+  const [now, setNow] = useState(() => performance.now());
+
+  const load = useCallback(async () => {
+    setModels({ state: "loading" });
+    try {
+      setModels({ state: "ready", names: await ollama.models() });
+    } catch (e) {
+      setModels({ state: "error", message: (e as Error).message });
+    }
+  }, []);
+  useEffect(() => void load(), [load]);
+
+  useEffect(() => {
+    if (!run) return;
+    const t = setInterval(() => setNow(performance.now()), 500);
+    return () => clearInterval(t);
+  }, [run]);
+
+  const names = models.state === "ready" ? models.names : [];
+  const model = pickModel(names, saved);
+  const canRun = !run && !!model && !!text.trim();
+
+  const start = () => {
+    if (!canRun || !model) return;
+    const started = performance.now();
+    const handle = startPrompt(editor, ollama, sessionConfig(model), text.trim(), (a) => setRun((r) => r && { ...r, attempts: [...r.attempts, a] }));
+    setRun({ handle, started, attempts: [] });
+    setNow(started);
+    setFinished(null);
+    void handle.done.then((result) => {
+      setRun(null);
+      setFinished({ result, ms: performance.now() - started });
+      if (result.kind === "applied") setText("");
+    });
+  };
+
+  const modelsNote =
+    models.state === "error" ? models.message : models.state === "ready" && !names.length ? `No models installed in Ollama. Pull one, for example "ollama pull ${RECOMMENDED_MODEL}".` : null;
+  const done = finished && resultText(finished);
+  const warnings = finished?.result.kind === "applied" ? finished.result.warnings : [];
+
+  return (
+    <section className="prompt">
+      <div className="h">
+        Prompt
+        <button title={open ? "Collapse" : "Expand"} onClick={() => setOpen(!open)} className={open ? "" : "flip"}>
+          <Icon name="chevron" />
+        </button>
+      </div>
+      {open && (
+        <div className="prompt-body">
+          <div className="row">
+            <select
+              className="sel"
+              value={model ?? ""}
+              disabled={!!run || !names.length}
+              onChange={(e) => {
+                rememberModel(e.target.value);
+                setSaved(e.target.value);
+              }}
+            >
+              {models.state === "loading" && <option value="">Loading models</option>}
+              {!names.length && models.state !== "loading" && <option value="">No model</option>}
+              {names.map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+            <button className="pill ghost" title="Reload models from Ollama" disabled={!!run} onClick={() => void load()}>
+              <Icon name="refresh" />
+            </button>
+          </div>
+          {modelsNote && <p className="prompt-msg err">{modelsNote}</p>}
+          <textarea
+            value={text}
+            rows={4}
+            placeholder="Describe a scene or a change, for example: make the cat wag its tail"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                start();
+              }
+            }}
+          />
+          <div className="row">
+            <span className="prompt-hint">{run ? "Scene edits stop the run" : "Ctrl+Enter to run"}</span>
+            {run ? (
+              <button className="pill" onClick={() => run.handle.cancel()}>
+                Cancel
+              </button>
+            ) : (
+              <button className="pill ink" disabled={!canRun} onClick={start} title="Run (Ctrl+Enter)">
+                <Icon name="sparkles" /> Run
+              </button>
+            )}
+          </div>
+          {run && <p className="prompt-msg busy">{runningText(run, now)}</p>}
+          {done && (
+            <p className={`prompt-msg ${done.error ? "err" : ""}`} title={done.text}>
+              {done.text}
+            </p>
+          )}
+          {warnings.length > 0 && (
+            <p className="prompt-msg warn">
+              Kept with {warnings.length} check warning{warnings.length > 1 ? "s" : ""}: {warnings.map((w) => `${w.name} ${CHECK_LABEL[w.check]}`).join("; ")}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -278,13 +278,14 @@ export function Canvas() {
     });
     (window as unknown as { __animaFit?: () => void }).__animaFit = () => fitView(el);
     const kd = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !(e.target instanceof HTMLInputElement)) space.current = true;
-      if (pen.current && (e.key === "Enter" || e.key === "Escape")) {
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (e.code === "Space" && !typing) space.current = true;
+      if (pen.current && !typing && (e.key === "Enter" || e.key === "Escape")) {
         finishPen(false);
         e.stopPropagation();
       }
       const ep = getUi().editPath;
-      if (ep && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+      if (ep && !typing) {
         if (e.key === "Enter" || e.key === "Escape") {
           setUi({ editPath: null });
           selPoint.current = null;

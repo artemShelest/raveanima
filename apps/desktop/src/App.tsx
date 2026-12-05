@@ -4,6 +4,7 @@ import { Canvas } from "./canvas/Canvas";
 import { Inspector } from "./panels/Inspector";
 import { Layers } from "./panels/Layers";
 import { Modals } from "./panels/Modals";
+import { PromptPanel } from "./panels/Prompt";
 import { Timeline } from "./panels/Timeline";
 import { StateMachinePanel } from "./panels/StateMachine";
 import { TopBar } from "./panels/TopBar";
@@ -185,7 +186,10 @@ export function App() {
       <TopBar />
       <Layers />
       <Canvas />
-      <Inspector />
+      <div className="side">
+        <Inspector />
+        <PromptPanel />
+      </div>
       {ui.bottomTab === "sm" ? <StateMachinePanel /> : <Timeline />}
       <Modals />
       {ui.toast && (

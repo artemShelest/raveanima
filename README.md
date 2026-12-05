@@ -36,6 +36,12 @@ npm run desktop                # Tauri dev window (needs Rust)
 npm run desktop:build          # .deb and .AppImage
 ```
 
+### Prompt panel
+
+The desktop Prompt panel (right column) runs the Stage 0 prompt loop against the open document with a model from a
+local [Ollama](https://ollama.com) at `127.0.0.1:11434` (`ollama serve`, then `ollama pull qwen3.8:27b`). Each
+applied prompt is one undo step; editing the scene while the model is answering stops the run.
+
 ## CLI
 
 ```bash

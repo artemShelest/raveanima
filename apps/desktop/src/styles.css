@@ -37,7 +37,7 @@ body {
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: default; }
 svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -104,6 +104,8 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
 .panel { background: var(--bg); overflow: auto; }
 .left { grid-area: left; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
 .right { grid-area: right; border-left: 1px solid var(--line); }
+.side { grid-area: right; display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-left: 1px solid var(--line); }
+.side > .right { flex: 1; min-height: 0; border-left: 0; }
 .h {
   display: flex; align-items: center; justify-content: space-between;
   padding: 14px 14px 8px; font: 600 10.5px/1 var(--ft); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
@@ -253,3 +255,23 @@ select.sel:hover { border-color: var(--line2); }
 .sm-add input:focus { border-color: var(--ink); }
 .sm-add .sel { height: 28px; }
 .sm-add .pill { height: 28px; }
+
+/* ---------- prompt ---------- */
+.prompt { flex: none; border-top: 1px solid var(--line); }
+.prompt .h button.flip svg { transform: rotate(180deg); }
+.prompt-body { display: flex; flex-direction: column; gap: 6px; padding: 0 14px 14px; }
+.prompt-body .row { margin-top: 0; }
+.prompt-body .sel { flex: 1; min-width: 0; }
+.prompt-body .pill.ghost { height: 30px; padding: 0 7px; }
+.prompt textarea {
+  width: 100%; resize: vertical; min-height: 64px; max-height: 240px; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px;
+  background: var(--bg2); outline: none; line-height: 1.45; user-select: text; transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.prompt textarea:hover { border-color: var(--line2); }
+.prompt textarea:focus { border-color: var(--ink); background: var(--bg); }
+.prompt-hint { flex: 1; min-width: 0; color: var(--faint); font-size: 11px; }
+.prompt-msg { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.45; white-space: pre-line; user-select: text;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
+.prompt-msg.busy { color: var(--ink); font-variant-numeric: tabular-nums; }
+.prompt-msg.err { color: var(--accent); }
+.prompt-msg.warn { color: #b45309; }
