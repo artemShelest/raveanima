@@ -15,14 +15,22 @@ so every surface drives the same document through the same validated commands.
 | `geometry.ts`, `props.ts`, `color.ts` | Path math, dotted property paths (`transform.x`), colour parsing. |
 | `render.ts` | Renderer over a Canvas2D subset, plus SVG export. |
 | `svg-import.ts`, `lottie.ts`, `embed.ts` | SVG import, Lottie export, self-contained HTML player page. |
+| `guide.ts` | `GUIDE`, the primer agents read via `anima_guide` / `anima guide`, also part of the prompt agent's system prompt. |
 
 `PRODUCT_NAME` lives in `index.ts`.
 
 ## `packages/headless`
 
-`render.ts` (PNG via `@napi-rs/canvas`, contact sheets, ffmpeg video), `cli.ts`, `mcp.ts`, `guide.ts` (the primer agents
-read via `anima_guide`), `backend.ts` (`LocalBackend` runs in-process, `BridgeBackend` drives the desktop window).
+`render.ts` (PNG via `@napi-rs/canvas`, contact sheets, ffmpeg video), `cli.ts`, `mcp.ts`, `backend.ts` (`LocalBackend`
+runs in-process, `BridgeBackend` drives the desktop window).
 `node build.mjs` bundles to `dist/anima.js`, which is committed so MCP setups can run it without a build.
+
+## `packages/agent` (browser-safe, no Node APIs)
+
+The prompt loop: prompt to local Ollama (`ollama.ts`), plan of allowlisted commands (`context.ts`, `plan.ts`), atomic
+apply with rollback, scene checks (`checks.ts`) and correction retries in `session.ts` `runStep`, with an optional
+`AbortSignal`, injected preview renderer and per-attempt callback. Behaviour is specified in
+[experiments/stage0/README.md](../experiments/stage0/README.md), its CLI harness.
 
 ## `packages/player`
 

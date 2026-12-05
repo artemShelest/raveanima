@@ -4,12 +4,20 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { clone, createDocument, createEditor, type AnimaDocument, type Editor } from "../../packages/core/src/index.js";
-import { ALLOWED_COMMANDS, systemPrompt } from "./context.js";
-import { diffScenes, type SceneDiff } from "./diff.js";
-import { writeFinalEvidence, writeStepEvidence, type FinalEvidence } from "./evidence.js";
-import { OllamaClient } from "./ollama.js";
-import { runStep, StepAborted, type AttemptTrace, type SessionConfig, type StepOutcome } from "./session.js";
+import {
+  ALLOWED_COMMANDS,
+  diffScenes,
+  OllamaClient,
+  runStep,
+  StepError,
+  systemPrompt,
+  type AttemptTrace,
+  type SceneDiff,
+  type SessionConfig,
+  type StepOutcome,
+} from "@raveanima/agent";
+import { clone, createDocument, createEditor, type AnimaDocument, type Editor } from "@raveanima/core";
+import { previewBase64, writeFinalEvidence, writeStepEvidence, type FinalEvidence } from "./evidence.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 
@@ -115,9 +123,9 @@ async function runFixtureStep(client: OllamaClient, ed: Editor, cfg: SessionConf
   const before = clone(ed.doc);
   let outcome: StepOutcome;
   try {
-    outcome = await runStep(client, ed, cfg, system, step.id, step.prompt);
+    outcome = await runStep(client, ed, cfg, system, step.prompt, { onAttempt: (a) => log(step.id, a) });
   } catch (err) {
-    throw err instanceof StepAborted ? new StepTraceError(stepTrace(step, err.outcome, before, ed), err) : err;
+    throw err instanceof StepError ? new StepTraceError(stepTrace(step, err.outcome, before, ed), err) : err;
   }
   const trace = stepTrace(step, outcome, before, ed);
   try {
@@ -125,6 +133,13 @@ async function runFixtureStep(client: OllamaClient, ed: Editor, cfg: SessionConf
   } catch (err) {
     throw new StepTraceError(trace, err);
   }
+}
+
+function log(stepId: string, a: AttemptTrace): void {
+  if (a.checksSkipped) process.stderr.write(`scene checks skipped: ${a.checksSkipped}\n`);
+  const warned = !a.error && a.checks?.length ? `, kept with ${a.checks.length} check warning(s)` : "";
+  const status = a.error ? `rejected (${a.error.stage}): ${a.error.message.slice(0, 240)}` : `applied ${a.applied.length} commands${warned}`;
+  process.stderr.write(`step ${stepId} attempt ${a.attempt}: ${(a.latencyMs / 1000).toFixed(1)}s, ${a.evalTokens ?? "?"} tokens out, ${status}\n`);
 }
 
 async function main(): Promise<void> {
@@ -143,10 +158,10 @@ async function main(): Promise<void> {
   const cfg: SessionConfig = {
     model: args.model,
     think: args.think,
-    vision: args.vision,
     attempts: args.attempts,
     checks: !args["no-checks"],
     options: { temperature: args.temperature, seed: args.seed, num_ctx: args["num-ctx"], num_predict: args["num-predict"] },
+    previewPng: args.vision ? previewBase64 : undefined,
   };
   const trace = {
     startedAt: new Date().toISOString(),
@@ -154,7 +169,7 @@ async function main(): Promise<void> {
     fixture: relative(process.cwd(), resolve(args.fixture)),
     model: args.model,
     ollama: { url: client.base, version: ollamaVersion, capabilities },
-    options: { ...cfg.options, think: cfg.think, vision: cfg.vision, attempts: cfg.attempts, checks: cfg.checks },
+    options: { ...cfg.options, think: cfg.think, vision: args.vision, attempts: cfg.attempts, checks: cfg.checks },
     allowedCommands: ALLOWED_COMMANDS,
     systemPrompt: { file: "system-prompt.txt", chars: system.length },
     steps: [] as StepTrace[],

@@ -1,10 +1,10 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { exportSvg, type AnimaDocument, type ImageNode } from "../../packages/core/src/index.js";
+import { changedPaths } from "@raveanima/agent";
+import { exportSvg, type AnimaDocument, type ImageNode } from "@raveanima/core";
 import { readDocument, writeDocument } from "../../packages/headless/src/io.js";
 import { renderContactSheet, renderPng } from "../../packages/headless/src/render.js";
-import { changedPaths } from "./diff.js";
 
 const PREVIEW_MAX_SIZE = 512;
 const FINAL_TIME = 0;

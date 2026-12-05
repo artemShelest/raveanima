@@ -1,6 +1,5 @@
+import { GUIDE, type Editor } from "@raveanima/core";
 import { z } from "zod";
-import type { Editor } from "../../packages/core/src/index.js";
-import { GUIDE } from "../../packages/headless/src/guide.js";
 
 export const ALLOWED_COMMANDS = [
   "node.add",

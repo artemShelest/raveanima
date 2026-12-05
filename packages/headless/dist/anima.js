@@ -28320,6 +28320,29 @@ var Editor = class {
     if (this.undoStack.length > undoLen) this.undoStack.splice(undoLen, this.undoStack.length - undoLen, snapshot);
     return results;
   }
+  /** Runs `fn`; if it throws, restores document, selection, undo and redo exactly. `fn` must not call undo or redo. */
+  atomic(fn) {
+    const saved = { doc: clone(this.state.doc), selection: [...this.state.selection], undo: [...this.undoStack], redo: [...this.redoStack], dirty: this.dirty };
+    try {
+      const out = fn();
+      if (typeof out?.then === "function") throw new Error("Editor.atomic needs a synchronous function: an async one cannot be rolled back");
+      return out;
+    } catch (err) {
+      this.state.doc = saved.doc;
+      this.state.selection = saved.selection;
+      this.undoStack = saved.undo;
+      this.redoStack = saved.redo;
+      this.dirty = saved.dirty;
+      try {
+        this.emit("history.restore");
+      } catch (listenerErr) {
+        queueMicrotask(() => {
+          throw listenerErr;
+        });
+      }
+      throw err;
+    }
+  }
   undo() {
     const e = this.undoStack.pop();
     if (!e) return false;
@@ -30887,6 +30910,56 @@ function embedHtml(doc, playerJs, opts = {}) {
 `;
 }
 
+// ../core/src/guide.ts
+var GUIDE = `# RaveAnima for agents
+
+RaveAnima is a 2D vector design and animation editor. Everything (UI, CLI, MCP) runs the same commands.
+
+## Coordinates
+- Artboard: doc.width x doc.height px, origin top-left, y grows down.
+- transform.x / transform.y place the pivot, transform.originX/originY in local coords (default 0,0). rotation (degrees clockwise) and scaleX/scaleY (factors, 1 = 100%) apply about it.
+- Local 0,0 is the centre of rect, ellipse, polygon, star, text and image; for a path, the origin of its point coordinates; for a group, the origin of its children's coordinates. node.setPivot {id, originX, originY} moves the pivot without moving the node.
+- Colours are hex strings: "#FF3B2E" or "#FF3B2E80" (with alpha).
+
+## Nodes
+group (clip: bottom child masks the rest), rect (width, height, cornerRadius), ellipse (width, height),
+polygon (radius, sides), star (radius, innerRadius, points),
+path (points: [{x,y,inX,inY,outX,outY}], closed, subpaths: [{points, closed}] for holes, fillRule "evenodd"),
+text (text with 
+, fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, align),
+image (src data:/file/http, width, height).
+Path handles are relative to their point. Common: name, opacity 0..1, visible, locked, fill, stroke,
+blur (px), shadow {color, x, y, blur}. Shapes also have trimStart/trimEnd/trimOffset (0..1) for draw-on lines.
+fill: "#hex" | null | {type:"linear",from:{x,y},to:{x,y},stops:[{offset,color}]} | {type:"radial",center,radius,stops}.
+stroke: "#hex" | null | {paint, width, join:"round", cap:"round"}.
+
+## Animation
+anim.new creates a timeline and makes it active. keyframe.set {nodeId, prop, time, value, ease}.
+Props: transform.x/y/rotation/scaleX/scaleY/originX/originY, opacity, width, height, cornerRadius,
+radius, innerRadius, fill.color, stroke.width, stroke.paint.color, blur, shadow.x/y/blur/color,
+trimStart, trimEnd, trimOffset, fontSize, letterSpacing, points (path morph: same point count).
+Fast motion: anim.preset {nodeId, preset, time} with fadeIn, popIn, slideInUp/Left/Right/Down, bounce,
+pulse, heartbeat, float, wiggle, shake, spin, blink, draw (trim), fadeOut, popOut.
+ease (curve to the NEXT key): linear, hold, easeIn, easeOut, easeInOut, backIn, backOut, backInOut, {"cubic":[x1,y1,x2,y2]}.
+Values not keyed stay at the rest pose. node.update edits the rest pose.
+A document plays only its active animation: add motion to it rather than a new clip.
+anim.update {duration} keeps key times; add scaleKeys:true to slow down or speed up the motion.
+A linear shot (anim.new loop "none") holds one-off poses; track.repeat {nodeId, prop} keeps a keyed cycle going to the end.
+
+## Workflow
+1. doc.new {width,height,background} (or doc_open)
+2. command_batch with node.add steps (each returns {id}); ids are short: n1, n2...
+3. anim.new, then keyframe.set steps
+4. render_contact_sheet to see the motion, render_preview for one frame; fix and repeat
+5. export: .anima (editable), .json (Lottie), .svg, .png, .mp4, .webm, .gif
+
+Editing: node.copy / node.paste (fragments with animation), node.align, node.distribute,
+node.convertToPath, path.setPoint / insertPoint / deletePoint, import.svg {svg} or the doc_import tool.
+
+Tips: render_contact_sheet with mode "keys" never misses short events. Use command_batch for many steps (one undo step, atomic). doc.inspect lists ids and bounds.
+Invalid params return a readable error naming the field; fix and retry.
+`;
+
 // ../core/src/index.ts
 var ANIMA_VERSION = "0.2.0";
 var PRODUCT_NAME = "RaveAnima";
@@ -30960,56 +31033,6 @@ var BridgeBackend = class {
     await this.rpc("execute", { command: "doc.load", params: { document: doc } });
   }
 };
-
-// src/guide.ts
-var GUIDE = `# RaveAnima for agents
-
-RaveAnima is a 2D vector design and animation editor. Everything (UI, CLI, MCP) runs the same commands.
-
-## Coordinates
-- Artboard: doc.width x doc.height px, origin top-left, y grows down.
-- transform.x / transform.y place the pivot, transform.originX/originY in local coords (default 0,0). rotation (degrees clockwise) and scaleX/scaleY (factors, 1 = 100%) apply about it.
-- Local 0,0 is the centre of rect, ellipse, polygon, star, text and image; for a path, the origin of its point coordinates; for a group, the origin of its children's coordinates. node.setPivot {id, originX, originY} moves the pivot without moving the node.
-- Colours are hex strings: "#FF3B2E" or "#FF3B2E80" (with alpha).
-
-## Nodes
-group (clip: bottom child masks the rest), rect (width, height, cornerRadius), ellipse (width, height),
-polygon (radius, sides), star (radius, innerRadius, points),
-path (points: [{x,y,inX,inY,outX,outY}], closed, subpaths: [{points, closed}] for holes, fillRule "evenodd"),
-text (text with 
-, fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, align),
-image (src data:/file/http, width, height).
-Path handles are relative to their point. Common: name, opacity 0..1, visible, locked, fill, stroke,
-blur (px), shadow {color, x, y, blur}. Shapes also have trimStart/trimEnd/trimOffset (0..1) for draw-on lines.
-fill: "#hex" | null | {type:"linear",from:{x,y},to:{x,y},stops:[{offset,color}]} | {type:"radial",center,radius,stops}.
-stroke: "#hex" | null | {paint, width, join:"round", cap:"round"}.
-
-## Animation
-anim.new creates a timeline and makes it active. keyframe.set {nodeId, prop, time, value, ease}.
-Props: transform.x/y/rotation/scaleX/scaleY/originX/originY, opacity, width, height, cornerRadius,
-radius, innerRadius, fill.color, stroke.width, stroke.paint.color, blur, shadow.x/y/blur/color,
-trimStart, trimEnd, trimOffset, fontSize, letterSpacing, points (path morph: same point count).
-Fast motion: anim.preset {nodeId, preset, time} with fadeIn, popIn, slideInUp/Left/Right/Down, bounce,
-pulse, heartbeat, float, wiggle, shake, spin, blink, draw (trim), fadeOut, popOut.
-ease (curve to the NEXT key): linear, hold, easeIn, easeOut, easeInOut, backIn, backOut, backInOut, {"cubic":[x1,y1,x2,y2]}.
-Values not keyed stay at the rest pose. node.update edits the rest pose.
-A document plays only its active animation: add motion to it rather than a new clip.
-anim.update {duration} keeps key times; add scaleKeys:true to slow down or speed up the motion.
-A linear shot (anim.new loop "none") holds one-off poses; track.repeat {nodeId, prop} keeps a keyed cycle going to the end.
-
-## Workflow
-1. doc.new {width,height,background} (or doc_open)
-2. command_batch with node.add steps (each returns {id}); ids are short: n1, n2...
-3. anim.new, then keyframe.set steps
-4. render_contact_sheet to see the motion, render_preview for one frame; fix and repeat
-5. export: .anima (editable), .json (Lottie), .svg, .png, .mp4, .webm, .gif
-
-Editing: node.copy / node.paste (fragments with animation), node.align, node.distribute,
-node.convertToPath, path.setPoint / insertPoint / deletePoint, import.svg {svg} or the doc_import tool.
-
-Tips: render_contact_sheet with mode "keys" never misses short events. Use command_batch for many steps (one undo step, atomic). doc.inspect lists ids and bounds.
-Invalid params return a readable error naming the field; fix and retry.
-`;
 
 // src/io.ts
 import { mkdirSync, readFileSync as readFileSync2, writeFileSync } from "node:fs";

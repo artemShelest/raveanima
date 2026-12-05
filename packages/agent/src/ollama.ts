@@ -56,7 +56,7 @@ export class OllamaClient {
 
   constructor(base: string) {
     const url = new URL(base);
-    if (!LOOPBACK_HOSTS.has(url.hostname)) throw new Error(`--ollama must be a loopback URL (127.0.0.1, localhost or [::1]); got ${base}. Inference stays local.`);
+    if (!LOOPBACK_HOSTS.has(url.hostname)) throw new Error(`Ollama must be at a loopback URL (127.0.0.1, localhost or [::1]); got ${base}. Inference stays local.`);
     this.base = url.origin;
   }
 
@@ -68,9 +68,9 @@ export class OllamaClient {
     return ShowResponse.parse(await this.request("/api/show", { model })).capabilities;
   }
 
-  async chat(req: ChatRequest): Promise<ChatResult> {
+  async chat(req: ChatRequest, signal?: AbortSignal): Promise<ChatResult> {
     const started = performance.now();
-    const res = ChatResponse.parse(await this.request("/api/chat", { ...req, stream: false }));
+    const res = ChatResponse.parse(await this.request("/api/chat", { ...req, stream: false }, signal));
     return {
       content: res.message.content,
       thinking: res.message.thinking || undefined,
@@ -84,21 +84,27 @@ export class OllamaClient {
     };
   }
 
-  private async request(path: string, body?: object): Promise<unknown> {
+  private async request(path: string, body?: object, signal?: AbortSignal): Promise<unknown> {
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const { signal: combined, dispose } = eitherSignal(timeout, signal);
     let res: Response;
+    let text: string;
     try {
       res = await fetch(this.base + path, {
         method: body ? "POST" : "GET",
         headers: body ? { "content-type": "application/json" } : undefined,
         body: body && JSON.stringify(body),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: combined,
         redirect: "error",
       });
+      text = await res.text();
     } catch (err) {
-      if (err instanceof DOMException && err.name === "TimeoutError") throw new Error(`Ollama ${path} did not answer within ${REQUEST_TIMEOUT_MS / 60_000} min.`);
+      if (signal?.aborted) throw signal.reason;
+      if (timeout.aborted) throw new Error(`Ollama ${path} did not answer within ${REQUEST_TIMEOUT_MS / 60_000} min.`);
       throw new Error(`Ollama is not reachable at ${this.base} (${causeOf(err)}). Start it with "ollama serve".`);
+    } finally {
+      dispose();
     }
-    const text = await res.text();
     if (res.status === 404 && path === "/api/show") {
       const model = (body as { model: string }).model;
       throw new Error(`Model "${model}" is not installed in Ollama at ${this.base}. Run "ollama list" to see installed models or "ollama pull ${model}".`);
@@ -106,6 +112,18 @@ export class OllamaClient {
     if (!res.ok) throw new Error(`Ollama ${path} failed with HTTP ${res.status}: ${text.slice(0, 500)}`);
     return JSON.parse(text);
   }
+}
+
+// AbortSignal.any is missing from WebKitGTK before 2.44, which older distros ship for the desktop webview.
+function eitherSignal(a: AbortSignal, b?: AbortSignal): { signal: AbortSignal; dispose: () => void } {
+  if (!b) return { signal: a, dispose: () => {} };
+  const ctrl = new AbortController();
+  const abort = () => ctrl.abort();
+  for (const s of [a, b]) {
+    if (s.aborted) ctrl.abort();
+    else s.addEventListener("abort", abort, { once: true });
+  }
+  return { signal: ctrl.signal, dispose: () => [a, b].forEach((s) => s.removeEventListener("abort", abort)) };
 }
 
 function causeOf(err: unknown): string {

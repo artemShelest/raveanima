@@ -3,6 +3,8 @@
 Harness for [Stage 0 — Baseline and feasibility](../../docs/PRODUCT_VISION.md#0--baseline-and-feasibility-done):
 natural-language prompts go to a local Ollama model, which answers with a plan of typed RaveAnima commands. The
 plan is applied atomically to one in-process editor document, and every step leaves a trace and visual evidence.
+The loop itself lives in [`packages/agent`](../../packages/agent/src) (`@raveanima/agent`); this directory keeps the
+CLI (`run.ts`), the Node-only evidence rendering (`evidence.ts`) and the fixtures.
 
 ## Run
 
@@ -42,15 +44,15 @@ Requested with Ollama structured outputs (`format` is a JSON schema):
 the bound id. An unbound ref, a reused ref, or a command outside the allowlist rejects the plan.
 
 The system prompt (written to `system-prompt.txt` per run) is the rules in `context.ts`, the agent primer
-`packages/headless/src/guide.ts`, and the allowlisted commands with params and descriptions taken from the registry.
+`packages/core/src/guide.ts`, and the allowlisted commands with params and descriptions taken from the registry.
 The user message is the `doc.inspect` summary, selection, active animation, playhead and the prompt.
 
 ## Apply and retry
 
 Each attempt runs its plan with one `historyKey`, so an accepted plan is one undo step. If any step fails, the
-coalesced entry is undone and the harness checks that document, selection and undo stack equal the pre-plan state
-(it aborts the run if not). The error (failing step index, command, message) goes back to the model in the same
-conversation with a request for a corrected full plan, up to `--attempts`. A reply cut off by the token cap is
+editor restores the pre-plan document, selection, undo and redo stacks, and the harness checks they equal the
+pre-plan state (it aborts the run if not). The error (failing step index, command, message) goes back to the model
+in the same conversation with a request for a corrected full plan, up to `--attempts`. A reply cut off by the token cap is
 not echoed back, so retries do not overflow the context window. A step that exhausts its attempts leaves the
 scene unchanged and the run continues.
 

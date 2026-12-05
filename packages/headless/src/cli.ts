@@ -1,9 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { ANIMA_VERSION, ATTRIBUTION, PRODUCT_NAME, createDocument, createEditor } from "@raveanima/core";
+import { ANIMA_VERSION, ATTRIBUTION, GUIDE, PRODUCT_NAME, createDocument, createEditor } from "@raveanima/core";
 import { z } from "zod";
 import { BridgeBackend, DEFAULT_BRIDGE_PORT, DEFAULT_TOKEN_FILE, LocalBackend } from "./backend.js";
-import { GUIDE } from "./guide.js";
 import { exportTo, readDocument, writeDocument } from "./io.js";
 import { runStdio } from "./mcp.js";
 import { renderContactSheet } from "./render.js";
