@@ -1,0 +1,998 @@
+{
+  "format": "anima",
+  "version": 1,
+  "name": "cat",
+  "width": 1280,
+  "height": 720,
+  "background": "#f3ead8",
+  "fps": 30,
+  "seq": 30,
+  "nodes": {
+    "n1": {
+      "id": "n1",
+      "name": "Room",
+      "parent": null,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n2",
+        "n3",
+        "n4",
+        "n11"
+      ],
+      "clip": false
+    },
+    "n2": {
+      "id": "n2",
+      "name": "Wall",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 640,
+        "y": 230,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e8dcc8"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 1280,
+      "height": 460,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n3": {
+      "id": "n3",
+      "name": "Floor",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 640,
+        "y": 590,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#c9a678"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 1280,
+      "height": 260,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n4": {
+      "id": "n4",
+      "name": "Window",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n5",
+        "n6",
+        "n7",
+        "n8",
+        "n9",
+        "n10"
+      ],
+      "clip": false
+    },
+    "n5": {
+      "id": "n5",
+      "name": "Frame",
+      "parent": "n4",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 980,
+        "y": 210,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#8b6f47"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 260,
+      "height": 320,
+      "cornerRadius": 8,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n6": {
+      "id": "n6",
+      "name": "Pane",
+      "parent": "n4",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 980,
+        "y": 210,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#bfe0ef"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 220,
+      "height": 280,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n7": {
+      "id": "n7",
+      "name": "Mullion V",
+      "parent": "n4",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 980,
+        "y": 210,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#8b6f47"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 10,
+      "height": 280,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n8": {
+      "id": "n8",
+      "name": "Mullion H",
+      "parent": "n4",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 980,
+        "y": 210,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#8b6f47"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 220,
+      "height": 10,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n9": {
+      "id": "n9",
+      "name": "Curtain L",
+      "parent": "n4",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 860,
+        "y": 205,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#d98d8d"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 50,
+      "height": 340,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n10": {
+      "id": "n10",
+      "name": "Curtain R",
+      "parent": "n4",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 1100,
+        "y": 205,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#d98d8d"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 50,
+      "height": 340,
+      "cornerRadius": 0,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n11": {
+      "id": "n11",
+      "name": "Rug",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 470,
+        "y": 620,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#b57e6a"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 420,
+      "height": 120,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n12": {
+      "id": "n12",
+      "name": "Cat",
+      "parent": null,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 470,
+        "y": 470,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n13",
+        "n14",
+        "n15",
+        "n16",
+        "n17",
+        "n18",
+        "n19",
+        "n20"
+      ],
+      "clip": false
+    },
+    "n13": {
+      "id": "n13",
+      "name": "Tail",
+      "parent": "n12",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": -90,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": -90
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#e08a3c"
+        },
+        "width": 20,
+        "join": "round",
+        "cap": "round"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "inX": 0,
+          "inY": 0,
+          "outX": 20,
+          "outY": 6
+        },
+        {
+          "x": 40,
+          "y": -40,
+          "inX": -12,
+          "inY": 8,
+          "outX": 10,
+          "outY": -6
+        },
+        {
+          "x": 30,
+          "y": -90,
+          "inX": -14,
+          "inY": 14,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": false,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n14": {
+      "id": "n14",
+      "name": "Body",
+      "parent": "n12",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e08a3c"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 200,
+      "height": 240,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n15": {
+      "id": "n15",
+      "name": "Belly",
+      "parent": "n12",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 30,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f4dcb0"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 120,
+      "height": 160,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n16": {
+      "id": "n16",
+      "name": "Leg L",
+      "parent": "n12",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -40,
+        "y": 95,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e08a3c"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 44,
+      "height": 70,
+      "cornerRadius": 16,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n17": {
+      "id": "n17",
+      "name": "Leg R",
+      "parent": "n12",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 40,
+        "y": 95,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e08a3c"
+      },
+      "stroke": null,
+      "type": "rect",
+      "width": 44,
+      "height": 70,
+      "cornerRadius": 16,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n18": {
+      "id": "n18",
+      "name": "Paw L",
+      "parent": "n12",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -40,
+        "y": 125,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f4dcb0"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 48,
+      "height": 30,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n19": {
+      "id": "n19",
+      "name": "Paw R",
+      "parent": "n12",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 40,
+        "y": 125,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f4dcb0"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 48,
+      "height": 30,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n20": {
+      "id": "n20",
+      "name": "Head",
+      "parent": "n12",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 45,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 45
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n21",
+        "n22",
+        "n23",
+        "n24",
+        "n25",
+        "n26",
+        "n27",
+        "n28",
+        "n29"
+      ],
+      "clip": false
+    },
+    "n21": {
+      "id": "n21",
+      "name": "Ear L",
+      "parent": "n20",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -42,
+        "y": -52,
+        "rotation": -18,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e08a3c"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 34,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n22": {
+      "id": "n22",
+      "name": "Ear R",
+      "parent": "n20",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 42,
+        "y": -52,
+        "rotation": 18,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e08a3c"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 34,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n23": {
+      "id": "n23",
+      "name": "Ear In L",
+      "parent": "n20",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -42,
+        "y": -50,
+        "rotation": -18,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#d98d8d"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 18,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n24": {
+      "id": "n24",
+      "name": "Ear In R",
+      "parent": "n20",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 42,
+        "y": -50,
+        "rotation": 18,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#d98d8d"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 18,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n25": {
+      "id": "n25",
+      "name": "Face",
+      "parent": "n20",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#e08a3c"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 150,
+      "height": 130,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n26": {
+      "id": "n26",
+      "name": "Muzzle",
+      "parent": "n20",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 22,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f4dcb0"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 80,
+      "height": 58,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n27": {
+      "id": "n27",
+      "name": "Eye L",
+      "parent": "n20",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": -30,
+        "y": -8,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#2b2b2b"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 22,
+      "height": 26,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n28": {
+      "id": "n28",
+      "name": "Eye R",
+      "parent": "n20",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 30,
+        "y": -8,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#2b2b2b"
+      },
+      "stroke": null,
+      "type": "ellipse",
+      "width": 22,
+      "height": 26,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n29": {
+      "id": "n29",
+      "name": "Nose",
+      "parent": "n20",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 14,
+        "rotation": 180,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#d98d8d"
+      },
+      "stroke": null,
+      "type": "polygon",
+      "radius": 9,
+      "sides": 3,
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    }
+  },
+  "root": [
+    "n1",
+    "n12"
+  ],
+  "animations": [
+    {
+      "id": "a30",
+      "name": "CatTailWag",
+      "duration": 6,
+      "loop": "none",
+      "tracks": [
+        {
+          "nodeId": "n13",
+          "prop": "transform.rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1,
+              "value": 12,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2,
+              "value": 0,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3,
+              "value": -12,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4,
+              "value": 0,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5,
+              "value": 12,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 6,
+              "value": 0,
+              "ease": "easeInOut"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "activeAnimation": "a30",
+  "stateMachines": []
+}

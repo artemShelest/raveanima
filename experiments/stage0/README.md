@@ -23,6 +23,7 @@ npx tsx experiments/stage0/run.ts --model gemma4:31b-it-q4_K_M --vision --steps 
 | `--num-ctx` | `16384` | Context window. Ollama's default is small and truncates silently; the system prompt alone is about 8 kB (`trace.json` records its size). |
 | `--num-predict` | `8192` | Output token cap, so a runaway reply ends as a rejected attempt. |
 | `--attempts` | `3` | Model calls per step. |
+| `--no-checks` | checks on | Skip the scene checks (below); reproduces runs made before they existed. |
 | `--ollama` | `http://127.0.0.1:11434` | Must be a loopback URL. |
 
 ## Plan format
@@ -53,11 +54,19 @@ conversation with a request for a corrected full plan, up to `--attempts`. A rep
 not echoed back, so retries do not overflow the context window. A step that exhausts its attempts leaves the
 scene unchanged and the run continues.
 
+After a plan applies, scene checks (`checks.ts`, off with `--no-checks`) look for issues the plan introduced
+(present after it, not before): a node shown (it and its ancestors visible) and off-canvas at t = 0 and at every
+quarter point of the clip (so entrances and exits pass), or a rotation or scale track in the active clip whose pivot
+lies outside the part, measured in its own untransformed local coords and grown
+by max(8 px, 10%). A failure is rolled back and sent back like a failed step with
+each node, its bounds, pivot and a `node.setPivot` hint; the last attempt's plan is kept with `checkWarnings`
+instead, so a step is not lost over a check.
+
 ## Output
 
 | File | Content |
 | --- | --- |
-| `trace.json` | Run metadata (commit, model, Ollama version and capabilities, options, allowlist). Per step: prompt, user message, attempts (raw reply, thinking, parsed plan, error, wall-clock latency plus Ollama load, prompt-eval and eval ms, prompt and eval token counts, `nearContextLimit`, done reason, applied commands with resolved params and ids; on a failed attempt these were rolled back), scene diff, undo stack, files. Written after every step and on abort, with `error` set if Ollama or rendering failed mid-run. |
+| `trace.json` | Run metadata (commit, model, Ollama version and capabilities, options, allowlist). Per step: prompt, user message, attempts (raw reply, thinking, parsed plan, error, wall-clock latency plus Ollama load, prompt-eval and eval ms, prompt and eval token counts, `nearContextLimit`, done reason, applied commands with resolved params and ids, on a failed attempt rolled back; `checks`, the scene check issues, `[]` when they passed), `checkWarnings` when the last attempt was kept despite them, scene diff, undo stack, files. Written after every step and on abort, with `error` set if Ollama or rendering failed mid-run. |
 | `<step>.anima`, `<step>.png` | Document after the step and its frame at t = 0. |
 | `<step>-sheet.png`, `<step>-even.png` | Contact sheets of the active animation when one exists: at key times and their midpoints (ends at the last key), and evenly spaced over the full duration (shows a hold after the keys). |
 | `final.anima`, `final.svg`, `final.png` | Final document, reopened and compared with the editor's (`final.reopenedEqual`), plus SVG and PNG at t = 0. |
