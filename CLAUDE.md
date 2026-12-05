@@ -9,6 +9,7 @@ Desktop 2D vector design and animation editor that AI agents can drive. Clean-ro
 - [docs/PRODUCT_VISION.md](docs/PRODUCT_VISION.md): AI vector cartoon direction, staged experiments.
 - [experiments/stage0/README.md](experiments/stage0/README.md): Stage 0 local Ollama harness and baseline.
 - [experiments/svg-specialists/README.md](experiments/svg-specialists/README.md): SVG-specialist model probe (negative).
+- [experiments/stage3/ACCEPTANCE.md](experiments/stage3/ACCEPTANCE.md): Stage 3 gate run, styles.
 - [experiments/stage2/ACCEPTANCE.md](experiments/stage2/ACCEPTANCE.md): Stage 2 gate run, camera group.
 - [experiments/stage1/ACCEPTANCE.md](experiments/stage1/ACCEPTANCE.md): Stage 1 exit-gate run, scoped prompts.
 - [README.md](README.md): setup, CLI, MCP, web player. [brand/README.md](brand/README.md): brand assets.

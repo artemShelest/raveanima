@@ -84,13 +84,15 @@ Expose a minimal keyframe workflow for manual and prompted edits. Reuse existing
 
 **Exit gate:** animate a character, revise only its tail motion, scrub/play and pan or zoom while preserving object identity and unrelated tracks. Manual and AI operations share undo and command semantics.
 
-### 3 — Rendering styles (next; scope under owner review)
+### 3 — Rendering styles (done)
+
+Exit gate met on 2026-12-05, with open issues: [experiments/stage3/ACCEPTANCE.md](../experiments/stage3/ACCEPTANCE.md).
 
 Prototype smooth and flipbook modes using the same editable scene. Separate drawing cadence from motion timing and tune line variation, stroke character and tonal style. Start with procedural variation; actual hand-drawn pose quality may require later experiments. Implement the three color treatments and selected-frame export with fidelity tests.
 
 **Exit gate:** switch the same clip between smooth and hand-drawn modes and all three tonal treatments without losing edits; reproduce a frame at a given seed/time, and compare the SVG/PNG export with the preview. Document unsupported effects rather than silently rasterizing an SVG.
 
-### 4 — Drawing and reference recognition
+### 4 — Drawing and reference recognition (next)
 
 Make drawings and imported raster references usable as starting scenes, with or without text instructions. Compare vector tracing plus local visual reasoning, direct scene reconstruction and hybrid approaches using representative cartoons. Use editable segmentation/grouping and explicit correction for uncertain or occluded parts. Preserve references separately from vector artwork.
 
