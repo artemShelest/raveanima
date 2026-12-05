@@ -1,9 +1,9 @@
 import { sampleTrack } from "./animation.js";
-import { parseColor } from "./color.js";
+import { formatColor, parseColor } from "./color.js";
 import { cameraGroup, clone, getAnimation } from "./doc.js";
 import { apply, localMatrix, multiply, nodeContours } from "./geometry.js";
 import { easeToCubic } from "./easing.js";
-import { bandId, docStyle, INK_LINE, inkChoice, toneColor, toned } from "./style.js";
+import { bandFold, bandGroupId, bandId, docStyle, INK_LINE, inkChoice, toneColor, toned } from "./style.js";
 import { setProp } from "./props.js";
 import type { AnimaDocument, AnimaNode, Animation, Keyframe, Paint, PathPoint, Track } from "./types.js";
 
@@ -325,6 +325,9 @@ function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]):
   if (tone !== "color" && Object.values(doc.nodes).some((n) => n.type === "image"))
     warnings.push(`images keep their colours in Lottie: the ${tone} tone applies to vector shapes only`);
   const out = toned(doc);
+  const fades = (id: string) => (out.nodes[bandGroupId(id)]?.opacity ?? 1) < 1 || !!anim?.tracks.some((t) => t.nodeId === id && t.prop === "opacity");
+  for (const n of Object.values(doc.nodes))
+    if (out.nodes[bandGroupId(n.id)] && fades(n.id)) warnings.push(`"${n.name}": Lottie players may show its ink band through the white stroke while it is translucent`);
   if (!anim) return { doc: out, anim };
   const cam = cameraGroup(doc)?.id;
   const last = Math.round(anim.duration * doc.fps);
@@ -340,7 +343,14 @@ function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]):
     if (tone !== "ink" || !node) return [own];
     if (INK_PROPS.includes(t.prop) && t.keys.some((k) => inkChoice(keyed(node, t.prop, k.value)) !== inkChoice(node)))
       warnings.push(`"${node.name}": its keyed ${t.prop} changes what ink draws (black or white, outline, band); Lottie keeps the rest-pose choice`);
-    if (!out.nodes[bandId(t.nodeId)] || t.prop === "fill.color" || t.prop === "stroke.paint.color") return [own];
+    if (!out.nodes[bandGroupId(t.nodeId)]) return [own];
+    const fold = bandFold(node);
+    if (t.prop === "opacity") return [{ ...t, nodeId: bandGroupId(t.nodeId), keys: keys.map((k) => ({ ...k, value: (k.value as number) * fold })) }];
+    if (t.prop === "stroke.paint.color" && fold !== 1) {
+      if (own.keys.some((k) => parseColor(k.value as string).a !== fold)) warnings.push(`"${node.name}": the keyed alpha of its ink band stroke is exported at its rest value`);
+      return [{ ...own, keys: own.keys.map((k) => ({ ...k, value: formatColor({ ...parseColor(k.value as string), a: 1 }) })) }];
+    }
+    if (t.prop === "fill.color" || t.prop === "stroke.paint.color") return [own];
     const widen = t.prop === "stroke.width" ? (v: unknown) => (v as number) + 2 * INK_LINE : (v: unknown) => v;
     return [own, { ...t, nodeId: bandId(t.nodeId), keys: keys.map((k) => ({ ...k, value: widen(k.value) })) }];
   };

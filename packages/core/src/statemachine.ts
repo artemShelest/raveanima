@@ -1,6 +1,7 @@
 import { applyDrawing, localTime } from "./animation.js";
-import { clone } from "./doc.js";
+import { cameraGroup, clone } from "./doc.js";
 import { getProp, interpolate, setProp } from "./props.js";
+import { heldTime } from "./style.js";
 import type { AnimaDocument, Animation, SmCondition, SmListener, SmState, SmTransition, StateMachine } from "./types.js";
 
 export function findStateMachine(doc: AnimaDocument, ref?: string | null): StateMachine {
@@ -154,14 +155,16 @@ export class StateMachineRuntime {
     if (!this.previous) return cur.out;
     // Crossfade: both poses start from the rest pose, so a state without animation blends back to it.
     const prev = pose(this.previous);
-    const w = Math.min(1, this.mixTime / (this.mixDuration || 1));
+    const mix = (t: number) => Math.min(1, t / (this.mixDuration || 1));
+    const w = mix(heldTime(this.doc, this.mixTime));
+    const camera = cameraGroup(this.doc)?.id;
     const touched = new Set([...(prev.a?.tracks ?? []), ...(cur.a?.tracks ?? [])].map((t) => `${t.nodeId}\u0000${t.prop}`));
     for (const key of touched) {
       const [nodeId, prop] = key.split("\u0000") as [string, string];
       const a = prev.out.nodes[nodeId], b = cur.out.nodes[nodeId];
       if (!a || !b) continue;
       try {
-        setProp(b, prop, interpolate(getProp(a, prop), getProp(b, prop), w));
+        setProp(b, prop, interpolate(getProp(a, prop), getProp(b, prop), nodeId === camera ? mix(this.mixTime) : w));
       } catch {
         /* property missing */
       }

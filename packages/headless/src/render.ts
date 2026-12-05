@@ -49,7 +49,7 @@ function fitScale(doc: AnimaDocument, scale = 1, maxSize?: number): number {
 }
 
 function drawTo(ctx: SKRSContext2D, doc: AnimaDocument, time: number, scale: number, animation?: string, ox = 0, oy = 0) {
-  renderDocument(ctx as unknown as Ctx2D, evaluateFrame(doc, time, animation), { scale, offsetX: ox, offsetY: oy, images: imageCache });
+  renderDocument(ctx as unknown as Ctx2D, evaluateFrame(doc, time, animation), { scale, offsetX: ox, offsetY: oy, images: imageCache, layer: createCanvas });
 }
 
 export async function renderPng(doc: AnimaDocument, opts: PngOptions = {}): Promise<Buffer> {

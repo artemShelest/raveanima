@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandId, clone, createDocument, createEditor, evaluate, evaluateFrame, exportLottie, exportSvg, INK_LINE, toned, type AnimaNode, type Tone } from "../src/index.js";
+import { bandGroupId, bandId, clone, createDocument, createEditor, evaluate, evaluateFrame, exportLottie, exportSvg, INK_LINE, StateMachineRuntime, toned, type AnimaNode, type Tone } from "../src/index.js";
 
 const FPS = 30;
 
@@ -20,7 +20,7 @@ describe("drawing cadence", () => {
     [1, 5],
     [2, 4],
     [3, 3],
-  ])("on %is frame 5 draws frame %i while the camera stays on frame 5", (cadence, held) => {
+  ])("on %is frame 5 draws frame %i, in a state-machine blend too, while the camera stays on frame 5", (cadence, held) => {
     const { ed, box, cam } = scene();
     ed.execute("style.set", { cadence });
     for (const loop of [0, 1]) {
@@ -28,6 +28,16 @@ describe("drawing cadence", () => {
       expect(frame.nodes[box]!.transform.x).toBeCloseTo(evaluate(ed.doc, held / FPS).nodes[box]!.transform.x, 9);
       expect(frame.nodes[cam]!.transform.scaleX).toBeCloseTo(evaluate(ed.doc, 5 / FPS).nodes[cam]!.transform.scaleX, 9);
     }
+    ed.execute("sm.new", {});
+    ed.execute("sm.addInput", { name: "go", type: "bool" });
+    ed.execute("sm.addState", { name: "Move", animation: ed.doc.activeAnimation });
+    ed.execute("sm.addTransition", { from: "Idle", to: "Move", conditions: [{ input: "go", value: true }], duration: 1 });
+    const sm = new StateMachineRuntime(ed.doc);
+    sm.setInput("go", true);
+    sm.advance(5 / FPS);
+    const blend = sm.evaluate();
+    expect(blend.nodes[box]!.transform.x).toBeCloseTo(evaluate(ed.doc, held / FPS).nodes[box]!.transform.x * (held / FPS), 9);
+    expect(blend.nodes[cam]!.transform.scaleX).toBeCloseTo(1 + (evaluate(ed.doc, 5 / FPS).nodes[cam]!.transform.scaleX - 1) * (5 / FPS), 9);
   });
 });
 
@@ -55,7 +65,7 @@ describe("style.set", () => {
 describe("tones", () => {
   const black = { paint: { type: "solid", color: "#000000" } };
   const white = { paint: { type: "solid", color: "#ffffff" } };
-  it.each<[Tone, Record<string, unknown>, Partial<AnimaNode>, Partial<AnimaNode>?]>([
+  it.each<[Tone, Record<string, unknown>, Partial<AnimaNode>, [Partial<AnimaNode>, number]?]>([
     ["mono", { fill: "#3080c0", stroke: { paint: "#e8a24a", width: 5 }, shadow: { color: "#e8a24a80" } }, { fill: { type: "solid", color: "#747474" }, stroke: { paint: { type: "solid", color: "#ababab" }, width: 5 } as never, shadow: { color: "#ababab80" } as never }],
     ["mono", { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#33261a80" }] } }, { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#28282880" }] } }],
     ["ink", { fill: "#3080c080", shadow: { color: "#000000" } }, { fill: { type: "solid", color: "#ffffff80" }, stroke: { ...black, width: INK_LINE } as never, shadow: null }],
@@ -65,7 +75,7 @@ describe("tones", () => {
     ["ink", { type: "text", fill: "#e8a24a" }, { fill: { type: "solid", color: "#000000" }, stroke: null }],
     ["ink", { type: "ellipse", fill: "#33261a" }, { fill: { type: "solid", color: "#000000" }, stroke: null }],
     ["ink", { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#606060" }] } }, { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#000000" }] }, stroke: null }],
-    ["ink", { type: "path", closed: false, stroke: { paint: "#e8a24a", width: 26 } }, { stroke: { ...white, width: 26 } as never }, { fill: { type: "none" }, stroke: { ...black, width: 26 + 2 * INK_LINE } as never }],
+    ["ink", { type: "path", closed: false, opacity: 0.5, stroke: { paint: "#e8a24a80", width: 26 } }, { opacity: 1, stroke: { ...white, width: 26 } as never }, [{ opacity: 1, fill: { type: "none" }, stroke: { ...black, width: 26 + 2 * INK_LINE } as never }, (0.5 * 0x80) / 255]],
     ["ink", { type: "path", closed: false, stroke: { paint: "#33261a", width: 12 } }, { stroke: { ...black, width: 12 } as never }],
   ])("%s draws %j as %j, band %j", (tone, { type = "rect", ...props }, expected, band) => {
     const ed = createEditor(createDocument({ background: "#3080c0" }));
@@ -73,8 +83,11 @@ describe("tones", () => {
     ed.execute("style.set", { tone });
     const out = toned(ed.doc);
     expect(out.nodes[id]).toMatchObject(expected);
-    expect(out.root).toEqual(band ? [bandId(id), id] : [id]);
-    if (band) expect(out.nodes[bandId(id)]).toMatchObject(band);
+    expect(out.root).toEqual(band ? [bandGroupId(id)] : [id]);
+    if (band) {
+      expect(out.nodes[bandGroupId(id)]).toMatchObject({ opacity: band[1], children: [bandId(id), id] });
+      expect(out.nodes[bandId(id)]).toMatchObject(band[0]);
+    }
     expect(out.background).toBe(tone === "mono" ? "#747474" : "#ffffff");
   });
 });

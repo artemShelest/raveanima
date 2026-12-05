@@ -1,7 +1,7 @@
 import { evaluateFrame } from "./animation.js";
 import { parseColor, toCss } from "./color.js";
 import { contourToSvgPath, forEachSegment, localMatrix, nodeContours, textFont, textLayout, trimContours, type Cubic } from "./geometry.js";
-import { docStyle, imageFilter, INK_CONTRAST, LUMA, toned } from "./style.js";
+import { docStyle, imageFilter, INK_CONTRAST, isBandGroup, LUMA, toned } from "./style.js";
 import type { AnimaDocument, AnimaNode, Contour, Paint, Tone } from "./types.js";
 
 /**
@@ -13,7 +13,8 @@ export interface Ctx2D {
   restore(): void;
   transform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
-  getTransform?(): { a: number; b: number; c: number; d: number };
+  getTransform?(): { a: number; b: number; c: number; d: number; e: number; f: number };
+  canvas?: { width: number; height: number };
   beginPath(): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
@@ -59,6 +60,8 @@ export interface RenderOptions {
   background?: boolean;
   /** Decoded images by src (see loadImages). Missing ones draw as a placeholder. */
   images?: Map<string, unknown>;
+  /** A blank canvas of this pixel size, for groups that must composite before their opacity. Default OffscreenCanvas. */
+  layer?: (width: number, height: number) => { getContext(type: "2d"): unknown };
 }
 
 function makeStyle(ctx: Ctx2D, paint: Paint): unknown | null {
@@ -132,6 +135,10 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
   // Group opacity and effects multiply down the tree (no offscreen compositing yet).
   const a = alpha * Math.min(1, Math.max(0, node.opacity));
   if (node.type === "group") {
+    if (a < 1 && isBandGroup(node) && drawLayer(ctx, opts, a, (l) => node.children.forEach((id) => doc.nodes[id] && drawNode(l, doc, doc.nodes[id]!, 1, opts)))) {
+      ctx.restore();
+      return;
+    }
     let kids = node.children;
     if (node.clip && kids.length > 1) {
       const mask = doc.nodes[kids[0]!];
@@ -220,6 +227,25 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
     }
   }
   ctx.restore();
+}
+
+const offscreen = typeof OffscreenCanvas === "undefined" ? undefined : (w: number, h: number) => new OffscreenCanvas(w, h);
+
+// Without a layer the group's opacity multiplies down and its band would show through the white stroke.
+function drawLayer(ctx: Ctx2D, opts: RenderOptions, alpha: number, draw: (layer: Ctx2D) => void): boolean {
+  const m = ctx.getTransform?.();
+  const size = ctx.canvas;
+  const canvas = m && size && (opts.layer ?? offscreen)?.(size.width, size.height);
+  if (!canvas) return false;
+  const layer = canvas.getContext("2d") as Ctx2D;
+  layer.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+  draw(layer);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(canvas, 0, 0, size.width, size.height);
+  ctx.restore();
+  return true;
 }
 
 /** Draw an already evaluated document (no animation applied here) in its doc.style tone. */
