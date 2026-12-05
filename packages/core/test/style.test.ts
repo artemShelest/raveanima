@@ -67,7 +67,7 @@ describe("state-machine blend cadence", () => {
     });
     frames.forEach(({ x, cam, boil }, f) => {
       const start = frames[f - (f % cadence)]!;
-      const moved = (b: typeof boil) => Math.max(...boil.map((p, i) => Math.hypot(p.x - b[i]!.x, p.y - b[i]!.y)));
+      const moved = (b: typeof boil) => (b.length === boil.length ? Math.max(...boil.map((p, i) => Math.hypot(p.x - b[i]!.x, p.y - b[i]!.y))) : Infinity);
       if (f % cadence) expect([x, moved(start.boil)]).toEqual([expect.closeTo(start.x, 9), expect.closeTo(0, 9)]);
       else if (f) expect([Math.abs(x - frames[f - 1]!.x), moved(frames[f - 1]!.boil)]).toEqual([expect.toSatisfy((d: number) => d > 1e-6), expect.toSatisfy((d: number) => d > 0.1)]);
       if (f) expect(cam).not.toBeCloseTo(frames[f - 1]!.cam, 6);
@@ -252,6 +252,32 @@ describe("line boil", () => {
     const still = boiled(drawn.ed.doc).nodes[drawn.id]!;
     drawn.ed.execute("node.update", { id: drawn.ed.execute<{ id: string }>("camera.setup").id, props: { transform: { x: 260, scaleX: 2, scaleY: 2 } } });
     expect(gap(nodeContours(boiled(drawn.ed.doc).nodes[drawn.id]!)[0]!.points, nodeContours(still)[0]!.points)).toBeLessThan(1e-9);
+  });
+
+  const separation = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => {
+    const toPolyline = (p: { x: number; y: number }, line: { x: number; y: number }[]) =>
+      Math.min(...line.slice(1).map((q, i) => {
+        const o = line[i]!, dx = q.x - o.x, dy = q.y - o.y, l = dx * dx + dy * dy;
+        const t = l ? Math.max(0, Math.min(1, ((p.x - o.x) * dx + (p.y - o.y) * dy) / l)) : 0;
+        return Math.hypot(p.x - o.x - t * dx, p.y - o.y - t * dy);
+      }));
+    return Math.max(...a.map((p) => toPolyline(p, b)), ...b.map((p) => toPolyline(p, a)));
+  };
+
+  // Each row draws the same edge twice with different anchors; window [x0, y0, x1, y1] keeps the shared stretch. The
+  // curve's bound is the sag of the 16-point polylines the check compares, not a gap in the boil.
+  it.each<[string, Record<string, unknown>, Record<string, unknown>, number[], number]>([
+    ["a straight line, with and without an anchor at its middle", { type: "path", props: { closed: false, points: [{ x: 40, y: 100 }, { x: 340, y: 100 }] } }, { type: "path", props: { closed: false, points: [{ x: 40, y: 100 }, { x: 190, y: 100 }, { x: 340, y: 100 }] } }, [-Infinity, -Infinity, Infinity, Infinity], 1e-6],
+    ["a rect's top edge, and a path abutting it with two more anchors on that edge", { type: "rect", props: { width: 200, height: 100, transform: { x: 200, y: 150 } } }, { type: "path", props: { closed: true, points: [{ x: 100, y: 100 }, { x: 160, y: 100 }, { x: 237, y: 100 }, { x: 300, y: 100 }, { x: 300, y: 20 }, { x: 100, y: 20 }] } }, [120, 80, 280, 120], 1e-6],
+    ["a curve, whole and split by de Casteljau at t = 0.3", { type: "path", props: { closed: false, points: [{ x: 60, y: 200, outX: 60, outY: -120 }, { x: 340, y: 200, inX: -60, inY: -120 }] } }, { type: "path", props: { closed: false, points: [{ x: 60, y: 200, outX: 18, outY: -36 }, { x: 135.6, y: 124.4, inX: -30.6, inY: 14.4, outX: 71.4, outY: -33.6 }, { x: 340, y: 200, inX: -42, inY: -84 }] } }, [-Infinity, -Infinity, Infinity, Infinity], 1e-3],
+  ])("%s boil to the same outline", (_, a, b, [x0, y0, x1, y1], bound) => {
+    const ed = createEditor(createDocument({ width: 400, height: 300 }));
+    const [ia, ib] = [a, b].map((n) => ed.execute<{ id: string }>("node.add", n).id);
+    ed.execute("style.set", { boil: 10, seed: 3 });
+    const inside = (p: { x: number; y: number }) => p.x >= x0! && p.x <= x1! && p.y >= y0! && p.y <= y1!;
+    const [sa, sb] = [ia!, ib!].map((id) => world(boiled(ed.doc), id, 16).filter(inside));
+    expect(sa!.length).toBeGreaterThan(30);
+    expect(separation(sa!, sb!)).toBeLessThan(bound);
   });
 
   it("an ink band and its white stroke, a fill and its outline, a separate outline node on that fill, and a hidden clip mask and its shape share one wobbled contour", () => {
