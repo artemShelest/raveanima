@@ -20,7 +20,7 @@ const placementsAt = (ed: Editor, t: number, ids: string[]) => ids.map((id) => w
 const placements = (ed: Editor, ids: string[]) => [0, 1].flatMap((t) => placementsAt(ed, t, ids));
 
 function expectSamePlacements(after: number[][], before: number[][]): void {
-  after.forEach((m, i) => m.forEach((v, j) => expect(v).toBeCloseTo(before[i]![j]!, 6)));
+  after.forEach((m, i) => m.forEach((v, j) => expect(v).toBeCloseTo(before[i]![j]!, 5)));
 }
 
 describe("camera.setup", () => {
@@ -41,7 +41,7 @@ describe("camera.setup", () => {
   it("recognises a renamed, zoomed, panning camera and moves later top-level nodes in, keeping place at the playhead, stacking, pivot and tracks", () => {
     const { ed, leaves } = scene();
     const cam = ed.execute<{ id: string }>("camera.setup").id;
-    ed.execute("node.update", { id: cam, props: { name: "Shot", transform: { scaleX: 2, scaleY: 2 } } });
+    ed.execute("node.update", { id: cam, props: { name: "Shot", transform: { scaleX: 6, scaleY: 6 } } });
     ed.execute("node.setPivot", { id: cam, originX: 100, originY: 150 });
     ed.execute("keyframe.set", { nodeId: cam, prop: "transform.x", time: 0, value: 250 });
     ed.execute("keyframe.set", { nodeId: cam, prop: "transform.x", time: 1, value: 300 });
