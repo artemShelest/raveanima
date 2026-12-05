@@ -1,3 +1,4 @@
+import { docStyle } from "@raveanima/core";
 import { editor, getUi, run, setUi, useStore, type Tool } from "../store";
 import { Icon, type IconName } from "../icons";
 import { openDocument, saveDocument, newDocument, pickAndImport } from "../platform";
@@ -46,6 +47,7 @@ export function TopBar() {
           Animate
         </button>
       </div>
+      <StyleControl />
       <div className="spacer" />
       <div className={`agent ${ui.agent.busy ? "busy" : ui.agent.connected ? "on" : ""}`} title="AI agents drive this window through the local bridge (raveanima mcp --live)">
         <span className="dot" />
@@ -84,5 +86,30 @@ export function TopBar() {
         <Icon name="info" />
       </button>
     </header>
+  );
+}
+
+const CADENCE_LABELS = { 1: "Smooth", 2: "On twos", 3: "On threes" } as const;
+const TONE_LABELS = { color: "Colour", mono: "Mono", ink: "Ink" } as const;
+
+function StyleControl() {
+  const style = docStyle(editor.doc);
+  return (
+    <div className="style-ctl">
+      <select className="sel" title="Drawing cadence: how many frames each drawing holds" value={style.cadence} onChange={(e) => run("style.set", { cadence: Number(e.target.value) })}>
+        {Object.entries(CADENCE_LABELS).map(([v, label]) => (
+          <option key={v} value={v}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select className="sel" title="Tone: colour, greyscale or black-and-white ink" value={style.tone} onChange={(e) => run("style.set", { tone: e.target.value })}>
+        {Object.entries(TONE_LABELS).map(([v, label]) => (
+          <option key={v} value={v}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }

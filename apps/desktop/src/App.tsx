@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { getAnimation, localTime } from "@raveanima/core";
+import { docStyle, getAnimation, localTime } from "@raveanima/core";
 import { Canvas } from "./canvas/Canvas";
 import { Inspector } from "./panels/Inspector";
 import { Layers } from "./panels/Layers";
@@ -132,7 +132,7 @@ function useShortcuts() {
       if (e.key === "!" || (e.shiftKey && e.code === "Digit1")) return (window as unknown as { __animaFit?: () => void }).__animaFit?.();
       if (e.key === "," || e.key === ".") {
         const fps = editor.doc.fps;
-        setTime(Math.round(editor.state.time * fps + (e.key === "," ? -1 : 1)) / fps);
+        setTime(Math.round(editor.state.time * fps + (e.key === "," ? -1 : 1) * docStyle(editor.doc).cadence) / fps);
         return;
       }
       if (TOOL_KEYS[k]) setUi({ tool: TOOL_KEYS[k]! });

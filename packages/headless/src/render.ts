@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createCanvas, GlobalFonts, loadImage, type SKRSContext2D } from "@napi-rs/canvas";
-import { evaluate, getAnimation, loadImages, renderDocument, setTextMeasurer, type AnimaDocument, type Ctx2D } from "@raveanima/core";
+import { evaluateFrame, getAnimation, loadImages, renderDocument, setTextMeasurer, type AnimaDocument, type Ctx2D } from "@raveanima/core";
 
 // Skia only sees system font dirs; add the user's own fonts (e.g. ~/.fonts/sf-pro) so text renders as designed.
 // loadFontsFromDir is not recursive, so walk subfolders too (following symlinks: ~/.fonts/x is often a link).
@@ -49,7 +49,7 @@ function fitScale(doc: AnimaDocument, scale = 1, maxSize?: number): number {
 }
 
 function drawTo(ctx: SKRSContext2D, doc: AnimaDocument, time: number, scale: number, animation?: string, ox = 0, oy = 0) {
-  renderDocument(ctx as unknown as Ctx2D, evaluate(doc, time, animation), { scale, offsetX: ox, offsetY: oy, images: imageCache });
+  renderDocument(ctx as unknown as Ctx2D, evaluateFrame(doc, time, animation), { scale, offsetX: ox, offsetY: oy, images: imageCache, layer: createCanvas });
 }
 
 export async function renderPng(doc: AnimaDocument, opts: PngOptions = {}): Promise<Buffer> {

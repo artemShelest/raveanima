@@ -238,6 +238,16 @@ export interface StateMachine {
   listeners: SmListener[];
 }
 
+/** Frames each drawing holds at doc.fps: 1 smooth, 2 on twos, 3 on threes. */
+export type Cadence = 1 | 2 | 3;
+export type Tone = "color" | "mono" | "ink";
+
+/** Render-time look; absent fields mean smooth and colour. See style.ts. */
+export interface DocStyle {
+  cadence?: Cadence;
+  tone?: Tone;
+}
+
 export interface AnimaDocument {
   format: "anima";
   version: 1;
@@ -254,4 +264,5 @@ export interface AnimaDocument {
   stateMachines: StateMachine[];
   /** Set by camera.setup; it marks the camera only while it names a top-level group (see cameraGroup). */
   camera?: string;
+  style?: DocStyle;
 }

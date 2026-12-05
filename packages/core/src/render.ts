@@ -1,7 +1,8 @@
-import { evaluate } from "./animation.js";
+import { evaluateFrame } from "./animation.js";
 import { parseColor, toCss } from "./color.js";
 import { contourToSvgPath, forEachSegment, localMatrix, nodeContours, textFont, textLayout, trimContours, type Cubic } from "./geometry.js";
-import type { AnimaDocument, AnimaNode, Contour, Paint } from "./types.js";
+import { docStyle, imageFilter, INK_CONTRAST, isBandGroup, LUMA, toned } from "./style.js";
+import type { AnimaDocument, AnimaNode, Contour, Paint, Tone } from "./types.js";
 
 /**
  * The subset of CanvasRenderingContext2D the renderer uses. Browser canvases (the desktop app)
@@ -12,7 +13,8 @@ export interface Ctx2D {
   restore(): void;
   transform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
-  getTransform?(): { a: number; b: number; c: number; d: number };
+  getTransform?(): { a: number; b: number; c: number; d: number; e: number; f: number };
+  canvas?: { width: number; height: number };
   beginPath(): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
@@ -22,6 +24,7 @@ export interface Ctx2D {
   stroke(): void;
   clip(rule?: "nonzero" | "evenodd"): void;
   fillRect(x: number, y: number, w: number, h: number): void;
+  clearRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number): void;
   strokeText(text: string, x: number, y: number): void;
   drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
@@ -58,6 +61,8 @@ export interface RenderOptions {
   background?: boolean;
   /** Decoded images by src (see loadImages). Missing ones draw as a placeholder. */
   images?: Map<string, unknown>;
+  /** A blank canvas of this pixel size, for groups that must composite before their opacity. Default OffscreenCanvas. */
+  layer?: (width: number, height: number) => { getContext(type: "2d"): unknown };
 }
 
 function makeStyle(ctx: Ctx2D, paint: Paint): unknown | null {
@@ -131,6 +136,10 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
   // Group opacity and effects multiply down the tree (no offscreen compositing yet).
   const a = alpha * Math.min(1, Math.max(0, node.opacity));
   if (node.type === "group") {
+    if ((a < 1 || node.blur > 0 || inheritedBlur(ctx) > 0) && isBandGroup(node) && drawLayer(ctx, opts, a, node.blur * px, (l) => node.children.forEach((id) => doc.nodes[id] && drawNode(l, doc, doc.nodes[id]!, 1, opts)))) {
+      ctx.restore();
+      return;
+    }
     let kids = node.children;
     if (node.clip && kids.length > 1) {
       const mask = doc.nodes[kids[0]!];
@@ -162,6 +171,8 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
   applyEffects(ctx, node, px);
   if (node.type === "image") {
     const img = opts.images?.get(node.src);
+    const tone = imageFilter(docStyle(doc).tone);
+    if (tone && "filter" in ctx) ctx.filter = ctx.filter && ctx.filter !== "none" ? `${ctx.filter} ${tone}` : tone;
     if (img) ctx.drawImage(img, -node.width / 2, -node.height / 2, node.width, node.height);
     else {
       ctx.fillStyle = "rgba(10,10,11,0.06)";
@@ -219,8 +230,52 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
   ctx.restore();
 }
 
-/** Draw an already evaluated document (no animation applied here). */
-export function renderDocument(ctx: Ctx2D, doc: AnimaDocument, opts: RenderOptions = {}): void {
+const offscreen = typeof OffscreenCanvas === "undefined" ? undefined : (w: number, h: number) => new OffscreenCanvas(w, h);
+
+let cachedLayer: { make: RenderOptions["layer"]; width: number; height: number; canvas: ReturnType<NonNullable<RenderOptions["layer"]>> } | null = null;
+
+/** Device pixels a CSS blur(σ px) reaches past its source: 4σ (Skia measures under 3σ + 1) plus an anti-aliasing margin. */
+const blurReach = (sigma: number): number => (sigma > 0 ? Math.ceil(4 * sigma) + 2 : 0);
+/** Pixels of a padded layer before it renders at lower resolution: iOS WebKit's canvas area limit. */
+const LAYER_PIXELS = 1 << 24;
+
+// Without a layer the group's opacity and blur apply to each child and its band would show through the white stroke.
+// A blurred ancestor's filter stays set on ctx and blurs the composite too.
+const inheritedBlur = (ctx: Ctx2D): number => Number(/blur\(([\d.e+-]+)px\)/.exec(String((ctx as { filter?: unknown }).filter ?? ""))?.[1] ?? 0);
+
+// The layer extends blurReach(blur) past the viewport so geometry just outside it still blurs into view.
+function drawLayer(ctx: Ctx2D, opts: RenderOptions, alpha: number, blur: number, draw: (layer: Ctx2D) => void): boolean {
+  const m = ctx.getTransform?.();
+  const size = ctx.canvas;
+  const make = opts.layer ?? offscreen;
+  if (!m || !size || !make) return false;
+  const pad = blurReach(blur > 0 ? blur : inheritedBlur(ctx));
+  const pw = size.width + 2 * pad;
+  const ph = size.height + 2 * pad;
+  // A huge halo renders at reduced resolution rather than not at all; the blur hides the lost detail.
+  const k = Math.min(1, Math.sqrt(Math.max(LAYER_PIXELS, size.width * size.height) / (pw * ph)));
+  const width = Math.max(1, Math.floor(pw * k));
+  const height = Math.max(1, Math.floor(ph * k));
+  const c = cachedLayer;
+  const canvas = c && c.make === make && c.width === width && c.height === height ? c.canvas : make(width, height);
+  cachedLayer = { make, width, height, canvas };
+  const layer = canvas.getContext("2d") as Ctx2D;
+  layer.setTransform(1, 0, 0, 1, 0, 0);
+  layer.clearRect(0, 0, width, height);
+  layer.setTransform(k * m.a, k * m.b, k * m.c, k * m.d, k * (m.e + pad), k * (m.f + pad));
+  draw(layer);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = alpha;
+  if (blur > 0 && "filter" in ctx) ctx.filter = `blur(${blur}px)`;
+  ctx.drawImage(canvas, -pad, -pad, width / k, height / k);
+  ctx.restore();
+  return true;
+}
+
+/** Draw an already evaluated document (no animation applied here) in its doc.style tone. */
+export function renderDocument(ctx: Ctx2D, evaluated: AnimaDocument, opts: RenderOptions = {}): void {
+  const doc = toned(evaluated);
   const s = opts.scale ?? 1;
   ctx.save();
   ctx.setTransform(s, 0, 0, s, opts.offsetX ?? 0, opts.offsetY ?? 0);
@@ -239,7 +294,7 @@ export function renderDocument(ctx: Ctx2D, doc: AnimaDocument, opts: RenderOptio
 
 /** Evaluate the active (or given) animation at `time` seconds and draw it. */
 export function renderFrame(ctx: Ctx2D, doc: AnimaDocument, time: number, opts: RenderOptions & { animation?: string } = {}): void {
-  renderDocument(ctx, evaluate(doc, time, opts.animation), opts);
+  renderDocument(ctx, evaluateFrame(doc, time, opts.animation), opts);
 }
 
 /** Every image src used by the document. */
@@ -293,10 +348,25 @@ function runsToSvg(runs: Cubic[][]): string {
   return runs.map((r) => `M${f3(r[0]!.x0)} ${f3(r[0]!.y0)}` + r.map((q) => `C${f3(q.c1x)} ${f3(q.c1y)} ${f3(q.c2x)} ${f3(q.c2y)} ${f3(q.x1)} ${f3(q.y1)}`).join("")).join("");
 }
 
-/** Static SVG of the document at `time` seconds. */
+const TONE_FILTER = "anima-tone";
+
+// Same operations as imageFilter's CSS, which works on sRGB values. It wraps an image's own effect filter, so it takes
+// that filter's region; the default 10 % margin would crop a shadow or blur the inner filter keeps.
+function svgImageFilter(tone: Tone): string | null {
+  if (tone === "color") return null;
+  const row = `${LUMA.join(" ")} 0 0`;
+  const grey = `<feColorMatrix type="matrix" values="${row} ${row} ${row} 0 0 0 1 0"/>`;
+  const fn = (c: string) => `<feFunc${c} type="linear" slope="${INK_CONTRAST}" intercept="${0.5 - INK_CONTRAST / 2}"/>`;
+  const threshold = tone === "ink" ? `<feComponentTransfer>${["R", "G", "B"].map(fn).join("")}</feComponentTransfer>` : "";
+  return `<filter id="${TONE_FILTER}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">${grey}${threshold}</filter>`;
+}
+
+/** Static SVG of the document at `time` seconds, as drawn in its doc.style. */
 export function exportSvg(doc: AnimaDocument, time = 0, animation?: string): string {
-  const d = evaluate(doc, time, animation);
+  const d = toned(evaluateFrame(doc, time, animation));
   const defs: string[] = [];
+  const imageTone = svgImageFilter(docStyle(d).tone);
+  if (imageTone) defs.push(imageTone);
   const filterFor = (n: AnimaNode): string => {
     if (!(n.blur > 0) && !n.shadow) return "";
     const parts: string[] = [];
@@ -324,7 +394,10 @@ export function exportSvg(doc: AnimaDocument, time = 0, animation?: string): str
       }
       return `<g ${attrs}><g${clip}>${kids.map(emit).join("")}</g></g>`;
     }
-    if (n.type === "image") return `<image ${attrs} x="${-n.width / 2}" y="${-n.height / 2}" width="${n.width}" height="${n.height}" href="${esc(n.src)}" preserveAspectRatio="none"/>`;
+    if (n.type === "image") {
+      const img = `<image ${attrs} x="${-n.width / 2}" y="${-n.height / 2}" width="${n.width}" height="${n.height}" href="${esc(n.src)}" preserveAspectRatio="none"/>`;
+      return imageTone ? `<g filter="url(#${TONE_FILTER})">${img}</g>` : img;
+    }
     const stroke = n.stroke
       ? ` stroke="${svgPaint(n.stroke.paint, defs, `${n.id}-stroke`)}" stroke-width="${n.stroke.width}" stroke-linejoin="${n.stroke.join}" stroke-linecap="${n.stroke.cap}"`
       : "";

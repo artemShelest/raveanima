@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { createEditor, evaluate, getProp, loadImages, setTextMeasurer, StateMachineRuntime, type AnimaDocument, type NodePatchInput } from "@raveanima/core";
+import { createEditor, evaluateFrame, getProp, heldTime, loadImages, setTextMeasurer, StateMachineRuntime, type AnimaDocument, type NodePatchInput } from "@raveanima/core";
 
 export type Tool = "select" | "rect" | "ellipse" | "polygon" | "star" | "pen" | "text";
 export type Mode = "design" | "animate";
@@ -88,8 +88,15 @@ const bump = () => {
   version++;
   for (const l of listeners) l();
 };
+// Paused, the playhead sits on a drawing frame: the held pose it shows is then the pose edits key at.
+function onDrawing(t: number): number {
+  const anim = editor.doc.animations.find((a) => a.id === editor.doc.activeAnimation);
+  return ui.playing || !anim ? t : heldTime(editor.doc, t, anim.duration);
+}
+
 editor.subscribe(() => {
   syncImages();
+  editor.state.time = onDrawing(editor.state.time);
   if (ui.editPath && editor.doc.nodes[ui.editPath]?.type !== "path") ui = { ...ui, editPath: null };
   bump();
 });
@@ -97,6 +104,7 @@ editor.subscribe(() => {
 export function setUi(patch: Partial<UiState>) {
   const wasPreview = ui.smPreview;
   ui = { ...ui, ...patch };
+  editor.state.time = onDrawing(editor.state.time);
   if (ui.smPreview && !wasPreview) startPreview();
   if (!ui.smPreview) smRuntime = null;
   bump();
@@ -163,7 +171,7 @@ let viewCache: { v: number; doc: AnimaDocument } | null = null;
 export function viewDoc(): AnimaDocument {
   if (viewCache && viewCache.v === version) return viewCache.doc;
   const d = editor.doc;
-  const doc = ui.smPreview && smRuntime ? smRuntime.evaluate() : ui.mode === "animate" && d.activeAnimation ? evaluate(d, editor.state.time) : d;
+  const doc = ui.smPreview && smRuntime ? smRuntime.evaluate() : ui.mode === "animate" && d.activeAnimation ? evaluateFrame(d, editor.state.time) : d;
   viewCache = { v: version, doc };
   return doc;
 }
@@ -221,7 +229,7 @@ export function setTime(t: number) {
   const d = editor.doc;
   const anim = d.animations.find((a) => a.id === d.activeAnimation);
   const max = anim?.duration ?? 0;
-  editor.state.time = Math.max(0, Math.min(max, t));
+  editor.state.time = onDrawing(Math.max(0, Math.min(max, t)));
   bump();
 }
 
