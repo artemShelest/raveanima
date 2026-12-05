@@ -136,7 +136,7 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
   // Group opacity and effects multiply down the tree (no offscreen compositing yet).
   const a = alpha * Math.min(1, Math.max(0, node.opacity));
   if (node.type === "group") {
-    if ((a < 1 || node.blur > 0) && isBandGroup(node) && drawLayer(ctx, opts, a, node.blur * px, (l) => node.children.forEach((id) => doc.nodes[id] && drawNode(l, doc, doc.nodes[id]!, 1, opts)))) {
+    if ((a < 1 || node.blur > 0 || inheritedBlur(ctx) > 0) && isBandGroup(node) && drawLayer(ctx, opts, a, node.blur * px, (l) => node.children.forEach((id) => doc.nodes[id] && drawNode(l, doc, doc.nodes[id]!, 1, opts)))) {
       ctx.restore();
       return;
     }

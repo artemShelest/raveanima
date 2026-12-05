@@ -210,6 +210,12 @@ describe("ink band layer at the viewport edge", () => {
     expect(max).toBeLessThanOrEqual(2);
   });
 
+  it("an opaque band in a blurred group blurs as one composite, like a band with that blur", () => {
+    const a = draw(bandScene([{ edge: "left", inside: 25, blur: 0, parentBlur: 6 }]), {}).data;
+    const b = draw(bandScene([{ edge: "left", inside: 25, blur: 6 }]), {}).data;
+    expect(Math.max(...a.map((v, i) => Math.abs(v - b[i]!)))).toBeLessThanOrEqual(2);
+  });
+
   it("a halo past the layer pixel limit renders at lower resolution instead of being dropped", () => {
     const areas: number[] = [];
     const layer = (w: number, h: number) => (areas.push(w * h), createCanvas(w, h));
