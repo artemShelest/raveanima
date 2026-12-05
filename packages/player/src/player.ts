@@ -1,6 +1,6 @@
 // <anima-player>: plays .anima documents on any web page, with state machines and pointer interaction.
 // Imports only the rendering half of core (no zod, no commands), so the bundle stays small.
-import { evaluate } from "../../core/src/animation.js";
+import { evaluateFrame } from "../../core/src/animation.js";
 import { migrateDocument } from "../../core/src/doc.js";
 import { apply, forEachSegment, invert, nodeContours, setTextMeasurer, worldMatrix } from "../../core/src/geometry.js";
 import { loadImages, renderDocument, type Ctx2D } from "../../core/src/render.js";
@@ -159,7 +159,7 @@ export class AnimaPlayer extends HTMLElement {
     const doc = this.doc!;
     if (this.machine) return this.machine.evaluate();
     const anim = this.getAttribute("animation");
-    return doc.animations.length ? evaluate(doc, this.time, anim || undefined) : doc;
+    return doc.animations.length ? evaluateFrame(doc, this.time, anim || undefined) : doc;
   }
 
   private tick(now: number) {

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { createEditor, evaluate, getProp, loadImages, setTextMeasurer, StateMachineRuntime, type AnimaDocument, type NodePatchInput } from "@raveanima/core";
+import { createEditor, evaluateFrame, getProp, loadImages, setTextMeasurer, StateMachineRuntime, type AnimaDocument, type NodePatchInput } from "@raveanima/core";
 
 export type Tool = "select" | "rect" | "ellipse" | "polygon" | "star" | "pen" | "text";
 export type Mode = "design" | "animate";
@@ -163,7 +163,7 @@ let viewCache: { v: number; doc: AnimaDocument } | null = null;
 export function viewDoc(): AnimaDocument {
   if (viewCache && viewCache.v === version) return viewCache.doc;
   const d = editor.doc;
-  const doc = ui.smPreview && smRuntime ? smRuntime.evaluate() : ui.mode === "animate" && d.activeAnimation ? evaluate(d, editor.state.time) : d;
+  const doc = ui.smPreview && smRuntime ? smRuntime.evaluate() : ui.mode === "animate" && d.activeAnimation ? evaluateFrame(d, editor.state.time) : d;
   viewCache = { v: version, doc };
   return doc;
 }

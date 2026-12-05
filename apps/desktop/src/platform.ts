@@ -1,4 +1,4 @@
-import { embedHtml, exportLottie, exportSvg, getAnimation, renderDocument, evaluate, type AnimaDocument, type Ctx2D } from "@raveanima/core";
+import { embedHtml, exportLottie, exportSvg, getAnimation, renderDocument, evaluateFrame, type AnimaDocument, type Ctx2D } from "@raveanima/core";
 import playerJs from "../../../packages/player/dist/anima-player.iife.js?raw";
 import { clearAutosave, editor, getUi, images, setUi, toast } from "./store";
 
@@ -109,7 +109,7 @@ export async function exportAs(kind: ExportKind) {
       }
     } else if (kind === "png") {
       const c = frameCanvas(doc, 2);
-      renderDocument(c.getContext("2d") as unknown as Ctx2D, evaluate(doc, editor.state.time), { scale: c.width / doc.width, images });
+      renderDocument(c.getContext("2d") as unknown as Ctx2D, evaluateFrame(doc, editor.state.time), { scale: c.width / doc.width, images });
       const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/png"));
       if (path) await writeBinary(path, new Uint8Array(await blob.arrayBuffer()));
       else download(name, blob, "image/png");
@@ -138,7 +138,7 @@ async function exportVideo(doc: AnimaDocument, path: string, kind: ExportKind) {
   await invoke("video_start", { path, width: c.width, height: c.height, fps, format: kind });
   for (let f = 0; f < frames; f++) {
     ctx.clearRect(0, 0, c.width, c.height);
-    renderDocument(ctx as unknown as Ctx2D, evaluate(doc, f / fps), { scale: c.width / doc.width, images });
+    renderDocument(ctx as unknown as Ctx2D, evaluateFrame(doc, f / fps), { scale: c.width / doc.width, images });
     const data = ctx.getImageData(0, 0, c.width, c.height).data;
     await invoke("video_frame", new Uint8Array(data.buffer));
     if (f % 10 === 0) setUi({ toast: { text: `Rendering ${Math.round((f / frames) * 100)}%`, id: 1 } });

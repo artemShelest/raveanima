@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { evaluate, repeatKeys, upsertKey } from "./animation.js";
-import { clone, createDocument, defaultStroke, getAnimation, migrateDocument, getNode, insertNode, isAncestor, makeNode, nextId, removeNode, siblingsOf, walkNodes } from "./doc.js";
-import { cameraGroup } from "./commands-camera.js";
+import { cameraGroup, clone, createDocument, defaultStroke, getAnimation, migrateDocument, getNode, insertNode, isAncestor, makeNode, nextId, removeNode, siblingsOf, walkNodes } from "./doc.js";
 import { defineCommand, type CommandDef } from "./editor.js";
 import { keepWorld, localMatrix, nodeBounds, worldMatrix } from "./geometry.js";
 import { exportLottie } from "./lottie.js";
 import { ANIMATABLE_PROPS, getProp } from "./props.js";
 import { exportSvg } from "./render.js";
+import { docStyle } from "./style.js";
 import { ColorSchema, EaseSchema, NODE_TYPES, NodePatch, PathPointSchema } from "./schema.js";
 import type { AnimaDocument, AnimaNode, GroupNode, Stroke } from "./types.js";
 
@@ -87,6 +87,7 @@ function summary(doc: AnimaDocument) {
     fps: doc.fps,
     background: doc.background,
     ...(cameraGroup(doc) ? { camera: doc.camera } : {}),
+    ...(doc.style ? { style: docStyle(doc) } : {}),
     nodes: tree,
     animations: doc.animations.map((a) => ({
       id: a.id,

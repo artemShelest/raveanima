@@ -146,6 +146,11 @@ export function getAnimation(doc: AnimaDocument, id?: string | null): Animation 
   return a;
 }
 
+export function cameraGroup(doc: AnimaDocument): GroupNode | undefined {
+  const node = doc.camera ? doc.nodes[doc.camera] : undefined;
+  return node?.type === "group" && node.parent === null ? node : undefined;
+}
+
 export function clone<T>(v: T): T {
   return structuredClone(v);
 }

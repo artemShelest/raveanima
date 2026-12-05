@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import { bandGroupId, bandId, clone, createDocument, createEditor, evaluate, evaluateFrame, exportLottie, exportSvg, INK_LINE, StateMachineRuntime, toned, type AnimaNode, type Tone } from "../src/index.js";
+
+const FPS = 30;
+
+function scene() {
+  const ed = createEditor(createDocument({ width: 400, height: 300, fps: FPS }));
+  const box = ed.execute<{ id: string }>("node.add", { type: "rect", props: { fill: "#3080c0" } }).id;
+  const cam = ed.execute<{ id: string }>("camera.setup").id;
+  ed.execute("anim.new", { duration: 1, loop: "loop" });
+  for (const [id, prop, to] of [[box, "transform.x", 300], [cam, "transform.scaleX", 2]] as const) {
+    ed.execute("keyframe.set", { nodeId: id, prop, time: 0, value: 0, ease: "linear" });
+    ed.execute("keyframe.set", { nodeId: id, prop, time: 1, value: to });
+  }
+  return { ed, box, cam };
+}
+
+describe("drawing cadence", () => {
+  it.each([
+    [1, 5],
+    [2, 4],
+    [3, 3],
+  ])("on %is frame 5 draws frame %i, in a state-machine blend too, while the camera stays on frame 5", (cadence, held) => {
+    const { ed, box, cam } = scene();
+    ed.execute("style.set", { cadence });
+    for (const loop of [0, 1]) {
+      const frame = evaluateFrame(ed.doc, loop + 5 / FPS);
+      expect(frame.nodes[box]!.transform.x).toBeCloseTo(evaluate(ed.doc, held / FPS).nodes[box]!.transform.x, 9);
+      expect(frame.nodes[cam]!.transform.scaleX).toBeCloseTo(evaluate(ed.doc, 5 / FPS).nodes[cam]!.transform.scaleX, 9);
+    }
+    ed.execute("sm.new", {});
+    ed.execute("sm.addInput", { name: "go", type: "bool" });
+    ed.execute("sm.addState", { name: "Move", animation: ed.doc.activeAnimation });
+    ed.execute("sm.addTransition", { from: "Idle", to: "Move", conditions: [{ input: "go", value: true }], duration: 1 });
+    const sm = new StateMachineRuntime(ed.doc);
+    sm.setInput("go", true);
+    sm.advance(5 / FPS);
+    const blend = sm.evaluate();
+    expect(blend.nodes[box]!.transform.x).toBeCloseTo(evaluate(ed.doc, held / FPS).nodes[box]!.transform.x * (held / FPS), 9);
+    expect(blend.nodes[cam]!.transform.scaleX).toBeCloseTo(1 + (evaluate(ed.doc, 5 / FPS).nodes[cam]!.transform.scaleX - 1) * (5 / FPS), 9);
+  });
+});
+
+describe("style.set", () => {
+  it("changes only doc.style, which renders and exports never write back, merges fields, validates and undoes", () => {
+    const { ed } = scene();
+    const before = clone(ed.doc);
+    expect(ed.execute("style.set", { cadence: 2, tone: "ink" })).toEqual({ cadence: 2, tone: "ink" });
+    exportSvg(ed.doc, 0.5);
+    exportLottie(ed.doc);
+    expect({ ...ed.doc, style: undefined }).toEqual(before);
+    expect(ed.execute("style.set", { tone: "mono" })).toEqual({ cadence: 2, tone: "mono" });
+    expect(() => ed.execute("style.set", { cadence: 4 })).toThrow(/cadence: cadence must be 1 \(smooth\), 2 \(on twos\) or 3/);
+    expect(() => ed.execute("style.set", { tone: "sepia" })).toThrow(/tone:/);
+    ed.execute("history.undo");
+    expect(ed.doc.style).toEqual({ cadence: 2, tone: "ink" });
+    ed.execute("history.undo");
+    expect(ed.doc).toEqual(before);
+    ed.execute("style.set", { cadence: 3 });
+    ed.execute("style.set", { cadence: 1, tone: "color" });
+    expect("style" in ed.doc).toBe(false);
+  });
+});
+
+describe("tones", () => {
+  const black = { paint: { type: "solid", color: "#000000" } };
+  const white = { paint: { type: "solid", color: "#ffffff" } };
+  it.each<[Tone, Record<string, unknown>, Partial<AnimaNode>, [Partial<AnimaNode>, number]?]>([
+    ["mono", { fill: "#3080c0", stroke: { paint: "#e8a24a", width: 5 }, shadow: { color: "#e8a24a80" } }, { fill: { type: "solid", color: "#747474" }, stroke: { paint: { type: "solid", color: "#ababab" }, width: 5 } as never, shadow: { color: "#ababab80" } as never }],
+    ["mono", { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#33261a80" }] } }, { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#28282880" }] } }],
+    ["ink", { fill: "#3080c080", shadow: { color: "#000000" } }, { fill: { type: "solid", color: "#ffffff80" }, stroke: { ...black, width: INK_LINE } as never, shadow: null }],
+    ["ink", { fill: "#3080c0", stroke: { paint: "#e8a24a", width: 6 } }, { fill: { type: "solid", color: "#ffffff" }, stroke: { ...black, width: 6 } as never }],
+    ["ink", { type: "path", closed: false, fill: "#3080c0", stroke: null }, { stroke: null }],
+    ["ink", { type: "path", closed: false, stroke: { paint: "#e8a24a", width: 4 } }, { fill: { type: "none" }, stroke: { ...black, width: 4 } as never }],
+    ["ink", { type: "text", fill: "#e8a24a" }, { fill: { type: "solid", color: "#000000" }, stroke: null }],
+    ["ink", { type: "ellipse", fill: "#33261a" }, { fill: { type: "solid", color: "#000000" }, stroke: null }],
+    ["ink", { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#606060" }] } }, { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#000000" }] }, stroke: null }],
+    ["ink", { type: "path", closed: false, opacity: 0.5, stroke: { paint: "#e8a24a80", width: 26 } }, { opacity: 1, stroke: { ...white, width: 26 } as never }, [{ opacity: 1, fill: { type: "none" }, stroke: { ...black, width: 26 + 2 * INK_LINE } as never }, (0.5 * 0x80) / 255]],
+    ["ink", { type: "path", closed: false, stroke: { paint: "#33261a", width: 12 } }, { stroke: { ...black, width: 12 } as never }],
+  ])("%s draws %j as %j, band %j", (tone, { type = "rect", ...props }, expected, band) => {
+    const ed = createEditor(createDocument({ background: "#3080c0" }));
+    const id = ed.execute<{ id: string }>("node.add", { type, props }).id;
+    ed.execute("style.set", { tone });
+    const out = toned(ed.doc);
+    expect(out.nodes[id]).toMatchObject(expected);
+    expect(out.root).toEqual(band ? [bandGroupId(id)] : [id]);
+    if (band) {
+      expect(out.nodes[bandGroupId(id)]).toMatchObject({ opacity: band[1], children: [bandId(id), id] });
+      expect(out.nodes[bandId(id)]).toMatchObject(band[0]);
+    }
+    expect(out.background).toBe(tone === "mono" ? "#747474" : "#ffffff");
+  });
+});

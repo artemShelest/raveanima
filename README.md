@@ -12,6 +12,9 @@ An open-source, local-first alternative to Rive, with Lottie as a first-class ex
 
 - **Draw**: rectangles, ellipses, polygons, stars, pen paths with editable points, text, images, groups, solid and gradient fills, strokes, trim paths. SVG import turns files into native editable shapes.
 - **Animate**: timelines with loop / ping-pong, keyframes on any numeric or colour property, path morphing, easing presets and a cubic-bezier editor, auto-key in Animate mode, animation presets.
+- **Look**: a non-destructive document style (`style.set`, top bar): drawing cadence (smooth, on twos, on threes; the
+  camera keeps moving every frame) and tone (colour, mono greyscale, black-and-white ink), honoured by the preview,
+  player and every export; Lottie gets hold keys and recoloured shapes, but images there keep their colours.
 - **Interact**: state machines with inputs, states, transitions and pointer listeners, played by the `<anima-player>` web component.
 - **Export**: Lottie JSON (lottie-web, iOS, Android, Flutter, Skottie), a self-contained interactive HTML page, MP4, GIF, WebM with alpha, MOV, SVG, PNG.
 - **For agents**: every action is a typed command with undo. Agents drive the open window live, or work headless without any window, through MCP or the CLI.

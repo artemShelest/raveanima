@@ -1,6 +1,7 @@
-import { localTime, sampleTrack } from "./animation.js";
-import { clone } from "./doc.js";
+import { applyDrawing, localTime } from "./animation.js";
+import { cameraGroup, clone } from "./doc.js";
 import { getProp, interpolate, setProp } from "./props.js";
+import { heldTime } from "./style.js";
 import type { AnimaDocument, Animation, SmCondition, SmListener, SmState, SmTransition, StateMachine } from "./types.js";
 
 export function findStateMachine(doc: AnimaDocument, ref?: string | null): StateMachine {
@@ -13,21 +14,6 @@ export function findState(sm: StateMachine, ref: string): SmState {
   const st = sm.states.find((s) => s.id === ref || s.name === ref);
   if (!st) throw new Error(`State "${ref}" not found in "${sm.name}" (states: ${sm.states.map((s) => s.name).join(", ")})`);
   return st;
-}
-
-/** Apply an animation's tracks at time t onto `out`, blended towards the current values by `weight`. */
-export function applyAnimation(out: AnimaDocument, anim: Animation, t: number, weight = 1): void {
-  for (const track of anim.tracks) {
-    const node = out.nodes[track.nodeId];
-    if (!node) continue;
-    const v = sampleTrack(track.keys, t);
-    if (v === undefined) continue;
-    try {
-      setProp(node, track.prop, weight >= 1 ? clone(v) : interpolate(getProp(node, track.prop), v, weight));
-    } catch {
-      /* the property no longer exists on this node */
-    }
-  }
 }
 
 interface Playing {
@@ -162,21 +148,23 @@ export class StateMachineRuntime {
     const pose = (p: Playing) => {
       const out = clone(this.doc);
       const a = this.anim(p.state);
-      if (a) applyAnimation(out, a, localTime(a, p.time));
+      if (a) applyDrawing(out, a, localTime(a, p.time));
       return { out, a };
     };
     const cur = pose(this.current);
     if (!this.previous) return cur.out;
     // Crossfade: both poses start from the rest pose, so a state without animation blends back to it.
     const prev = pose(this.previous);
-    const w = Math.min(1, this.mixTime / (this.mixDuration || 1));
+    const mix = (t: number) => Math.min(1, t / (this.mixDuration || 1));
+    const w = mix(heldTime(this.doc, this.mixTime));
+    const camera = cameraGroup(this.doc)?.id;
     const touched = new Set([...(prev.a?.tracks ?? []), ...(cur.a?.tracks ?? [])].map((t) => `${t.nodeId}\u0000${t.prop}`));
     for (const key of touched) {
       const [nodeId, prop] = key.split("\u0000") as [string, string];
       const a = prev.out.nodes[nodeId], b = cur.out.nodes[nodeId];
       if (!a || !b) continue;
       try {
-        setProp(b, prop, interpolate(getProp(a, prop), getProp(b, prop), w));
+        setProp(b, prop, interpolate(getProp(a, prop), getProp(b, prop), nodeId === camera ? mix(this.mixTime) : w));
       } catch {
         /* property missing */
       }

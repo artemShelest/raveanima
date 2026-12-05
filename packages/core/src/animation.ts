@@ -1,6 +1,7 @@
-import { clone, getAnimation } from "./doc.js";
+import { cameraGroup, clone, getAnimation } from "./doc.js";
 import { applyEase, reverseEase } from "./easing.js";
-import { interpolate, setProp } from "./props.js";
+import { getProp, interpolate, setProp } from "./props.js";
+import { heldTime } from "./style.js";
 import type { AnimaDocument, Animation, Keyframe, Track } from "./types.js";
 
 /** Map wall time to animation-local time according to the loop mode. */
@@ -36,24 +37,43 @@ export function sampleTrack(keys: Keyframe[], t: number): unknown {
  * The source document is never mutated, so the editor keeps the authored "rest pose".
  */
 export function evaluate(doc: AnimaDocument, t: number, animId?: string | null): AnimaDocument {
+  return evaluateWith(doc, t, animId, applyAnimation);
+}
+
+/** evaluate() as drawn: doc.style cadence holds each drawing (see applyDrawing). Every renderer and export uses it. */
+export function evaluateFrame(doc: AnimaDocument, t: number, animId?: string | null): AnimaDocument {
+  return evaluateWith(doc, t, animId, applyDrawing);
+}
+
+function evaluateWith(doc: AnimaDocument, t: number, animId: string | null | undefined, apply: (out: AnimaDocument, anim: Animation, t: number) => void): AnimaDocument {
   const out = clone(doc);
   if (doc.animations.length === 0 || (animId === undefined && !doc.activeAnimation)) return out;
   const anim = getAnimation(doc, animId);
-  const lt = localTime(anim, t);
-  for (const track of anim.tracks) applyTrack(out, track, lt);
+  apply(out, anim, localTime(anim, t));
   return out;
 }
 
-function applyTrack(doc: AnimaDocument, track: Track, t: number): void {
-  const node = doc.nodes[track.nodeId];
-  if (!node) return;
-  const v = sampleTrack(track.keys, t);
-  if (v === undefined) return;
-  try {
-    setProp(node, track.prop, clone(v));
-  } catch {
-    // A track can outlive the property it targets (e.g. fill switched from solid to none): skip it.
+/** Apply an animation's tracks at local time t onto `out`, blended towards the current values by `weight`. */
+export function applyAnimation(out: AnimaDocument, anim: Animation, t: number, weight = 1): void {
+  for (const track of anim.tracks) {
+    const node = out.nodes[track.nodeId];
+    if (!node) continue;
+    const v = sampleTrack(track.keys, t);
+    if (v === undefined) continue;
+    try {
+      setProp(node, track.prop, weight >= 1 ? clone(v) : interpolate(getProp(node, track.prop), v, weight));
+    } catch {
+      // A track can outlive the property it targets (e.g. fill switched from solid to none): skip it.
+    }
   }
+}
+
+/** applyAnimation at the held drawing time of the cadence; the camera group's own tracks stay smooth (camera on ones). */
+export function applyDrawing(out: AnimaDocument, anim: Animation, t: number): void {
+  const held = heldTime(out, t);
+  applyAnimation(out, anim, held);
+  const cam = held === t ? undefined : cameraGroup(out);
+  if (cam) applyAnimation(out, { ...anim, tracks: anim.tracks.filter((tr) => tr.nodeId === cam.id) }, t);
 }
 
 export function upsertKey(track: Track, key: Keyframe): void {

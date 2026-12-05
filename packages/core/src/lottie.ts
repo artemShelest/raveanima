@@ -1,9 +1,11 @@
 import { sampleTrack } from "./animation.js";
-import { parseColor } from "./color.js";
-import { getAnimation } from "./doc.js";
+import { formatColor, parseColor } from "./color.js";
+import { cameraGroup, clone, getAnimation } from "./doc.js";
 import { apply, localMatrix, multiply, nodeContours } from "./geometry.js";
 import { easeToCubic } from "./easing.js";
-import type { AnimaDocument, AnimaNode, Animation, Paint, PathPoint, Track } from "./types.js";
+import { bandFold, bandGroupId, bandId, docStyle, INK_LINE, inkChoice, toneColor, toned } from "./style.js";
+import { setProp } from "./props.js";
+import type { AnimaDocument, AnimaNode, Animation, Keyframe, Paint, PathPoint, Track } from "./types.js";
 
 /*
  * Anima -> Lottie (Bodymovin 5.x). Every root node becomes a shape layer; groups become nested
@@ -315,8 +317,61 @@ function layerMask(ctx: Ctx, doc: AnimaDocument, node: AnimaNode): Json[] | unde
 
 const IDENTITY_KS = { o: { a: 0, k: 100 }, r: { a: 0, k: 0 }, p: { a: 0, k: [0, 0, 0] }, a: { a: 0, k: [0, 0, 0] }, s: { a: 0, k: [100, 100, 100] } };
 
-export function exportLottie(doc: AnimaDocument, animId?: string | null, warnings: string[] = []): Json {
-  const anim = doc.animations.length && (animId || doc.activeAnimation) ? getAnimation(doc, animId) : null;
+// doc.style for Lottie: the tone recolours the rest pose and keyed colours, the cadence bakes hold keys on every
+// held drawing; camera tracks keep their keys, as evaluateFrame keeps the camera smooth.
+function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]): { doc: AnimaDocument; anim: Animation | null } {
+  const { cadence, tone } = docStyle(doc);
+  if (cadence === 1 && tone === "color") return { doc, anim };
+  if (tone !== "color" && Object.values(doc.nodes).some((n) => n.type === "image"))
+    warnings.push(`images keep their colours in Lottie: the ${tone} tone applies to vector shapes only`);
+  const out = toned(doc);
+  const fades = (id: string) => (out.nodes[bandGroupId(id)]?.opacity ?? 1) < 1 || !!anim?.tracks.some((t) => t.nodeId === id && t.prop === "opacity");
+  for (const n of Object.values(doc.nodes))
+    if (out.nodes[bandGroupId(n.id)] && fades(n.id)) warnings.push(`"${n.name}": Lottie players may show its ink band through the white stroke while it is translucent`);
+  if (!anim) return { doc: out, anim };
+  const cam = cameraGroup(doc)?.id;
+  const last = Math.round(anim.duration * doc.fps);
+  const baked = (t: Track): Keyframe[] =>
+    cadence === 1 || t.nodeId === cam
+      ? t.keys
+      : Array.from({ length: Math.floor(last / cadence) + 1 }, (_, i) => ({ time: (i * cadence) / doc.fps, value: sampleTrack(t.keys, (i * cadence) / doc.fps), ease: "hold" as const }));
+  const track = (t: Track): Track[] => {
+    const node = doc.nodes[t.nodeId];
+    const color = node && toneColor(tone, node, t.prop);
+    const keys = baked(t);
+    const own = { ...t, keys: color ? keys.map((k) => ({ ...k, value: typeof k.value === "string" ? color(k.value) : k.value })) : keys };
+    if (tone !== "ink" || !node) return [own];
+    if (INK_PROPS.includes(t.prop) && t.keys.some((k) => inkChoice(keyed(node, t.prop, k.value)) !== inkChoice(node)))
+      warnings.push(`"${node.name}": its keyed ${t.prop} changes what ink draws (black or white, outline, band); Lottie keeps the rest-pose choice`);
+    if (!out.nodes[bandGroupId(t.nodeId)]) return [own];
+    const fold = bandFold(node);
+    if (t.prop === "opacity") return [{ ...t, nodeId: bandGroupId(t.nodeId), keys: keys.map((k) => ({ ...k, value: (k.value as number) * fold })) }];
+    if (t.prop === "stroke.paint.color" && fold !== 1) {
+      if (own.keys.some((k) => parseColor(k.value as string).a !== fold)) warnings.push(`"${node.name}": the keyed alpha of its ink band stroke is exported at its rest value`);
+      return [{ ...own, keys: own.keys.map((k) => ({ ...k, value: formatColor({ ...parseColor(k.value as string), a: 1 }) })) }];
+    }
+    if (t.prop === "fill.color" || t.prop === "stroke.paint.color") return [own];
+    const widen = t.prop === "stroke.width" ? (v: unknown) => (v as number) + 2 * INK_LINE : (v: unknown) => v;
+    return [own, { ...t, nodeId: bandId(t.nodeId), keys: keys.map((k) => ({ ...k, value: widen(k.value) })) }];
+  };
+  const styledAnim = { ...anim, tracks: anim.tracks.flatMap(track) };
+  return { doc: { ...out, animations: doc.animations.map((a) => (a === anim ? styledAnim : a)) }, anim: styledAnim };
+}
+
+const INK_PROPS = ["fill.color", "stroke.paint.color", "stroke.width"];
+
+function keyed(node: AnimaNode, prop: string, value: unknown): AnimaNode {
+  const copy = clone(node);
+  try {
+    setProp(copy, prop, value);
+  } catch {
+    return node;
+  }
+  return copy;
+}
+
+export function exportLottie(source: AnimaDocument, animId?: string | null, warnings: string[] = []): Json {
+  const { doc, anim } = styled(source, source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null, warnings);
   const duration = anim?.duration ?? 1;
   const frames = Math.max(1, Math.round(duration * doc.fps));
   const ctx: Ctx = { anim, fps: doc.fps, frames, warnings };
