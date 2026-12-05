@@ -25,10 +25,10 @@ export function docStyle(doc: AnimaDocument): Required<DocStyle> {
   };
 }
 
-/** Animation-local time of the drawing shown at local time `t`: the start of its cadence-frame hold. */
-export function heldTime(doc: AnimaDocument, t: number): number {
+/** Animation-local time of the drawing shown at local time `t`: the start of its cadence-frame hold; `end` (the clip's last pose) always shows. */
+export function heldTime(doc: AnimaDocument, t: number, end: number): number {
   const n = docStyle(doc).cadence;
-  if (n === 1 || !(doc.fps > 0)) return t;
+  if (n === 1 || !(doc.fps > 0) || t >= end) return t;
   const frame = Math.floor(t * doc.fps + 1e-6);
   return Math.min(t, (frame - (frame % n)) / doc.fps);
 }

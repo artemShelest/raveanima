@@ -20,7 +20,7 @@ describe("drawing cadence", () => {
     [1, 5],
     [2, 4],
     [3, 3],
-  ])("on %is frame 5 draws frame %i, in a state-machine blend too, while the camera stays on frame 5", (cadence, held) => {
+  ])("on %is frame 5 draws frame %i, in a state-machine blend too, while the camera stays on frame 5; a clip's last frame always draws", (cadence, held) => {
     const { ed, box, cam } = scene();
     ed.execute("style.set", { cadence });
     for (const loop of [0, 1]) {
@@ -38,6 +38,8 @@ describe("drawing cadence", () => {
     const blend = sm.evaluate();
     expect(blend.nodes[box]!.transform.x).toBeCloseTo(evaluate(ed.doc, held / FPS).nodes[box]!.transform.x * (held / FPS), 9);
     expect(blend.nodes[cam]!.transform.scaleX).toBeCloseTo(1 + (evaluate(ed.doc, 5 / FPS).nodes[cam]!.transform.scaleX - 1) * (5 / FPS), 9);
+    ed.execute("anim.update", { duration: 29 / FPS, loop: "none" });
+    expect(evaluateFrame(ed.doc, 29 / FPS).nodes[box]!.transform.x).toBeCloseTo(evaluate(ed.doc, 29 / FPS).nodes[box]!.transform.x, 9);
   });
 });
 

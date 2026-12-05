@@ -334,7 +334,7 @@ function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]):
   const baked = (t: Track): Keyframe[] =>
     cadence === 1 || t.nodeId === cam
       ? t.keys
-      : Array.from({ length: Math.floor(last / cadence) + 1 }, (_, i) => ({ time: (i * cadence) / doc.fps, value: sampleTrack(t.keys, (i * cadence) / doc.fps), ease: "hold" as const }));
+      : [...Array.from({ length: Math.floor(last / cadence) + 1 }, (_, i) => i * cadence), ...(last % cadence ? [last] : [])].map((f) => ({ time: f / doc.fps, value: sampleTrack(t.keys, f / doc.fps), ease: "hold" as const }));
   const track = (t: Track): Track[] => {
     const node = doc.nodes[t.nodeId];
     const color = node && toneColor(tone, node, t.prop);

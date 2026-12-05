@@ -156,7 +156,7 @@ export class StateMachineRuntime {
     // Crossfade: both poses start from the rest pose, so a state without animation blends back to it.
     const prev = pose(this.previous);
     const mix = (t: number) => Math.min(1, t / (this.mixDuration || 1));
-    const w = mix(heldTime(this.doc, this.mixTime));
+    const w = mix(heldTime(this.doc, this.mixTime, this.mixDuration));
     const camera = cameraGroup(this.doc)?.id;
     const touched = new Set([...(prev.a?.tracks ?? []), ...(cur.a?.tracks ?? [])].map((t) => `${t.nodeId}\u0000${t.prop}`));
     for (const key of touched) {

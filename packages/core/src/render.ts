@@ -24,6 +24,7 @@ export interface Ctx2D {
   stroke(): void;
   clip(rule?: "nonzero" | "evenodd"): void;
   fillRect(x: number, y: number, w: number, h: number): void;
+  clearRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number): void;
   strokeText(text: string, x: number, y: number): void;
   drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
@@ -231,13 +232,20 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
 
 const offscreen = typeof OffscreenCanvas === "undefined" ? undefined : (w: number, h: number) => new OffscreenCanvas(w, h);
 
+let cachedLayer: { make: RenderOptions["layer"]; width: number; height: number; canvas: ReturnType<NonNullable<RenderOptions["layer"]>> } | null = null;
+
 // Without a layer the group's opacity multiplies down and its band would show through the white stroke.
 function drawLayer(ctx: Ctx2D, opts: RenderOptions, alpha: number, draw: (layer: Ctx2D) => void): boolean {
   const m = ctx.getTransform?.();
   const size = ctx.canvas;
-  const canvas = m && size && (opts.layer ?? offscreen)?.(size.width, size.height);
-  if (!canvas) return false;
+  const make = opts.layer ?? offscreen;
+  if (!m || !size || !make) return false;
+  const c = cachedLayer;
+  const canvas = c && c.make === make && c.width === size.width && c.height === size.height ? c.canvas : make(size.width, size.height);
+  cachedLayer = { make, width: size.width, height: size.height, canvas };
   const layer = canvas.getContext("2d") as Ctx2D;
+  layer.setTransform(1, 0, 0, 1, 0, 0);
+  layer.clearRect(0, 0, size.width, size.height);
   layer.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
   draw(layer);
   ctx.save();
