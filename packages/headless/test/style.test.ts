@@ -76,6 +76,19 @@ describe("style fidelity", () => {
     expect(changed(await pixels(canvas), await pixels(tile))).toBe(0);
   });
 
+  it.each<[string, number]>([
+    ["full-bleed", 0],
+    ["1 unit oversize", 1],
+  ])("boil leaves no background at the artboard edges around a %s rect, though the rect's boiled outline moves", async (_, bleed) => {
+    const ed = createEditor(createDocument({ width: 240, height: 160, background: "#ffffff" }));
+    ed.execute("node.add", { type: "rect", props: { width: 240 + 2 * bleed, height: 160 + 2 * bleed, fill: "#3080c0", transform: { x: 120, y: 80 } } });
+    ed.execute("style.set", { boil: 4, seed: 5 });
+    const img = await pixels(await renderPng(ed.doc));
+    const edge = [...Array(240).keys()].flatMap((x) => [[x, 0], [x, 159]]).concat([...Array(160).keys()].flatMap((y) => [[0, y], [239, y]]));
+    expect(edge.filter(([x, y]) => img[(y! * 240 + x!) * 4]! > 0x30 + 8)).toEqual([]);
+    expect(exportSvg(ed.doc)).not.toContain(exportSvg({ ...ed.doc, style: undefined }).match(/ d="[^"]+"/)![0]);
+  });
+
   it("ink draws the translucent band as a white centre in a black outline, in PNG and SVG", async () => {
     const doc = scene({ cadence: 2, tone: "ink" });
     const band = Object.values(doc.nodes).find((n) => n.stroke?.width === 14)!;

@@ -93,8 +93,8 @@ describe("style.set", () => {
     for (const [params, error] of [
       [{ cadence: 4 }, /cadence: cadence must be 1 \(smooth\), 2 \(on twos\) or 3/],
       [{ tone: "sepia" }, /tone:/],
-      [{ boil: -1 }, /boil: boil must be from 0 \(off\) to 10 drawing units/],
-      [{ boil: 10.5 }, /boil: boil must be from 0/],
+      [{ boil: -1 }, /boil: boil must be from 0 \(off\) to 50 drawing units/],
+      [{ boil: 50.5 }, /boil: boil must be from 0/],
       [{ seed: 1.5 }, /seed: seed must be a whole number from 0 to 2147483647/],
       [{ seed: -1 }, /seed: seed must be a whole number/],
     ] as const)

@@ -1,4 +1,4 @@
-import { docStyle, SEED_MAX } from "@raveanima/core";
+import { BOIL_MAX, docStyle, SEED_MAX, type AnimaDocument } from "@raveanima/core";
 import { editor, getUi, run, setUi, useStore, type Tool } from "../store";
 import { Icon, type IconName } from "../icons";
 import { openDocument, saveDocument, newDocument, pickAndImport } from "../platform";
@@ -91,11 +91,19 @@ export function TopBar() {
 
 const CADENCE_LABELS = { 1: "Smooth", 2: "On twos", 3: "On threes" } as const;
 const TONE_LABELS = { color: "Colour", mono: "Mono", ink: "Ink" } as const;
-const BOILS: [number, string][] = [
+const BOIL_PRESETS: [number, string][] = [
   [0, "No boil"],
-  [1.5, "Light boil"],
-  [3, "Strong boil"],
+  [0.002, "Light boil"],
+  [0.004, "Strong boil"],
 ];
+
+// Presets are fractions of the artboard's short side, in the drawing units style.set stores, to 0.1.
+function boils(doc: AnimaDocument, current: number): [number, string][] {
+  const side = Math.min(doc.width, doc.height);
+  const presets = BOIL_PRESETS.map(([f, label]): [number, string] => [f && Math.min(BOIL_MAX, Math.max(0.1, Math.round(f * side * 10) / 10)), label]);
+  const match = presets.find(([v]) => Math.abs(v - current) < 0.05);
+  return match ? presets.map(([v, label]) => [v === match[0] ? current : v, label]) : [...presets, [current, `Boil ${current}`]];
+}
 
 function StyleControl() {
   const style = docStyle(editor.doc);
@@ -116,7 +124,7 @@ function StyleControl() {
         ))}
       </select>
       <select className="sel" title="Line boil: outlines redrawn with a small wobble that changes every drawing" value={style.boil} onChange={(e) => run("style.set", { boil: Number(e.target.value) })}>
-        {(BOILS.some(([v]) => v === style.boil) ? BOILS : [...BOILS, [style.boil, `Boil ${style.boil}`] as const]).map(([v, label]) => (
+        {boils(editor.doc, style.boil).map(([v, label]) => (
           <option key={v} value={v}>
             {label}
           </option>

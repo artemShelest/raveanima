@@ -75,7 +75,8 @@ function subdivide({ points: pts, closed }: Contour): PathPoint[] {
 // A smooth 2D value-noise displacement of the drawing, the same for every node: outlines that touch or coincide
 // (abutting fills, a fill and a separate outline node, a mask and what it clips) stay together. Handles are relative,
 // so they move with their anchor and every curve point moves by a convex blend of its anchors' offsets, within `amp`.
-function wobble(points: PathPoint[], amp: number, key: number): PathPoint[] {
+// A point on or past an artboard border never crosses into it, so full-bleed shapes stay full-bleed.
+function wobble(points: PathPoint[], amp: number, key: number, width: number, height: number): PathPoint[] {
   const lattice = (i: number, j: number, axis: number) => unit(mix(mix(mix(key, i), j), axis));
   const noise = (u: number, v: number, axis: number) => {
     const i = Math.floor(u), j = Math.floor(v), f = smooth(u - i), g = smooth(v - j);
@@ -87,16 +88,19 @@ function wobble(points: PathPoint[], amp: number, key: number): PathPoint[] {
     const u = p.x / BOIL_WAVE, v = p.y / BOIL_WAVE;
     const dx = noise(u, v, 1), dy = noise(u, v, 2);
     const k = amp / Math.max(1, Math.hypot(dx, dy));
-    return { ...p, x: p.x + dx * k, y: p.y + dy * k };
+    return { ...p, x: pin(p.x, p.x + dx * k, width), y: pin(p.y, p.y + dy * k, height) };
   });
 }
 
+const EDGE = 1e-6;
+const pin = (from: number, to: number, size: number) => (from <= EDGE ? Math.min(to, 0) : from >= size - EDGE ? Math.max(to, size) : to);
+
 const shape = (n: AnimaNode): n is ShapeNode => n.type !== "group" && n.type !== "image" && n.type !== "text";
 
-function boilNode(n: ShapeNode, paper: Mat, amp: number, key: number): ShapeNode {
+function boilNode(n: ShapeNode, paper: Mat, amp: number, key: number, doc: AnimaDocument): ShapeNode {
   if (Math.abs(paper[0] * paper[3] - paper[1] * paper[2]) < 1e-12) return n;
   const back = invert(paper);
-  const [main, ...subpaths] = nodeContours(n).map((c) => mapContour({ closed: c.closed, points: wobble(subdivide(mapContour(c, paper)), amp, key) }, back));
+  const [main, ...subpaths] = nodeContours(n).map((c) => mapContour({ closed: c.closed, points: wobble(subdivide(mapContour(c, paper)), amp, key, doc.width, doc.height) }, back));
   if (!main) return n;
   if (n.type === "path") return { ...n, points: main.points, closed: main.closed, subpaths };
   const { id, name, parent, visible, locked, opacity, transform, fill, stroke, blur, shadow, trimStart, trimEnd, trimOffset } = n;
@@ -121,6 +125,6 @@ export function boiled(doc: AnimaDocument): AnimaDocument {
   };
   const key = mix(seed, Math.round(drawingTime(doc) * 1e4));
   const nodes = { ...doc.nodes };
-  for (const n of Object.values(doc.nodes)) if (shape(n)) nodes[n.id] = boilNode(n, matrixOf(n.id), boil, key);
+  for (const n of Object.values(doc.nodes)) if (shape(n)) nodes[n.id] = boilNode(n, matrixOf(n.id), boil, key, doc);
   return { ...doc, nodes };
 }

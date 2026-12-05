@@ -17,7 +17,7 @@ export const LUMA = [0.2126, 0.7152, 0.0722] as const;
 /** CSS contrast() factor that turns a greyscale image into black and white at 50 % grey in ink. */
 export const INK_CONTRAST = 100;
 
-export const BOIL_MAX = 10;
+export const BOIL_MAX = 50;
 export const SEED_MAX = 2 ** 31 - 1;
 export const DEFAULT_STYLE: Readonly<Required<DocStyle>> = { cadence: 1, tone: "color", boil: 0, seed: 0 };
 
