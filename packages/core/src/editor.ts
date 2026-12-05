@@ -151,14 +151,22 @@ export class Editor {
   atomic<T>(fn: () => T): T {
     const saved = { doc: clone(this.state.doc), selection: [...this.state.selection], undo: [...this.undoStack], redo: [...this.redoStack], dirty: this.dirty };
     try {
-      return fn();
+      const out = fn();
+      if (typeof (out as { then?: unknown } | null)?.then === "function") throw new Error("Editor.atomic needs a synchronous function: an async one cannot be rolled back");
+      return out;
     } catch (err) {
       this.state.doc = saved.doc;
       this.state.selection = saved.selection;
       this.undoStack = saved.undo;
       this.redoStack = saved.redo;
       this.dirty = saved.dirty;
-      this.emit("history.restore");
+      try {
+        this.emit("history.restore");
+      } catch (listenerErr) {
+        queueMicrotask(() => {
+          throw listenerErr;
+        });
+      }
       throw err;
     }
   }
