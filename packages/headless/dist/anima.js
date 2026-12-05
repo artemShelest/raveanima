@@ -8245,7 +8245,7 @@ function svgImageFilter(tone) {
   const grey2 = `<feColorMatrix type="matrix" values="${row} ${row} ${row} 0 0 0 1 0"/>`;
   const fn = (c) => `<feFunc${c} type="linear" slope="${INK_CONTRAST}" intercept="${0.5 - INK_CONTRAST / 2}"/>`;
   const threshold = tone === "ink" ? `<feComponentTransfer>${["R", "G", "B"].map(fn).join("")}</feComponentTransfer>` : "";
-  return `<filter id="${TONE_FILTER}" color-interpolation-filters="sRGB">${grey2}${threshold}</filter>`;
+  return `<filter id="${TONE_FILTER}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">${grey2}${threshold}</filter>`;
 }
 function exportSvg(doc, time3 = 0, animation) {
   const d = toned(evaluateFrame(doc, time3, animation));

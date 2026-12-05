@@ -350,14 +350,15 @@ function runsToSvg(runs: Cubic[][]): string {
 
 const TONE_FILTER = "anima-tone";
 
-// Same operations as imageFilter's CSS, which works on sRGB values.
+// Same operations as imageFilter's CSS, which works on sRGB values. It wraps an image's own effect filter, so it takes
+// that filter's region; the default 10 % margin would crop a shadow or blur the inner filter keeps.
 function svgImageFilter(tone: Tone): string | null {
   if (tone === "color") return null;
   const row = `${LUMA.join(" ")} 0 0`;
   const grey = `<feColorMatrix type="matrix" values="${row} ${row} ${row} 0 0 0 1 0"/>`;
   const fn = (c: string) => `<feFunc${c} type="linear" slope="${INK_CONTRAST}" intercept="${0.5 - INK_CONTRAST / 2}"/>`;
   const threshold = tone === "ink" ? `<feComponentTransfer>${["R", "G", "B"].map(fn).join("")}</feComponentTransfer>` : "";
-  return `<filter id="${TONE_FILTER}" color-interpolation-filters="sRGB">${grey}${threshold}</filter>`;
+  return `<filter id="${TONE_FILTER}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">${grey}${threshold}</filter>`;
 }
 
 /** Static SVG of the document at `time` seconds, as drawn in its doc.style. */
