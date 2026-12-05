@@ -122,15 +122,16 @@ function runSteps(ed: Editor, plan: Plan, historyKey: string, applied: AppliedSt
 
 // `accept` runs after every step succeeded; a PlanError it throws rolls the plan back like a failed step.
 export function applyPlan(ed: Editor, plan: Plan, historyKey: string, accept?: (before: AnimaDocument) => void): { applied: AppliedStep[]; error?: PlanError } {
-  const before = { doc: clone(ed.doc), selection: [...ed.state.selection], undo: ed.history().undo };
+  const before = { doc: clone(ed.doc), selection: [...ed.state.selection], history: ed.history() };
   const applied: AppliedStep[] = [];
   try {
-    runSteps(ed, plan, historyKey, applied);
-    accept?.(before.doc);
+    ed.atomic(() => {
+      runSteps(ed, plan, historyKey, applied);
+      accept?.(before.doc);
+    });
     return { applied };
   } catch (err) {
-    if (!deepEqual(ed.history().undo, before.undo)) ed.undo();
-    const restored = deepEqual(ed.doc, before.doc) && deepEqual(ed.state.selection, before.selection) && deepEqual(ed.history().undo, before.undo);
+    const restored = deepEqual(ed.doc, before.doc) && deepEqual(ed.state.selection, before.selection) && deepEqual(ed.history(), before.history);
     if (!restored) throw new Error(`Rollback did not restore the pre-plan state after: ${(err as Error).message}`);
     return { applied, error: err as PlanError };
   }

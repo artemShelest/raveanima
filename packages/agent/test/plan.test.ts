@@ -7,6 +7,8 @@ const plan = (...steps: object[]) => JSON.stringify({ steps });
 function seeded() {
   const ed = newEditor();
   ed.execute("node.add", { type: "rect", props: { name: "Box" } });
+  ed.execute("node.add", { type: "rect", props: { name: "Undone" } });
+  ed.undo();
   return ed;
 }
 
@@ -21,12 +23,14 @@ describe("applyPlan", () => {
       },
       "check",
     ],
-  ])("restores doc, selection and undo stack when %s", (_, raw, accept, stage) => {
+  ])("restores doc, selection, undo and redo when %s", (_, raw, accept, stage) => {
     const ed = seeded();
     const before = snapshot(ed);
     const { error } = applyPlan(ed, parsePlan(raw), "k", accept);
     expect(error?.stage).toBe(stage);
     expect(snapshot(ed)).toEqual(before);
+    ed.redo();
+    expect(Object.values(ed.doc.nodes).map((n) => n.name)).toEqual(["Box", "Undone"]);
   });
 
   it.each([

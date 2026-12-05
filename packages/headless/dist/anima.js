@@ -28320,6 +28320,21 @@ var Editor = class {
     if (this.undoStack.length > undoLen) this.undoStack.splice(undoLen, this.undoStack.length - undoLen, snapshot);
     return results;
   }
+  /** Runs `fn`; if it throws, restores document, selection, undo and redo exactly. `fn` must not call undo or redo. */
+  atomic(fn) {
+    const saved = { doc: clone(this.state.doc), selection: [...this.state.selection], undo: [...this.undoStack], redo: [...this.redoStack], dirty: this.dirty };
+    try {
+      return fn();
+    } catch (err) {
+      this.state.doc = saved.doc;
+      this.state.selection = saved.selection;
+      this.undoStack = saved.undo;
+      this.redoStack = saved.redo;
+      this.dirty = saved.dirty;
+      this.emit("history.restore");
+      throw err;
+    }
+  }
   undo() {
     const e = this.undoStack.pop();
     if (!e) return false;

@@ -50,9 +50,9 @@ The user message is the `doc.inspect` summary, selection, active animation, play
 ## Apply and retry
 
 Each attempt runs its plan with one `historyKey`, so an accepted plan is one undo step. If any step fails, the
-coalesced entry is undone and the harness checks that document, selection and undo stack equal the pre-plan state
-(it aborts the run if not). The error (failing step index, command, message) goes back to the model in the same
-conversation with a request for a corrected full plan, up to `--attempts`. A reply cut off by the token cap is
+editor restores the pre-plan document, selection, undo and redo stacks, and the harness checks they equal the
+pre-plan state (it aborts the run if not). The error (failing step index, command, message) goes back to the model
+in the same conversation with a request for a corrected full plan, up to `--attempts`. A reply cut off by the token cap is
 not echoed back, so retries do not overflow the context window. A step that exhausts its attempts leaves the
 scene unchanged and the run continues.
 
