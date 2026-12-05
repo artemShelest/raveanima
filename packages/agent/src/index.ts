@@ -3,4 +3,5 @@ export * from "./context.js";
 export * from "./diff.js";
 export * from "./ollama.js";
 export * from "./plan.js";
+export * from "./scope.js";
 export * from "./session.js";

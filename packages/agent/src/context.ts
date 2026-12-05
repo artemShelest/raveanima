@@ -1,5 +1,6 @@
 import { GUIDE, type Editor } from "@raveanima/core";
 import { z } from "zod";
+import { scopeLine } from "./scope.js";
 
 export const ALLOWED_COMMANDS = [
   "node.add",
@@ -106,8 +107,9 @@ export function sceneContext(ed: Editor): SceneContext {
   return { scene: ed.execute("doc.inspect"), selection: [...ed.state.selection], activeAnimation: ed.doc.activeAnimation, time: ed.state.time };
 }
 
-export function userMessage(ed: Editor, prompt: string): string {
-  return `Current scene:\n${JSON.stringify(sceneContext(ed))}\n\nRequest: ${prompt}`;
+export function userMessage(ed: Editor, prompt: string, scope?: readonly string[]): string {
+  const scoped = scope ? `${scopeLine(ed.doc, scope)}\n\n` : "";
+  return `Current scene:\n${JSON.stringify(sceneContext(ed))}\n\n${scoped}Request: ${prompt}`;
 }
 
 export function correctionMessage(error: string): string {

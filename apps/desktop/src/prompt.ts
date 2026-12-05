@@ -1,4 +1,4 @@
-import { OllamaClient, runStep, systemPrompt, type AttemptTrace, type ChatClient, type CheckIssue, type SessionConfig, type StepOutcome } from "@raveanima/agent";
+import { OllamaClient, runStep, systemPrompt, type AttemptTrace, type ChatClient, type CheckIssue, type ScopeViolation, type SessionConfig, type StepOutcome } from "@raveanima/agent";
 import type { Editor } from "@raveanima/core";
 
 export const ollama = new OllamaClient("http://127.0.0.1:11434");
@@ -7,8 +7,9 @@ export const ATTEMPTS = 3;
 
 // Stage 0 CLI defaults at the temperature of its recommendation (experiments/stage0/RESULTS.md); a fresh seed per
 // run so running a prompt again gives a new sample.
-export const sessionConfig = (model: string): SessionConfig => ({
+export const sessionConfig = (model: string, scope?: string[]): SessionConfig => ({
   model,
+  scope,
   think: false,
   attempts: ATTEMPTS,
   checks: true,
@@ -17,7 +18,7 @@ export const sessionConfig = (model: string): SessionConfig => ({
 
 export type PromptResult =
   | { kind: "applied"; commands: number; warnings: CheckIssue[] }
-  | { kind: "rejected"; attempts: number; reason: string }
+  | { kind: "rejected"; attempts: number; reason: string; outOfScope?: ScopeViolation[] }
   | { kind: "cancelled" }
   | { kind: "stale" }
   | { kind: "error"; message: string };
@@ -59,5 +60,6 @@ export function startPrompt(ed: Editor, client: ChatClient, cfg: SessionConfig, 
 function toResult(o: StepOutcome, stale: boolean): PromptResult {
   if (o.cancelled) return stale ? { kind: "stale" } : { kind: "cancelled" };
   if (o.applied) return { kind: "applied", commands: o.applied.length, warnings: o.checkWarnings ?? [] };
-  return { kind: "rejected", attempts: o.attempts.length, reason: o.attempts.at(-1)?.error?.message ?? "no plan" };
+  const last = o.attempts.at(-1);
+  return { kind: "rejected", attempts: o.attempts.length, reason: last?.error?.message ?? "no plan", outOfScope: last?.outOfScope };
 }

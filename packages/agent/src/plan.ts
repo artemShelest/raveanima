@@ -37,7 +37,7 @@ export const PLAN_FORMAT = {
 
 export class PlanError extends Error {
   constructor(
-    readonly stage: "parse" | "validate" | "execute" | "check",
+    readonly stage: "parse" | "validate" | "execute" | "check" | "scope",
     message: string,
     readonly stepIndex?: number,
     readonly command?: string,
