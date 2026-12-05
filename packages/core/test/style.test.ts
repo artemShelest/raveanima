@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandGroupId, bandId, clone, createDocument, createEditor, evaluate, evaluateFrame, exportLottie, exportSvg, INK_LINE, StateMachineRuntime, toned, type AnimaNode, type Tone } from "../src/index.js";
+import { bandGroupId, bandId, clone, createDocument, defaultTransform, createEditor, evaluate, evaluateFrame, exportLottie, exportSvg, INK_LINE, StateMachineRuntime, toned, type AnimaNode, type Tone } from "../src/index.js";
 
 const FPS = 30;
 
@@ -77,7 +77,7 @@ describe("tones", () => {
     ["ink", { type: "text", fill: "#e8a24a" }, { fill: { type: "solid", color: "#000000" }, stroke: null }],
     ["ink", { type: "ellipse", fill: "#33261a" }, { fill: { type: "solid", color: "#000000" }, stroke: null }],
     ["ink", { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#606060" }] } }, { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#000000" }] }, stroke: null }],
-    ["ink", { type: "path", closed: false, opacity: 0.5, blur: 5, stroke: { paint: "#e8a24a80", width: 26 } }, { opacity: 1, blur: 0, stroke: { ...white, width: 26 } as never }, [{ opacity: 1, blur: 0, fill: { type: "none" }, stroke: { ...black, width: 26 + 2 * INK_LINE } as never }, (0.5 * 0x80) / 255]],
+    ["ink", { type: "path", closed: false, opacity: 0.5, blur: 5, transform: { x: 40, scaleX: 4, originY: 7 }, stroke: { paint: "#e8a24a80", width: 26 } }, { opacity: 1, blur: 0, transform: defaultTransform(), stroke: { ...white, width: 26 } as never }, [{ opacity: 1, blur: 0, transform: defaultTransform(), fill: { type: "none" }, stroke: { ...black, width: 26 + 2 * INK_LINE } as never }, (0.5 * 0x80) / 255]],
     ["ink", { type: "path", closed: false, stroke: { paint: "#33261a", width: 12 } }, { stroke: { ...black, width: 12 } as never }],
   ])("%s draws %j as %j, band %j", (tone, { type = "rect", ...props }, expected, band) => {
     const ed = createEditor(createDocument({ background: "#3080c0" }));
@@ -87,7 +87,7 @@ describe("tones", () => {
     expect(out.nodes[id]).toMatchObject(expected);
     expect(out.root).toEqual(band ? [bandGroupId(id)] : [id]);
     if (band) {
-      expect(out.nodes[bandGroupId(id)]).toMatchObject({ opacity: band[1], blur: props.blur, children: [bandId(id), id] });
+      expect(out.nodes[bandGroupId(id)]).toMatchObject({ opacity: band[1], blur: props.blur, transform: ed.doc.nodes[id]!.transform, children: [bandId(id), id] });
       expect(out.nodes[bandId(id)]).toMatchObject(band[0]);
     }
     expect(out.background).toBe(tone === "mono" ? "#747474" : "#ffffff");

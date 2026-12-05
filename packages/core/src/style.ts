@@ -97,28 +97,29 @@ export function bandFold(n: AnimaNode): number {
   return alphas.length > 0 && alphas.every((a) => a === alphas[0]) ? alphas[0]! : 1;
 }
 
-// A light thick stroke draws as a group, in the node's place and with its opacity, of its black band under the node
-// with that stroke in white: composited first, so a fade does not show the band through the white.
+// A light thick stroke draws as a group, in the node's place with its transform, opacity and blur, of its black band
+// under the node with that stroke in white: composited first, so a fade does not show the band through the white.
 function bandGroup(n: AnimaNode, inked: AnimaNode): AnimaNode[] {
   if (!shape(n) || !banded(n.stroke) || !inked.stroke) return [];
   const fold = bandFold(n);
   const opaque = (f: (c: Color) => Color) => (fold === 1 ? f : (c: Color) => formatColor({ ...parseColor(f(c)), a: 1 }));
   const id = bandGroupId(n.id);
-  const line = { ...n, id: bandId(n.id), parent: id, opacity: 1, blur: 0, fill: { type: "none" as const }, stroke: { ...n.stroke, paint: mapPaint(n.stroke.paint, opaque(ink)), width: n.stroke.width + 2 * INK_LINE }, shadow: null };
-  const own = { ...inked, parent: id, opacity: 1, blur: 0, stroke: { ...inked.stroke, paint: mapPaint(n.stroke.paint, opaque(paper)) } };
-  const group: AnimaNode = { type: "group", id, name: n.name, parent: n.parent, visible: n.visible, locked: n.locked, opacity: n.opacity * fold, transform: defaultTransform(), fill: { type: "none" }, stroke: null, blur: n.blur, shadow: null, children: [line.id, n.id], clip: false };
+  const line = { ...n, id: bandId(n.id), parent: id, transform: defaultTransform(), opacity: 1, blur: 0, fill: { type: "none" as const }, stroke: { ...n.stroke, paint: mapPaint(n.stroke.paint, opaque(ink)), width: n.stroke.width + 2 * INK_LINE }, shadow: null };
+  const own = { ...inked, parent: id, transform: defaultTransform(), opacity: 1, blur: 0, stroke: { ...inked.stroke, paint: mapPaint(n.stroke.paint, opaque(paper)) } };
+  const group: AnimaNode = { type: "group", id, name: n.name, parent: n.parent, visible: n.visible, locked: n.locked, opacity: n.opacity * fold, transform: n.transform, fill: { type: "none" }, stroke: null, blur: n.blur, shadow: null, children: [line.id, n.id], clip: false };
   return [group, line, own];
 }
 
 function inkDoc(doc: AnimaDocument): AnimaDocument {
   const nodes = Object.fromEntries(Object.entries(doc.nodes).map(([id, n]) => [id, inkNode(n)]));
-  const added = Object.values(doc.nodes).flatMap((n) => bandGroup(n, nodes[n.id]!));
+  const masks = new Set(Object.values(doc.nodes).flatMap((n) => (n.type === "group" && n.clip && n.children.length > 1 ? [n.children[0]!] : [])));
+  const added = Object.values(doc.nodes).flatMap((n) => (masks.has(n.id) ? [] : bandGroup(n, nodes[n.id]!)));
   if (!added.length) return { ...doc, background: paper(doc.background), nodes };
   for (const n of added) nodes[n.id] = n;
-  const wrap = (ids: string[], mask: boolean) => ids.map((id, i) => (nodes[bandGroupId(id)] && !(mask && i === 0) ? bandGroupId(id) : id));
+  const wrap = (ids: string[]) => ids.map((id) => (nodes[bandGroupId(id)] ? bandGroupId(id) : id));
   const groups = new Set(added.flatMap((n) => (n.type === "group" ? [n.id] : [])));
-  for (const n of Object.values(nodes)) if (n.type === "group" && !groups.has(n.id)) nodes[n.id] = { ...n, children: wrap(n.children, n.clip && n.children.length > 1) };
-  return { ...doc, background: paper(doc.background), nodes, root: wrap(doc.root, false) };
+  for (const n of Object.values(nodes)) if (n.type === "group" && !groups.has(n.id)) nodes[n.id] = { ...n, children: wrap(n.children) };
+  return { ...doc, background: paper(doc.background), nodes, root: wrap(doc.root) };
 }
 
 /** The evaluated document as its tone draws it; the input is not modified. */
