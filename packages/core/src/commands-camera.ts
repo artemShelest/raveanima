@@ -1,16 +1,11 @@
 import { z } from "zod";
 import { evaluate } from "./animation.js";
-import { getNode, insertNode, makeNode } from "./doc.js";
+import { cameraGroup, getNode, insertNode, makeNode } from "./doc.js";
 import { defineCommand, type CommandDef } from "./editor.js";
 import { IDENTITY, invert, keepWorld, multiply, worldMatrix } from "./geometry.js";
 import type { AnimaDocument, GroupNode } from "./types.js";
 
 export const CAMERA_NAME = "Camera";
-
-export function cameraGroup(doc: AnimaDocument): GroupNode | undefined {
-  const node = doc.camera ? doc.nodes[doc.camera] : undefined;
-  return node?.type === "group" && node.parent === null ? node : undefined;
-}
 
 function createCamera(doc: AnimaDocument): GroupNode {
   const cx = doc.width / 2;

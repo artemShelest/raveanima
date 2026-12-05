@@ -1,8 +1,9 @@
 import { sampleTrack } from "./animation.js";
 import { parseColor } from "./color.js";
-import { getAnimation } from "./doc.js";
+import { cameraGroup, getAnimation } from "./doc.js";
 import { apply, localMatrix, multiply, nodeContours } from "./geometry.js";
 import { easeToCubic } from "./easing.js";
+import { docStyle, toneColor, toned } from "./style.js";
 import type { AnimaDocument, AnimaNode, Animation, Paint, PathPoint, Track } from "./types.js";
 
 /*
@@ -315,8 +316,32 @@ function layerMask(ctx: Ctx, doc: AnimaDocument, node: AnimaNode): Json[] | unde
 
 const IDENTITY_KS = { o: { a: 0, k: 100 }, r: { a: 0, k: 0 }, p: { a: 0, k: [0, 0, 0] }, a: { a: 0, k: [0, 0, 0] }, s: { a: 0, k: [100, 100, 100] } };
 
-export function exportLottie(doc: AnimaDocument, animId?: string | null, warnings: string[] = []): Json {
-  const anim = doc.animations.length && (animId || doc.activeAnimation) ? getAnimation(doc, animId) : null;
+// doc.style for Lottie: the tone recolours the rest pose and keyed colours, the cadence bakes hold keys on every
+// held drawing; camera tracks keep their keys, as evaluateFrame keeps the camera smooth.
+function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]): { doc: AnimaDocument; anim: Animation | null } {
+  const { cadence, tone } = docStyle(doc);
+  if (cadence === 1 && tone === "color") return { doc, anim };
+  if (tone !== "color" && Object.values(doc.nodes).some((n) => n.type === "image"))
+    warnings.push(`images keep their colours in Lottie: the ${tone} tone applies to vector shapes only`);
+  const out = toned(doc);
+  if (!anim) return { doc: out, anim };
+  const cam = cameraGroup(doc)?.id;
+  const last = Math.round(anim.duration * doc.fps);
+  const track = (t: Track): Track => {
+    const node = doc.nodes[t.nodeId];
+    const color = node && toneColor(tone, node, t.prop);
+    const keys =
+      cadence === 1 || t.nodeId === cam
+        ? t.keys
+        : Array.from({ length: Math.floor(last / cadence) + 1 }, (_, i) => ({ time: (i * cadence) / doc.fps, value: sampleTrack(t.keys, (i * cadence) / doc.fps), ease: "hold" as const }));
+    return { ...t, keys: color ? keys.map((k) => ({ ...k, value: typeof k.value === "string" ? color(k.value) : k.value })) : keys };
+  };
+  const styledAnim = { ...anim, tracks: anim.tracks.map(track) };
+  return { doc: { ...out, animations: doc.animations.map((a) => (a === anim ? styledAnim : a)) }, anim: styledAnim };
+}
+
+export function exportLottie(source: AnimaDocument, animId?: string | null, warnings: string[] = []): Json {
+  const { doc, anim } = styled(source, source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null, warnings);
   const duration = anim?.duration ?? 1;
   const frames = Math.max(1, Math.round(duration * doc.fps));
   const ctx: Ctx = { anim, fps: doc.fps, frames, warnings };

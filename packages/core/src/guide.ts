@@ -33,6 +33,7 @@ A document plays only its active animation: add motion to it rather than a new c
 anim.update {duration} keeps key times; add scaleKeys:true to slow down or speed up the motion.
 A linear shot (anim.new loop "none") holds one-off poses; track.repeat {nodeId, prop} keeps a keyed cycle going to the end.
 Camera: camera.setup puts the scene in a top-level "Camera" group pivoting at the artboard centre (repeat it after adding top-level nodes); pan and zoom key its transform.x/y and scaleX/scaleY.
+Look: style.set {cadence: 1|2|3, tone: "color"|"mono"|"ink"} sets how every render and export draws the scene (on twos, greyscale, black-and-white ink) without changing it.
 
 ## Workflow
 1. doc.new {width,height,background} (or doc_open)

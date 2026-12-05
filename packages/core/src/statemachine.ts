@@ -1,4 +1,4 @@
-import { localTime, sampleTrack } from "./animation.js";
+import { applyDrawing, localTime } from "./animation.js";
 import { clone } from "./doc.js";
 import { getProp, interpolate, setProp } from "./props.js";
 import type { AnimaDocument, Animation, SmCondition, SmListener, SmState, SmTransition, StateMachine } from "./types.js";
@@ -13,21 +13,6 @@ export function findState(sm: StateMachine, ref: string): SmState {
   const st = sm.states.find((s) => s.id === ref || s.name === ref);
   if (!st) throw new Error(`State "${ref}" not found in "${sm.name}" (states: ${sm.states.map((s) => s.name).join(", ")})`);
   return st;
-}
-
-/** Apply an animation's tracks at time t onto `out`, blended towards the current values by `weight`. */
-export function applyAnimation(out: AnimaDocument, anim: Animation, t: number, weight = 1): void {
-  for (const track of anim.tracks) {
-    const node = out.nodes[track.nodeId];
-    if (!node) continue;
-    const v = sampleTrack(track.keys, t);
-    if (v === undefined) continue;
-    try {
-      setProp(node, track.prop, weight >= 1 ? clone(v) : interpolate(getProp(node, track.prop), v, weight));
-    } catch {
-      /* the property no longer exists on this node */
-    }
-  }
 }
 
 interface Playing {
@@ -162,7 +147,7 @@ export class StateMachineRuntime {
     const pose = (p: Playing) => {
       const out = clone(this.doc);
       const a = this.anim(p.state);
-      if (a) applyAnimation(out, a, localTime(a, p.time));
+      if (a) applyDrawing(out, a, localTime(a, p.time));
       return { out, a };
     };
     const cur = pose(this.current);

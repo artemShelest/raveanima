@@ -1,7 +1,8 @@
-import { evaluate } from "./animation.js";
+import { evaluateFrame } from "./animation.js";
 import { parseColor, toCss } from "./color.js";
 import { contourToSvgPath, forEachSegment, localMatrix, nodeContours, textFont, textLayout, trimContours, type Cubic } from "./geometry.js";
-import type { AnimaDocument, AnimaNode, Contour, Paint } from "./types.js";
+import { docStyle, imageFilter, INK_CONTRAST, LUMA, toned } from "./style.js";
+import type { AnimaDocument, AnimaNode, Contour, Paint, Tone } from "./types.js";
 
 /**
  * The subset of CanvasRenderingContext2D the renderer uses. Browser canvases (the desktop app)
@@ -162,6 +163,8 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
   applyEffects(ctx, node, px);
   if (node.type === "image") {
     const img = opts.images?.get(node.src);
+    const tone = imageFilter(docStyle(doc).tone);
+    if (tone && "filter" in ctx) ctx.filter = ctx.filter && ctx.filter !== "none" ? `${ctx.filter} ${tone}` : tone;
     if (img) ctx.drawImage(img, -node.width / 2, -node.height / 2, node.width, node.height);
     else {
       ctx.fillStyle = "rgba(10,10,11,0.06)";
@@ -219,8 +222,9 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
   ctx.restore();
 }
 
-/** Draw an already evaluated document (no animation applied here). */
-export function renderDocument(ctx: Ctx2D, doc: AnimaDocument, opts: RenderOptions = {}): void {
+/** Draw an already evaluated document (no animation applied here) in its doc.style tone. */
+export function renderDocument(ctx: Ctx2D, evaluated: AnimaDocument, opts: RenderOptions = {}): void {
+  const doc = toned(evaluated);
   const s = opts.scale ?? 1;
   ctx.save();
   ctx.setTransform(s, 0, 0, s, opts.offsetX ?? 0, opts.offsetY ?? 0);
@@ -239,7 +243,7 @@ export function renderDocument(ctx: Ctx2D, doc: AnimaDocument, opts: RenderOptio
 
 /** Evaluate the active (or given) animation at `time` seconds and draw it. */
 export function renderFrame(ctx: Ctx2D, doc: AnimaDocument, time: number, opts: RenderOptions & { animation?: string } = {}): void {
-  renderDocument(ctx, evaluate(doc, time, opts.animation), opts);
+  renderDocument(ctx, evaluateFrame(doc, time, opts.animation), opts);
 }
 
 /** Every image src used by the document. */
@@ -293,10 +297,24 @@ function runsToSvg(runs: Cubic[][]): string {
   return runs.map((r) => `M${f3(r[0]!.x0)} ${f3(r[0]!.y0)}` + r.map((q) => `C${f3(q.c1x)} ${f3(q.c1y)} ${f3(q.c2x)} ${f3(q.c2y)} ${f3(q.x1)} ${f3(q.y1)}`).join("")).join("");
 }
 
-/** Static SVG of the document at `time` seconds. */
+const TONE_FILTER = "anima-tone";
+
+// Same operations as imageFilter's CSS, which works on sRGB values.
+function svgImageFilter(tone: Tone): string | null {
+  if (tone === "color") return null;
+  const row = `${LUMA.join(" ")} 0 0`;
+  const grey = `<feColorMatrix type="matrix" values="${row} ${row} ${row} 0 0 0 1 0"/>`;
+  const fn = (c: string) => `<feFunc${c} type="linear" slope="${INK_CONTRAST}" intercept="${0.5 - INK_CONTRAST / 2}"/>`;
+  const threshold = tone === "ink" ? `<feComponentTransfer>${["R", "G", "B"].map(fn).join("")}</feComponentTransfer>` : "";
+  return `<filter id="${TONE_FILTER}" color-interpolation-filters="sRGB">${grey}${threshold}</filter>`;
+}
+
+/** Static SVG of the document at `time` seconds, as drawn in its doc.style. */
 export function exportSvg(doc: AnimaDocument, time = 0, animation?: string): string {
-  const d = evaluate(doc, time, animation);
+  const d = toned(evaluateFrame(doc, time, animation));
   const defs: string[] = [];
+  const imageTone = svgImageFilter(docStyle(d).tone);
+  if (imageTone) defs.push(imageTone);
   const filterFor = (n: AnimaNode): string => {
     if (!(n.blur > 0) && !n.shadow) return "";
     const parts: string[] = [];
@@ -324,7 +342,10 @@ export function exportSvg(doc: AnimaDocument, time = 0, animation?: string): str
       }
       return `<g ${attrs}><g${clip}>${kids.map(emit).join("")}</g></g>`;
     }
-    if (n.type === "image") return `<image ${attrs} x="${-n.width / 2}" y="${-n.height / 2}" width="${n.width}" height="${n.height}" href="${esc(n.src)}" preserveAspectRatio="none"/>`;
+    if (n.type === "image") {
+      const img = `<image ${attrs} x="${-n.width / 2}" y="${-n.height / 2}" width="${n.width}" height="${n.height}" href="${esc(n.src)}" preserveAspectRatio="none"/>`;
+      return imageTone ? `<g filter="url(#${TONE_FILTER})">${img}</g>` : img;
+    }
     const stroke = n.stroke
       ? ` stroke="${svgPaint(n.stroke.paint, defs, `${n.id}-stroke`)}" stroke-width="${n.stroke.width}" stroke-linejoin="${n.stroke.join}" stroke-linecap="${n.stroke.cap}"`
       : "";
