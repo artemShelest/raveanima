@@ -65,7 +65,8 @@ const CONTEXT_MARGIN = 0.95;
 
 // Cancelling via `signal` stops before the next model call or apply, so the scene is never left mid-plan.
 export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig, system: string, prompt: string, { signal, onAttempt }: StepHooks = {}): Promise<StepOutcome> {
-  const scope = cfg.scope?.length ? expandScope(ed.doc, cfg.scope) : undefined;
+  const expanded = cfg.scope?.length ? expandScope(ed.doc, cfg.scope) : [];
+  const scope = expanded.length ? expanded : undefined;
   const context = userMessage(ed, prompt, scope);
   const images = cfg.previewPng ? [await cfg.previewPng(ed.doc, ed.state.time)] : undefined;
   let messages: ChatMessage[] = [

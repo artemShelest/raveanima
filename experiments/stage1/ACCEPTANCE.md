@@ -48,6 +48,9 @@ The Save button was not used: in the browser it downloads a file. Autosave and r
 - After a prompt, the last node the plan created is selected, so the next prompt is scoped to it unless the user
   presses Escape. The panel shows the scope, but this is easy to miss. The owner kept this behaviour on 2026-12-05.
 - New prompt nodes go on top, so the room covered the hand-drawn Sun until it was moved by hand.
+- The scope rule allows new nodes and clips, so a scoped prompt can still change how other layers look without
+  editing them: a new node at the bottom of a clipping group becomes its mask, and a new active clip stops the
+  other layers' motion (only the active clip plays).
 - Model quality: 1 of 4 tail samples matched "curl it up"; "next to the window" was not followed without a
   selection either.
 
