@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandGroupId, bandId, clone, createDocument, defaultTransform, createEditor, evaluate, evaluateFrame, exportLottie, exportSvg, INK_LINE, StateMachineRuntime, toned, type AnimaNode, type Tone } from "../src/index.js";
+import { apply, bandGroupId, bandId, boiled, clone, createDocument, defaultTransform, createEditor, evaluate, evaluateFrame, exportLottie, exportSvg, forEachSegment, INK_LINE, nodeContours, StateMachineRuntime, toned, worldMatrix, type AnimaDocument, type AnimaNode, type Tone } from "../src/index.js";
 
 const FPS = 30;
 
@@ -50,7 +50,7 @@ describe("state-machine blend cadence", () => {
     [2, 3, 1.25, 0.75],
   ])("on %is, from an outgoing clip %i frames in, at speeds %d and %d, the blended drawing holds within each transition hold; the camera moves every frame", (cadence, offset, idle, move) => {
     const { ed, box, cam } = scene();
-    ed.execute("style.set", { cadence });
+    ed.execute("style.set", { cadence, boil: 2 });
     ed.execute("sm.new", { idleAnimation: ed.doc.activeAnimation });
     ed.execute("sm.updateState", { state: "Idle", speed: idle });
     ed.execute("sm.addInput", { name: "go", type: "bool" });
@@ -63,12 +63,13 @@ describe("state-machine blend cadence", () => {
       if (f) sm.advance(1 / FPS);
       expect(sm.previous).not.toBeNull();
       const pose = sm.evaluate();
-      return { x: pose.nodes[box]!.transform.x, cam: pose.nodes[cam]!.transform.scaleX };
+      return { x: pose.nodes[box]!.transform.x, cam: pose.nodes[cam]!.transform.scaleX, boil: nodeContours(boiled(pose).nodes[box]!)[0]!.points };
     });
-    frames.forEach(({ x, cam }, f) => {
+    frames.forEach(({ x, cam, boil }, f) => {
       const start = frames[f - (f % cadence)]!;
-      if (f % cadence) expect(x).toBeCloseTo(start.x, 9);
-      else if (f) expect(x).not.toBeCloseTo(frames[f - 1]!.x, 6);
+      const moved = (b: typeof boil) => Math.max(...boil.map((p, i) => Math.hypot(p.x - b[i]!.x, p.y - b[i]!.y)));
+      if (f % cadence) expect([x, moved(start.boil)]).toEqual([expect.closeTo(start.x, 9), expect.closeTo(0, 9)]);
+      else if (f) expect([Math.abs(x - frames[f - 1]!.x), moved(frames[f - 1]!.boil)]).toEqual([expect.toSatisfy((d: number) => d > 1e-6), expect.toSatisfy((d: number) => d > 0.1)]);
       if (f) expect(cam).not.toBeCloseTo(frames[f - 1]!.cam, 6);
     });
   });
@@ -77,16 +78,29 @@ describe("state-machine blend cadence", () => {
 describe("style.set", () => {
   it("changes only doc.style, which renders and exports never write back, merges fields, validates and undoes", () => {
     const { ed } = scene();
+    ed.execute("node.add", { type: "path", props: { points: [{ x: 0, y: 0, outX: 30, outY: -20 }, { x: 90, y: 0 }, { x: 40, y: 50 }], closed: true, stroke: { paint: "#e8a24a", width: 12 } } });
     const before = clone(ed.doc);
-    expect(ed.execute("style.set", { cadence: 2, tone: "ink" })).toEqual({ cadence: 2, tone: "ink" });
+    const style = { cadence: 2, tone: "ink", boil: 2, seed: 7 };
+    expect(ed.execute("style.set", style)).toEqual(style);
     exportSvg(ed.doc, 0.5);
-    exportLottie(ed.doc);
+    toned(boiled(ed.doc));
+    const warnings: string[] = [];
+    exportLottie(ed.doc, null, warnings);
+    expect(warnings).toContain("line boil is not exported to Lottie: shapes keep their authored outlines");
     expect({ ...ed.doc, style: undefined }).toEqual(before);
-    expect(ed.execute("style.set", { tone: "mono" })).toEqual({ cadence: 2, tone: "mono" });
-    expect(() => ed.execute("style.set", { cadence: 4 })).toThrow(/cadence: cadence must be 1 \(smooth\), 2 \(on twos\) or 3/);
-    expect(() => ed.execute("style.set", { tone: "sepia" })).toThrow(/tone:/);
+    expect(ed.execute("style.set", { tone: "mono", boil: 0 })).toEqual({ ...style, tone: "mono", boil: 0 });
+    expect(ed.doc.style).toEqual({ cadence: 2, tone: "mono", seed: 7 });
+    for (const [params, error] of [
+      [{ cadence: 4 }, /cadence: cadence must be 1 \(smooth\), 2 \(on twos\) or 3/],
+      [{ tone: "sepia" }, /tone:/],
+      [{ boil: -1 }, /boil: boil must be from 0 \(off\) to 10 drawing units/],
+      [{ boil: 10.5 }, /boil: boil must be from 0/],
+      [{ seed: 1.5 }, /seed: seed must be a whole number from 0 to 2147483647/],
+      [{ seed: -1 }, /seed: seed must be a whole number/],
+    ] as const)
+      expect(() => ed.execute("style.set", params)).toThrow(error);
     ed.execute("history.undo");
-    expect(ed.doc.style).toEqual({ cadence: 2, tone: "ink" });
+    expect(ed.doc.style).toEqual(style);
     ed.execute("history.undo");
     expect(ed.doc).toEqual(before);
     ed.execute("style.set", { cadence: 3 });
@@ -166,5 +180,86 @@ describe("ink Lottie export", () => {
     const warnings: string[] = [];
     exportLottie(ed.doc, null, warnings);
     expect(warnings.some((w) => w.includes("can change what ink draws"))).toBe(warns);
+  });
+});
+describe("line boil", () => {
+  const paths = (svg: string) => [...svg.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
+  const frame = (doc: AnimaDocument, f: number, seed = 1) => paths(exportSvg({ ...doc, style: { ...doc.style, seed } }, f / FPS));
+
+  it.each([
+    ["the same seed and time", true, [4, 1], [4, 1]],
+    ["a held frame on twos, the camera moving", true, [4, 1], [5, 1]],
+    ["the same drawing a loop later", true, [4, 1], [FPS + 4, 1]],
+    ["the next drawing", false, [4, 1], [6, 1]],
+    ["another seed", false, [4, 1], [4, 2]],
+  ] as const)("%s: the outlines are the same is %s", (_, same, [fa, sa], [fb, sb]) => {
+    const { ed } = scene();
+    ed.execute("node.add", { type: "path", props: { closed: false, points: [{ x: 20, y: 200 }, { x: 180, y: 260, inX: -40, inY: 0 }], stroke: { paint: "#000000", width: 3 } } });
+    ed.execute("style.set", { cadence: 2, boil: 2 });
+    const a = frame(ed.doc, fa, sa);
+    expect(a).not.toEqual(paths(exportSvg({ ...ed.doc, style: { cadence: 2 } }, fa / FPS)));
+    expect(a.length).toBe(2);
+    if (same) expect(frame(ed.doc, fb, sb)).toEqual(a);
+    else expect(frame(ed.doc, fb, sb).every((d, i) => d !== a[i])).toBe(true);
+  });
+
+  const world = (doc: AnimaDocument, id: string, n: number) => {
+    const m = worldMatrix(doc, id);
+    const out: { x: number; y: number }[] = [];
+    for (const c of nodeContours(doc.nodes[id]!))
+      forEachSegment(c.points, c.closed, (a, c1x, c1y, c2x, c2y, b) => {
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, u = 1 - t;
+          out.push(apply(m, u * u * u * a.x + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * b.x, u * u * u * a.y + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * b.y));
+        }
+      });
+    return out;
+  };
+  const gap = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => (a.length === b.length ? Math.max(...a.map((p, i) => Math.hypot(p.x - b[i]!.x, p.y - b[i]!.y))) : Infinity);
+
+  it.each<[string, string, Record<string, unknown>, number]>([
+    ["a rounded rect, stretched", "rect", { width: 90, height: 60, cornerRadius: 12, transform: { x: 200, y: 150, scaleX: 3, rotation: 30 } }, 1],
+    ["a curved path with a hole", "path", { points: [{ x: 0, y: 0, outX: 60, outY: -40 }, { x: 160, y: 0 }, { x: 80, y: 120 }], closed: true, subpaths: [{ closed: true, points: [{ x: 60, y: 20 }, { x: 100, y: 20 }, { x: 80, y: 50 }] }], transform: { x: 120, y: 90 } }, 1],
+    ["a star under a camera zoomed 2x", "star", { radius: 40, innerRadius: 18, transform: { x: 200, y: 150 } }, 2],
+  ])("%s moves by at most boil, times the camera zoom, in world units, and by a good part of it", (_, type, props, zoom) => {
+    const BOIL = 3;
+    const ed = createEditor(createDocument({ width: 400, height: 300 }));
+    const id = ed.execute<{ id: string }>("node.add", { type, props }).id;
+    if (zoom !== 1) ed.execute("node.update", { id: ed.execute<{ id: string }>("camera.setup").id, props: { transform: { scaleX: zoom, scaleY: zoom } } });
+    ed.execute("style.set", { boil: BOIL, seed: 3 });
+    const source = world(ed.doc, id, 800);
+    const moved = world(boiled(ed.doc), id, 4).map((p) => Math.min(...source.map((q) => Math.hypot(p.x - q.x, p.y - q.y))));
+    expect(Math.max(...moved)).toBeLessThanOrEqual(BOIL * zoom + 0.05);
+    expect(Math.max(...moved)).toBeGreaterThan(0.5 * BOIL * zoom);
+  });
+
+  it("boils in drawing units: a part scaled down boils as the outline drawn at that size, and the camera's zoom and pan leave the drawing's boil as it is", () => {
+    const make = (ellipse: Record<string, unknown>) => {
+      const ed = createEditor(createDocument({ width: 400, height: 300 }));
+      const id = ed.execute<{ id: string }>("node.add", { type: "ellipse", props: ellipse }).id;
+      ed.execute("node.update", { id: ed.execute<{ id: string }>("node.group", { ids: [id] }).id, props: { transform: { rotation: 40 } } });
+      ed.execute("style.set", { boil: 3, seed: 3 });
+      return { ed, id };
+    };
+    const small = make({ width: 120, height: 80, transform: { x: 100, y: 80, scaleX: 0.25, scaleY: 0.25 } });
+    const drawn = make({ width: 30, height: 20, transform: { x: 100, y: 80 } });
+    expect(gap(world(boiled(small.ed.doc), small.id, 4), world(boiled(drawn.ed.doc), drawn.id, 4))).toBeLessThan(1e-6);
+    expect(gap(world(boiled(drawn.ed.doc), drawn.id, 4), world(drawn.ed.doc, drawn.id, 4))).toBeGreaterThan(1);
+    const still = boiled(drawn.ed.doc).nodes[drawn.id]!;
+    drawn.ed.execute("node.update", { id: drawn.ed.execute<{ id: string }>("camera.setup").id, props: { transform: { x: 260, scaleX: 2, scaleY: 2 } } });
+    expect(gap(nodeContours(boiled(drawn.ed.doc).nodes[drawn.id]!)[0]!.points, nodeContours(still)[0]!.points)).toBeLessThan(1e-9);
+  });
+
+  it("an ink band and its white stroke, a fill and its outline, and a separate outline node on that fill share one wobbled contour", () => {
+    const ed = createEditor(createDocument({ width: 400, height: 300 }));
+    ed.execute("node.add", { type: "path", props: { closed: false, points: [{ x: 40, y: 40 }, { x: 300, y: 120 }], stroke: { paint: "#e8a24a", width: 20 }, opacity: 0.5 } });
+    ed.execute("node.add", { type: "ellipse", props: { width: 120, height: 80, fill: "#e8a24a", transform: { x: 200, y: 200 } } });
+    ed.execute("node.add", { type: "ellipse", props: { width: 120, height: 80, fill: { type: "none" }, stroke: { paint: "#000000", width: 2 }, transform: { x: 200, y: 200 } } });
+    ed.execute("style.set", { tone: "ink", boil: 2 });
+    const [band, line, ellipse, outline] = paths(exportSvg(ed.doc));
+    expect(band).toBe(line);
+    expect(outline).toBe(ellipse);
+    expect(band).not.toBe(paths(exportSvg({ ...ed.doc, style: { tone: "ink" } }))[0]);
+    expect(exportSvg(ed.doc)).toMatch(new RegExp(`d="${ellipse}" fill="rgb\\(255,255,255\\)" stroke="rgb\\(0,0,0\\)"`));
   });
 });

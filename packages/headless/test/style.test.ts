@@ -51,8 +51,15 @@ function changed(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
 
 describe("style fidelity", () => {
   // Skia's SVG module (the rasteriser here) does not draw <image>, so images are checked through the tone filter alone.
-  it.each<Tone>(["color", "mono", "ink"])("PNG and rasterised SVG agree in %s on twos, and differ from the smooth colour frame", async (tone) => {
-    const doc = scene({ cadence: 2, tone });
+  it.each<[Tone, number]>([
+    ["color", 0],
+    ["mono", 0],
+    ["ink", 0],
+    ["color", 3],
+    ["mono", 3],
+    ["ink", 3],
+  ])("PNG and rasterised SVG agree in %s with boil %i on twos, and differ from the smooth colour frame", async (tone, boil) => {
+    const doc = scene({ cadence: 2, tone, boil });
     const png = await pixels(await renderPng(doc, { time: T }));
     const svg = exportSvg(doc, T);
     expect(changed(png, await pixels(svg))).toBeLessThan(0.002);

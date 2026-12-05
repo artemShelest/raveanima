@@ -17,11 +17,19 @@ export const LUMA = [0.2126, 0.7152, 0.0722] as const;
 /** CSS contrast() factor that turns a greyscale image into black and white at 50 % grey in ink. */
 export const INK_CONTRAST = 100;
 
+export const BOIL_MAX = 10;
+export const SEED_MAX = 2 ** 31 - 1;
+export const DEFAULT_STYLE: Readonly<Required<DocStyle>> = { cadence: 1, tone: "color", boil: 0, seed: 0 };
+
+const inRange = (v: unknown, max: number): v is number => typeof v === "number" && v >= 0 && v <= max;
+
 export function docStyle(doc: AnimaDocument): Required<DocStyle> {
   const s = doc.style;
   return {
     cadence: CADENCES.includes(s?.cadence as Cadence) ? s!.cadence! : 1,
     tone: TONES.includes(s?.tone as Tone) ? s!.tone! : "color",
+    boil: inRange(s?.boil, BOIL_MAX) ? s!.boil! : 0,
+    seed: inRange(s?.seed, SEED_MAX) && Number.isInteger(s!.seed) ? s!.seed! : 0,
   };
 }
 

@@ -320,7 +320,8 @@ const IDENTITY_KS = { o: { a: 0, k: 100 }, r: { a: 0, k: 0 }, p: { a: 0, k: [0, 
 // doc.style for Lottie: the tone recolours the rest pose and keyed colours, the cadence bakes hold keys on every
 // held drawing; camera tracks keep their keys, as evaluateFrame keeps the camera smooth.
 function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]): { doc: AnimaDocument; anim: Animation | null } {
-  const { cadence, tone } = docStyle(doc);
+  const { cadence, tone, boil } = docStyle(doc);
+  if (boil > 0) warnings.push("line boil is not exported to Lottie: shapes keep their authored outlines");
   if (cadence === 1 && tone === "color") return { doc, anim };
   if (tone !== "color" && Object.values(doc.nodes).some((n) => n.type === "image"))
     warnings.push(`images keep their colours in Lottie: the ${tone} tone applies to vector shapes only`);
