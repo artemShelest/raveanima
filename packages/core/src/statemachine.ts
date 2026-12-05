@@ -1,7 +1,7 @@
 import { applyDrawing, localTime } from "./animation.js";
 import { cameraGroup, clone } from "./doc.js";
 import { getProp, interpolate, setProp } from "./props.js";
-import { heldTime } from "./style.js";
+import { docStyle, heldTime } from "./style.js";
 import type { AnimaDocument, Animation, SmCondition, SmListener, SmState, SmTransition, StateMachine } from "./types.js";
 
 export function findStateMachine(doc: AnimaDocument, ref?: string | null): StateMachine {
@@ -135,11 +135,11 @@ export class StateMachineRuntime {
     return !this.isSettled();
   }
 
-  /** Nothing animates until an input changes: rest state, or a one-shot animation that has ended. */
+  /** Nothing animates until an input changes: rest state, or a one-shot animation that has ended. Boil redraws every drawing of a playing animation, tracks or not. */
   isSettled(): boolean {
     if (this.previous) return false;
     const a = this.anim(this.current.state);
-    if (!a || !a.tracks.length) return true;
+    if (!a || (!a.tracks.length && !(docStyle(this.doc).boil > 0))) return true;
     return a.loop === "none" && this.current.time >= a.duration;
   }
 

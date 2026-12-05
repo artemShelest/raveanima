@@ -75,6 +75,19 @@ describe("state-machine blend cadence", () => {
   });
 });
 
+it.each([
+  [0, false],
+  [2, true],
+])("with boil %d, a state playing a looping animation without tracks keeps moving: %s", (boil, moving) => {
+  const ed = createEditor(createDocument({ width: 400, height: 300, fps: FPS }));
+  ed.execute("node.add", { type: "rect" });
+  ed.execute("anim.new", { duration: 1, loop: "loop" });
+  ed.execute("style.set", { boil });
+  ed.execute("sm.new", { idleAnimation: ed.doc.activeAnimation });
+  const sm = new StateMachineRuntime(ed.doc);
+  expect(sm.advance(1 / FPS)).toBe(moving);
+});
+
 describe("style.set", () => {
   it("changes only doc.style, which renders and exports never write back, merges fields, validates and undoes", () => {
     const { ed } = scene();
