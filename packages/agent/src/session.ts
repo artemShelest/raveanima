@@ -3,6 +3,7 @@ import { issuesMessage, sceneIssues, type CheckIssue } from "./checks.js";
 import { correctionMessage, userMessage } from "./context.js";
 import type { ChatMessage, ChatResult, ModelOptions, OllamaClient } from "./ollama.js";
 import { applyPlan, parsePlan, PlanError, PLAN_FORMAT, type AppliedStep, type Plan } from "./plan.js";
+import { expandScope, scopeMessage, scopeViolations, type ScopeViolation } from "./scope.js";
 
 export type ChatClient = Pick<OllamaClient, "chat">;
 
@@ -12,6 +13,8 @@ export interface SessionConfig {
   attempts: number;
   checks: boolean;
   options: ModelOptions;
+  // Expanded to descendants when the step starts; every other existing node must stay untouched.
+  scope?: string[];
   previewPng?: (doc: AnimaDocument, time: number) => Promise<string>;
 }
 
@@ -36,6 +39,7 @@ export interface AttemptTrace {
   applied: AppliedStep[];
   checks?: CheckIssue[];
   checksSkipped?: string;
+  outOfScope?: ScopeViolation[];
   error?: { stage: PlanError["stage"]; message: string; stepIndex?: number; command?: string };
 }
 
@@ -61,7 +65,9 @@ const CONTEXT_MARGIN = 0.95;
 
 // Cancelling via `signal` stops before the next model call or apply, so the scene is never left mid-plan.
 export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig, system: string, prompt: string, { signal, onAttempt }: StepHooks = {}): Promise<StepOutcome> {
-  const context = userMessage(ed, prompt);
+  const expanded = cfg.scope?.length ? expandScope(ed.doc, cfg.scope) : [];
+  const scope = expanded.length ? expanded : undefined;
+  const context = userMessage(ed, prompt, scope);
   const images = cfg.previewPng ? [await cfg.previewPng(ed.doc, ed.state.time)] : undefined;
   let messages: ChatMessage[] = [
     { role: "system", content: system },
@@ -81,7 +87,7 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
     if (signal?.aborted) return cancelled();
     const nearContextLimit = (reply.promptTokens ?? 0) + (reply.evalTokens ?? 0) >= cfg.options.num_ctx * CONTEXT_MARGIN;
     const checks: CheckMode = !cfg.checks ? "off" : n < cfg.attempts ? "reject" : "warn";
-    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks), nearContextLimit };
+    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope), nearContextLimit };
     attempts.push(attempt);
     onAttempt?.(attempt);
     if (!attempt.error) return { context, attempts, applied: attempt.applied, ...(attempt.checks?.length ? { checkWarnings: attempt.checks } : {}) };
@@ -102,10 +108,11 @@ function echoed(reply: ChatResult): string {
   return wasCutOff(reply) ? `(reply cut off after ${reply.evalTokens ?? "?"} tokens; omitted)` : reply.content;
 }
 
-// The last attempt keeps a plan that fails only the scene checks, so a step is not lost over a check.
+// The last attempt keeps a plan that fails only the scene checks, so a step is not lost over a check. A scope
+// violation is never kept: that is the guarantee a selection gives the user.
 type CheckMode = "off" | "reject" | "warn";
 
-function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode): Omit<AttemptTrace, "nearContextLimit"> {
+function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[]): Omit<AttemptTrace, "nearContextLimit"> {
   const { content: raw, ...meta } = reply;
   const base = { attempt, raw, ...meta };
   let plan: Plan;
@@ -116,8 +123,16 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     const cutOff = wasCutOff(reply) ? "The reply was cut off before the JSON ended; use fewer, simpler steps. " : "";
     return { ...base, applied: [], error: { stage: e.stage, message: cutOff + e.message } };
   }
-  const checked: { checks?: CheckIssue[]; checksSkipped?: string } = {};
+  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[] } = {};
   const accept = (before: AnimaDocument) => {
+    if (scope) {
+      const outOfScope = scopeViolations(before, ed.doc, scope);
+      if (outOfScope.length) {
+        checked.outOfScope = outOfScope;
+        throw new PlanError("scope", scopeMessage(outOfScope, before, scope));
+      }
+    }
+    if (checks === "off") return;
     try {
       checked.checks = sceneIssues(before, ed.doc);
     } catch (err) {
@@ -126,7 +141,7 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     }
     if (checked.checks.length && checks === "reject") throw new PlanError("check", issuesMessage(checked.checks, ed.doc));
   };
-  const { applied, error } = applyPlan(ed, plan, historyKey, checks === "off" ? undefined : accept);
+  const { applied, error } = applyPlan(ed, plan, historyKey, checks === "off" && !scope ? undefined : accept);
   if (!error) return { ...base, plan, applied, ...checked };
   return { ...base, plan, applied, ...checked, error: { stage: error.stage, message: error.message, stepIndex: error.stepIndex, command: error.command } };
 }

@@ -68,13 +68,15 @@ Closed by the owner on 2026-12-05: exit gate met, findings and recommendation in
 
 **Exit gate:** a reproducible local experiment, evidence of persistent editable objects and targeted animation edits, plus an explicit recommendation for the next small PR. A negative result is useful; do not disguise it with hardcoded output or a remote model. No desktop redesign, new scene format or new renderer in this stage.
 
-### 1 — Minimal authoring loop (next; scope under owner review)
+### 1 — Minimal authoring loop (done)
+
+Exit gate met on 2026-12-05, with open issues: [experiments/stage1/ACCEPTANCE.md](../experiments/stage1/ACCEPTANCE.md).
 
 Introduce the smallest useful integrated prompt-to-scene flow in the existing desktop editor. Support manual drawing and selection, automatic object naming/grouping where feasible, prompt-driven edits, previews, cancellation and undo. Save/reopen the project. Test that an unrelated object's geometry is not changed by a targeted request.
 
 **Exit gate:** create a recognizable scene using prompt and manual drawing, select its parts and revise one object without regenerating the rest. The user can correct bad AI grouping and continue editing.
 
-### 2 — Motion and simple camera
+### 2 — Motion and simple camera (next; scope under owner review)
 
 Expose a minimal keyframe workflow for manual and prompted edits. Reuse existing transform tracks, easing and morphing; add missing primitives only as required. Start with pan/zoom (e.g. an animated scene transform if suitable), then evaluate whether parallax is needed.
 

@@ -49,6 +49,8 @@ function resultText({ result, ms }: Finished): { text: string; error?: boolean }
     case "applied":
       return { text: `Applied ${result.commands} commands in ${seconds(ms)}. Undo reverts the whole prompt.` };
     case "rejected":
+      if (result.outOfScope)
+        return { text: `Not applied after ${result.attempts} attempts: the model kept changing layers outside the selection (${result.outOfScope.map((v) => v.name).join(", ")}). Scene unchanged.`, error: true };
       return { text: `Rejected after ${result.attempts} attempts, scene unchanged: ${result.reason}`, error: true };
     case "cancelled":
       return { text: "Cancelled, scene unchanged." };
@@ -57,6 +59,12 @@ function resultText({ result, ms }: Finished): { text: string; error?: boolean }
     case "error":
       return { text: result.message, error: true };
   }
+}
+
+function scopeText(ids: readonly string[]): string | null {
+  if (!ids.length) return null;
+  if (ids.length > 1) return `Only the ${ids.length} selected layers can change`;
+  return `Only the selected layer "${editor.doc.nodes[ids[0]!]?.name ?? ids[0]}" can change`;
 }
 
 function runningText(run: Running, now: number): string {
@@ -101,12 +109,14 @@ export function PromptPanel() {
   const model = pickModel(names, saved);
   const ui = getUi();
   const canRun = !run && !ui.smPreview && !!model && !!text.trim();
+  const selection = editor.state.selection;
+  const scope = run ? null : scopeText(selection);
 
   const start = () => {
     if (!canRun || !model) return;
     const started = performance.now();
     const sent = text.trim();
-    const handle = startPrompt(editor, ollama, sessionConfig(model), sent, (a) => setRun((r) => r && { ...r, attempts: [...r.attempts, a] }));
+    const handle = startPrompt(editor, ollama, sessionConfig(model, selection.length ? [...selection] : undefined), sent, (a) => setRun((r) => r && { ...r, attempts: [...r.attempts, a] }));
     setRun({ handle, started, attempts: [] });
     setNow(started);
     setFinished(null);
@@ -177,6 +187,7 @@ export function PromptPanel() {
               </button>
             )}
           </div>
+          {scope && <p className="prompt-msg">{scope}</p>}
           {run && <p className="prompt-msg busy">{runningText(run, now)}</p>}
           {done && (
             <p className={`prompt-msg ${done.error ? "err" : ""}`} title={done.text}>

@@ -30,7 +30,10 @@ runs in-process, `BridgeBackend` drives the desktop window).
 The prompt loop: prompt to local Ollama (`ollama.ts`), plan of allowlisted commands (`context.ts`, `plan.ts`), atomic
 apply with rollback, scene checks (`checks.ts`) and correction retries in `session.ts` `runStep`, with an optional
 `AbortSignal`, injected preview renderer and per-attempt callback. Behaviour is specified in
-[experiments/stage0/README.md](../experiments/stage0/README.md), its CLI harness.
+[experiments/stage0/README.md](../experiments/stage0/README.md), its CLI harness. An optional `scope` (node ids,
+expanded to their descendants when the step starts; `scope.ts`) is named in the request, and a plan that deletes,
+reparents, restacks, edits or changes a track of any other existing node is rolled back and corrected; unlike a
+scene check it is never kept on the last attempt. New nodes are allowed anywhere.
 
 ## `packages/player`
 

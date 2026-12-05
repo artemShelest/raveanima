@@ -40,7 +40,9 @@ npm run desktop:build          # .deb and .AppImage
 
 The desktop Prompt panel (right column) runs the Stage 0 prompt loop against the open document with a model from a
 local [Ollama](https://ollama.com) at `127.0.0.1:11434` (`ollama serve`, then `ollama pull qwen3.8:27b`). Each
-applied prompt is one undo step; editing the scene while the model is answering stops the run.
+applied prompt is one undo step; editing the scene while the model is answering stops the run. With layers
+selected, a prompt may change only those layers and their contents (it may still add new ones); a plan that changes
+anything else is not applied.
 
 ## CLI
 
