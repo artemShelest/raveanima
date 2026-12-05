@@ -234,25 +234,38 @@ const offscreen = typeof OffscreenCanvas === "undefined" ? undefined : (w: numbe
 
 let cachedLayer: { make: RenderOptions["layer"]; width: number; height: number; canvas: ReturnType<NonNullable<RenderOptions["layer"]>> } | null = null;
 
+/** Device pixels a CSS blur(σ px) reaches past its source: 4σ (Skia measures under 3σ + 1) plus an anti-aliasing margin. */
+const blurReach = (sigma: number): number => (sigma > 0 ? Math.ceil(4 * sigma) + 2 : 0);
+/** Pixels of a padded layer before it renders at lower resolution: iOS WebKit's canvas area limit. */
+const LAYER_PIXELS = 1 << 24;
+
 // Without a layer the group's opacity and blur apply to each child and its band would show through the white stroke.
+// The layer extends blurReach(blur) past the viewport so geometry just outside it still blurs into view.
 function drawLayer(ctx: Ctx2D, opts: RenderOptions, alpha: number, blur: number, draw: (layer: Ctx2D) => void): boolean {
   const m = ctx.getTransform?.();
   const size = ctx.canvas;
   const make = opts.layer ?? offscreen;
   if (!m || !size || !make) return false;
+  const pad = blurReach(blur);
+  const pw = size.width + 2 * pad;
+  const ph = size.height + 2 * pad;
+  // A huge halo renders at reduced resolution rather than not at all; the blur hides the lost detail.
+  const k = Math.min(1, Math.sqrt(Math.max(LAYER_PIXELS, size.width * size.height) / (pw * ph)));
+  const width = Math.max(1, Math.floor(pw * k));
+  const height = Math.max(1, Math.floor(ph * k));
   const c = cachedLayer;
-  const canvas = c && c.make === make && c.width === size.width && c.height === size.height ? c.canvas : make(size.width, size.height);
-  cachedLayer = { make, width: size.width, height: size.height, canvas };
+  const canvas = c && c.make === make && c.width === width && c.height === height ? c.canvas : make(width, height);
+  cachedLayer = { make, width, height, canvas };
   const layer = canvas.getContext("2d") as Ctx2D;
   layer.setTransform(1, 0, 0, 1, 0, 0);
-  layer.clearRect(0, 0, size.width, size.height);
-  layer.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+  layer.clearRect(0, 0, width, height);
+  layer.setTransform(k * m.a, k * m.b, k * m.c, k * m.d, k * (m.e + pad), k * (m.f + pad));
   draw(layer);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = alpha;
   if (blur > 0 && "filter" in ctx) ctx.filter = `blur(${blur}px)`;
-  ctx.drawImage(canvas, 0, 0, size.width, size.height);
+  ctx.drawImage(canvas, -pad, -pad, width / k, height / k);
   ctx.restore();
   return true;
 }

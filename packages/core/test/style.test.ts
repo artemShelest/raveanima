@@ -93,3 +93,28 @@ describe("tones", () => {
     expect(out.background).toBe(tone === "mono" ? "#747474" : "#ffffff");
   });
 });
+
+describe("ink Lottie export", () => {
+  type Tr = { p: { a: number; k: unknown }; r: { k: unknown }; s: { k: unknown }; o: { a: number; k: unknown } };
+  type Gr = { ty: string; nm: string; it: (Gr & Tr)[] };
+  it("puts the node's transform, opacity and blur on its band group only, keyed tracks included", () => {
+    const ed = createEditor(createDocument({ fps: FPS }));
+    const id = ed.execute<{ id: string }>("node.add", { type: "path", props: { closed: false, points: [{ x: 0, y: 0 }, { x: 60, y: 0 }], opacity: 0.5, blur: 3, stroke: { paint: "#e8a24a", width: 20 }, transform: { x: 40, y: 30, rotation: 20, scaleX: 2 } } }).id;
+    ed.execute("anim.new", { duration: 1 });
+    for (const [prop, a, b] of [["transform.x", 40, 90], ["opacity", 0.5, 1]] as const) {
+      ed.execute("keyframe.set", { nodeId: id, prop, time: 0, value: a });
+      ed.execute("keyframe.set", { nodeId: id, prop, time: 1, value: b });
+    }
+    ed.execute("style.set", { tone: "ink" });
+    const warnings: string[] = [];
+    const layer = (exportLottie(ed.doc, null, warnings) as { layers: { ef?: { nm: string; ef: { v: { k: number } }[] }[]; shapes: Gr[] }[] }).layers[0]!;
+    expect(layer.ef?.map((e) => [e.nm, e.ef[0]!.v.k])).toEqual([["Gaussian Blur", 6]]);
+    const group = layer.shapes[0]!;
+    const tr = (g: Gr) => g.it.find((i) => i.ty === "tr")!;
+    expect(tr(group)).toMatchObject({ p: { a: 1 }, r: { k: 20 }, s: { k: [200, 100] }, o: { a: 1 } });
+    const kids = group.it.filter((i) => i.ty === "gr");
+    expect(kids).toHaveLength(2);
+    for (const kid of kids) expect(tr(kid)).toMatchObject({ p: { a: 0, k: [0, 0] }, r: { k: 0 }, s: { k: [100, 100] }, o: { a: 0, k: 100 } });
+    expect(warnings.filter((w) => /blur/.test(w))).toEqual([]);
+  });
+});

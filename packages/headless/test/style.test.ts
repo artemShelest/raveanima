@@ -1,6 +1,6 @@
 import { createCanvas, loadImage, type Canvas } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
-import { createDocument, createEditor, exportSvg, imageFilter, type AnimaDocument, type Tone } from "@raveanima/core";
+import { apply, createDocument, createEditor, evaluateFrame, exportSvg, imageFilter, INK_LINE, renderDocument, worldMatrix, type AnimaDocument, type Ctx2D, type RenderOptions, type Tone } from "@raveanima/core";
 import { renderPng } from "../src/render.js";
 
 const FPS = 30;
@@ -67,5 +67,150 @@ describe("style fidelity", () => {
     ctx.drawImage(swatch(), 0, 0);
     const tile = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><defs>${filter}</defs><g${filter ? ' filter="url(#anima-tone)"' : ""}>${["#3080c0", "#e8a24a", "#9ccb7a", "#33261a"].map((c, i) => `<rect y="${i * 2}" width="8" height="2" fill="${c}"/>`).join("")}</g></svg>`;
     expect(changed(await pixels(canvas), await pixels(tile))).toBe(0);
+  });
+
+  it("ink draws the translucent band as a white centre in a black outline, in PNG and SVG", async () => {
+    const doc = scene({ cadence: 2, tone: "ink" });
+    const band = Object.values(doc.nodes).find((n) => n.stroke?.width === 14)!;
+    const m = worldMatrix(evaluateFrame(doc, T), band.id);
+    const [a, b] = band.type === "path" ? band.points : [];
+    const at = (across: number) => apply(m, (a!.x + b!.x) / 2 - 0.447 * across, (a!.y + b!.y) / 2 + 0.894 * across);
+    for (const img of [await pixels(await renderPng(doc, { time: T })), await pixels(exportSvg(doc, T))]) {
+      const red = (across: number) => img[(Math.round(at(across).y) * 240 + Math.round(at(across).x)) * 4]!;
+      expect(red(0)).toBeGreaterThanOrEqual(250);
+      expect(Math.abs(red(7 + INK_LINE / 2) - 128)).toBeLessThan(24);
+    }
+  });
+
+  // SVG blurs in linearRGB with stdDeviation blur/2, canvas in sRGB with blur px: blurred ink differs in amount, not in place.
+  it.each([
+    [0, 1],
+    [0, 0.6],
+    [4, 0.6],
+  ])("a band blurred by %i at opacity %d sits in the same place in PNG and rasterised SVG, with the same ink when unblurred", async (blur, opacity) => {
+    const ed = createEditor(createDocument({ width: 200, height: 120, background: "#ffffff" }));
+    ed.execute("node.add", { type: "rect", props: { width: 80, height: 50, fill: { type: "none" }, opacity, blur, stroke: { paint: "#e8a24a", width: 16 }, transform: { x: 100, y: 60, rotation: 10 } } });
+    ed.execute("style.set", { tone: "ink" });
+    const ink = (img: Uint8ClampedArray) => {
+      let sum = 0, x = 0, y = 0;
+      for (let i = 0; i < img.length; i += 4) {
+        const v = 255 - img[i]!;
+        sum += v;
+        x += v * ((i / 4) % 200);
+        y += v * Math.floor(i / 4 / 200);
+      }
+      return { sum, x: x / sum, y: y / sum };
+    };
+    const png = ink(await pixels(await renderPng(ed.doc)));
+    const svg = ink(await pixels(exportSvg(ed.doc)));
+    expect(png.sum).toBeGreaterThan(0);
+    expect(Math.hypot(png.x - svg.x, png.y - svg.y)).toBeLessThan(0.25);
+    if (!blur) expect(Math.abs(png.sum / svg.sum - 1)).toBeLessThan(0.005);
+  });
+});
+
+type Edge = "left" | "right" | "top" | "bottom";
+interface Band {
+  edge: Edge;
+  /** Doc units of the band inside the viewport; negative, its gap outside. */
+  inside: number;
+  blur: number;
+  opacity?: number;
+  stroke?: string;
+  rotation?: number;
+  size?: number;
+}
+interface View {
+  zoom?: number;
+  pan?: number;
+}
+type Image = { data: Uint8ClampedArray; w: number; h: number };
+
+const W = 200;
+const H = 120;
+const WIDTH = 20;
+
+function bandScene(bands: Band[]): AnimaDocument {
+  const ed = createEditor(createDocument({ width: W, height: H, background: "#ffffff" }));
+  for (const { edge, inside, blur, opacity = 1, stroke = "#e8a24a", rotation = 0, size = 1 } of bands) {
+    const vertical = edge === "left" || edge === "right";
+    const r = (rotation * Math.PI) / 180;
+    const d = inside - size * (30 * Math.abs(Math.sin(r)) + (WIDTH / 2 + INK_LINE) * Math.cos(r));
+    const across = { left: d, right: W - d, top: d, bottom: H - d }[edge];
+    const points = vertical ? [{ x: 0, y: -30 }, { x: 0, y: 30 }] : [{ x: -30, y: 0 }, { x: 30, y: 0 }];
+    const at = vertical ? { x: across, y: H / 2 } : { x: W / 2, y: across };
+    ed.execute("node.add", { type: "path", props: { closed: false, points, blur, opacity, stroke: { paint: stroke, width: WIDTH, cap: "butt" }, transform: { ...at, rotation, scaleX: size, scaleY: size } } });
+  }
+  ed.execute("style.set", { tone: "ink" });
+  return ed.doc;
+}
+
+function draw(doc: AnimaDocument, { zoom = 1, pan = 0 }: View, margin = 0, layer: RenderOptions["layer"] = createCanvas): Image {
+  const w = Math.round(W * zoom) + 2 * margin;
+  const h = Math.round(H * zoom) + 2 * margin;
+  const canvas = createCanvas(w, h);
+  renderDocument(canvas.getContext("2d") as unknown as Ctx2D, doc, { scale: zoom, offsetX: pan + margin, offsetY: pan + margin, layer });
+  return { data: canvas.getContext("2d").getImageData(0, 0, w, h).data, w, h };
+}
+
+/** Largest channel difference between the direct render and the same viewport cropped from one with a wide margin. */
+function cropError(doc: AnimaDocument, view: View): number {
+  const M = 96;
+  const a = draw(doc, view);
+  const b = draw(doc, view, M);
+  let max = 0;
+  for (let y = 0; y < a.h; y++)
+    for (let x = 0; x < a.w; x++)
+      for (let k = 0; k < 4; k++) max = Math.max(max, Math.abs(a.data[(y * a.w + x) * 4 + k]! - b.data[((y + M) * b.w + x + M) * 4 + k]!));
+  return max;
+}
+
+/** Darkest 255 - red along the viewport's outermost pixels on that edge. */
+function edgeInk(img: Image, edge: Edge): number {
+  const n = edge === "left" || edge === "right" ? img.h : img.w;
+  let ink = 0;
+  for (let i = 0; i < n; i++) {
+    const [x, y] = { left: [0, i], right: [img.w - 1, i], top: [i, 0], bottom: [i, img.h - 1] }[edge];
+    ink = Math.max(ink, 255 - img.data[(y! * img.w + x!) * 4]!);
+  }
+  return ink;
+}
+
+describe("ink band layer at the viewport edge", () => {
+  it.each<[string, Band, View]>([
+    ["left, partly in, blurred", { edge: "left", inside: 2, blur: 6 }, {}],
+    ["right, outside within blur reach", { edge: "right", inside: -3, blur: 6 }, {}],
+    ["top, outside, opacity 0.5", { edge: "top", inside: -3, blur: 6, opacity: 0.5 }, {}],
+    ["bottom, outside, stroke alpha", { edge: "bottom", inside: -3, blur: 6, stroke: "#e8a24a80" }, {}],
+    ["left, outside, no blur", { edge: "left", inside: -3, blur: 0 }, {}],
+    ["right, partly in, opacity only", { edge: "right", inside: 2, blur: 0, opacity: 0.5 }, {}],
+    ["top, outside, rotated and scaled, zoomed, fractional pan", { edge: "top", inside: -3, blur: 4, rotation: 15, size: 1.25 }, { zoom: 1.5, pan: 0.37 }],
+    ["bottom, partly in, zoomed, fractional pan", { edge: "bottom", inside: 2, blur: 3 }, { zoom: 2, pan: -0.61 }],
+  ])("%s: matches the crop of a wider render; the edge shows ink iff the band is in view or blurs into it", (_, band, view) => {
+    const doc = bandScene([band]);
+    expect(cropError(doc, view)).toBeLessThanOrEqual(2);
+    expect(edgeInk(draw(doc, view), band.edge) > 4).toBe(band.inside > 0 || band.blur > 0);
+  });
+
+  it("bands drawn in turn with different and equal padding each look as they do alone", () => {
+    const bands: Band[] = [
+      { edge: "left", inside: -3, blur: 8 },
+      { edge: "bottom", inside: 2, blur: 3 },
+      { edge: "top", inside: -3, blur: 3 },
+      { edge: "right", inside: 2, blur: 0, opacity: 0.5 },
+    ];
+    const all = draw(bandScene(bands), {});
+    const alone = bands.map((b) => draw(bandScene([b]), {}).data);
+    let max = 0;
+    for (let i = 0; i < all.data.length; i++) max = Math.max(max, Math.abs(all.data[i]! - Math.min(...alone.map((a) => a[i]!))));
+    expect(max).toBeLessThanOrEqual(2);
+  });
+
+  it("a halo past the layer pixel limit renders at lower resolution instead of being dropped", () => {
+    const areas: number[] = [];
+    const layer = (w: number, h: number) => (areas.push(w * h), createCanvas(w, h));
+    const img = draw(bandScene([{ edge: "left", inside: -3, blur: 15, size: 40 }]), {}, 0, layer);
+    expect(Math.max(...areas)).toBeLessThanOrEqual(1 << 24);
+    expect(edgeInk(img, "left")).toBeGreaterThan(4);
   });
 });
