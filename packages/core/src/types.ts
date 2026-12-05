@@ -252,4 +252,6 @@ export interface AnimaDocument {
   animations: Animation[];
   activeAnimation: string | null;
   stateMachines: StateMachine[];
+  /** Set by camera.setup; it marks the camera only while it names a top-level group (see cameraGroup). */
+  camera?: string;
 }

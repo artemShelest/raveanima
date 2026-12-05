@@ -19,3 +19,17 @@ it("reports only the issues a change introduced", () => {
     ["pivot-outside", "Arm"],
   ]);
 });
+
+it.each([
+  ["a part framed out by a held close-up passes", { scaleX: 4, scaleY: 4 }, []],
+  ["the camera carrying the whole scene off is reported", { x: 2000 }, ["Camera"]],
+])("off-canvas with a camera: %s", (_, shot, expected) => {
+  const ed = newEditor();
+  ed.execute("node.add", { type: "rect", props: { name: "Corner", width: 20, height: 20, transform: { x: 20, y: 20 } } });
+  ed.execute("node.add", { type: "rect", props: { name: "Centre", width: 20, height: 20, transform: { x: 200, y: 150 } } });
+  const camera = (ed.execute("camera.setup") as { id: string }).id;
+  const before = clone(ed.doc);
+  ed.execute("anim.new", { loop: "none", duration: 6 });
+  for (const [prop, value] of Object.entries(shot)) for (const time of [0, 6]) ed.execute("keyframe.set", { nodeId: camera, prop: `transform.${prop}`, time, value });
+  expect(sceneIssues(before, ed.doc).map((i) => i.name)).toEqual(expected);
+});

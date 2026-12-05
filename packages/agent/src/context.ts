@@ -19,6 +19,7 @@ export const ALLOWED_COMMANDS = [
   "track.delete",
   "track.repeat",
   "anim.preset",
+  "camera.setup",
 ] as const;
 
 const RULES = `You edit a RaveAnima vector animation document. Reply with a JSON plan of commands; the harness runs
@@ -49,6 +50,12 @@ Rules:
 - To make one ongoing motion slower or faster, rebuild its track: track.delete it, key one longer (slower) or
   shorter (faster) cycle, and track.repeat it. anim.update scaleKeys scales every key in the clip and the shot
   length, so use it only to make the whole shot slower or faster.
+- Camera: pan and zoom move the camera, never the scene's parts. First run camera.setup (safe to repeat; it
+  returns the camera group's id), then key only its transform.x/y or transform.scaleX/scaleY in the active
+  animation, at times within the shot. Its transform.x/y rest at its pivot, not 0: key a pan from its current x/y
+  (camera.setup puts it at the artboard centre), and lower x to pan right. Zoom is about its pivot; to zoom on a
+  stated point, first node.setPivot the camera to that point (its local coords are artboard coords).
+- When the scene has a camera (scene "camera"), add new scene nodes inside it (parent: its id).
 - Use only the commands listed under "Commands". The guide below is shared with other tools: here image nodes,
   "src", doc.new, exports, renders, command_batch, node.copy/paste and import.svg are unavailable, and your plan
   is the batch.

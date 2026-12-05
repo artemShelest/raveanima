@@ -32,6 +32,7 @@ Values not keyed stay at the rest pose. node.update edits the rest pose.
 A document plays only its active animation: add motion to it rather than a new clip.
 anim.update {duration} keeps key times; add scaleKeys:true to slow down or speed up the motion.
 A linear shot (anim.new loop "none") holds one-off poses; track.repeat {nodeId, prop} keeps a keyed cycle going to the end.
+Camera: camera.setup puts the scene in a top-level "Camera" group pivoting at the artboard centre (repeat it after adding top-level nodes); pan and zoom key its transform.x/y and scaleX/scaleY.
 
 ## Workflow
 1. doc.new {width,height,background} (or doc_open)

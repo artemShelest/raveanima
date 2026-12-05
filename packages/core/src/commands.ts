@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { evaluate, repeatKeys, upsertKey } from "./animation.js";
 import { clone, createDocument, defaultStroke, getAnimation, migrateDocument, getNode, insertNode, isAncestor, makeNode, nextId, removeNode, siblingsOf, walkNodes } from "./doc.js";
+import { cameraGroup } from "./commands-camera.js";
 import { defineCommand, type CommandDef } from "./editor.js";
-import { apply, invert, localMatrix, multiply, nodeBounds, worldMatrix, type Mat } from "./geometry.js";
+import { keepWorld, localMatrix, nodeBounds, worldMatrix } from "./geometry.js";
 import { exportLottie } from "./lottie.js";
 import { ANIMATABLE_PROPS, getProp } from "./props.js";
 import { exportSvg } from "./render.js";
@@ -85,6 +86,7 @@ function summary(doc: AnimaDocument) {
     height: doc.height,
     fps: doc.fps,
     background: doc.background,
+    ...(cameraGroup(doc) ? { camera: doc.camera } : {}),
     nodes: tree,
     animations: doc.animations.map((a) => ({
       id: a.id,
@@ -656,22 +658,3 @@ export const coreCommands: CommandDef[] = [
     },
   }),
 ];
-
-/** After reparenting, rewrite a node's local transform so its world placement is unchanged. */
-function keepWorld(doc: AnimaDocument, node: AnimaNode, world: Mat): void {
-  const parentWorld: Mat = node.parent ? worldMatrix(doc, node.parent) : [1, 0, 0, 1, 0, 0];
-  const local = multiply(invert(parentWorld), world);
-  const t = node.transform;
-  const sx = Math.hypot(local[0], local[1]);
-  const det = local[0] * local[3] - local[1] * local[2];
-  const sy = det / (sx || 1);
-  const rotation = (Math.atan2(local[1], local[0]) * 180) / Math.PI;
-  // Solve the translation so that origin stays the pivot.
-  const probe = localMatrix({ ...t, x: 0, y: 0, rotation, scaleX: sx, scaleY: sy });
-  const o = apply(local, 0, 0);
-  t.rotation = +rotation.toFixed(6);
-  t.scaleX = +sx.toFixed(6);
-  t.scaleY = +sy.toFixed(6);
-  t.x = o.x - probe[4];
-  t.y = o.y - probe[5];
-}
