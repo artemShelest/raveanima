@@ -143,10 +143,7 @@ export function buildServer({ backend, roots = [homedir()] }: McpOptions): McpSe
     },
     guard(async ({ path, ...opts }) => {
       const doc = await backend.document();
-      const out = await exportTo(doc, safePath(path), opts);
-      if (out.format !== "lottie") return text(out);
-      const r = (await backend.execute("export.lottie", { animation: opts.animation })) as { warnings: string[] };
-      return text({ ...out, warnings: r.warnings });
+      return text(await exportTo(doc, safePath(path), opts));
     }),
   );
 

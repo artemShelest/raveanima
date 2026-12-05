@@ -31721,8 +31721,10 @@ async function exportTo(doc, path, opts = {}) {
     case "anima":
       writeDocument(path, doc);
       return { path, format };
-    case "lottie":
-      return write(JSON.stringify(exportLottie(doc, opts.animation)));
+    case "lottie": {
+      const warnings = [];
+      return { ...write(JSON.stringify(exportLottie(doc, opts.animation, warnings))), warnings };
+    }
     case "svg":
       return write(exportSvg(doc, opts.time ?? 0, opts.animation));
     case "html":
@@ -41528,10 +41530,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
     },
     guard(async ({ path, ...opts }) => {
       const doc = await backend.document();
-      const out = await exportTo(doc, safePath(path), opts);
-      if (out.format !== "lottie") return text(out);
-      const r = await backend.execute("export.lottie", { animation: opts.animation });
-      return text({ ...out, warnings: r.warnings });
+      return text(await exportTo(doc, safePath(path), opts));
     })
   );
   server.registerTool(
