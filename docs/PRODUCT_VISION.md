@@ -76,13 +76,15 @@ Introduce the smallest useful integrated prompt-to-scene flow in the existing de
 
 **Exit gate:** create a recognizable scene using prompt and manual drawing, select its parts and revise one object without regenerating the rest. The user can correct bad AI grouping and continue editing.
 
-### 2 — Motion and simple camera (next; scope under owner review)
+### 2 — Motion and simple camera (done)
+
+Exit gate met on 2026-12-05, with open issues: [experiments/stage2/ACCEPTANCE.md](../experiments/stage2/ACCEPTANCE.md).
 
 Expose a minimal keyframe workflow for manual and prompted edits. Reuse existing transform tracks, easing and morphing; add missing primitives only as required. Start with pan/zoom (e.g. an animated scene transform if suitable), then evaluate whether parallax is needed.
 
 **Exit gate:** animate a character, revise only its tail motion, scrub/play and pan or zoom while preserving object identity and unrelated tracks. Manual and AI operations share undo and command semantics.
 
-### 3 — Rendering styles
+### 3 — Rendering styles (next; scope under owner review)
 
 Prototype smooth and flipbook modes using the same editable scene. Separate drawing cadence from motion timing and tune line variation, stroke character and tonal style. Start with procedural variation; actual hand-drawn pose quality may require later experiments. Implement the three color treatments and selected-frame export with fidelity tests.
 
