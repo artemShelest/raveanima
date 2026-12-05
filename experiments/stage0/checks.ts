@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
 import { apply, clone, evaluate, nodeBounds, worldMatrix, type AnimaDocument, type Animation, type Bounds } from "../../packages/core/src/index.js";
-import { diffScenes } from "./diff.js";
 
 const PIVOT_PROPS = new Set(["transform.rotation", "transform.scaleX", "transform.scaleY"]);
 const PIVOT_MARGIN_RATIO = 0.1;
@@ -24,15 +23,21 @@ export interface CheckIssue {
 }
 
 export function sceneIssues(before: AnimaDocument, after: AnimaDocument): CheckIssue[] {
-  const ids = touchedNodes(before, after);
-  const anim = activeAnimation(after);
-  const times = sampleTimes(anim);
-  const frames = times.map((t) => ({ t, doc: evaluate(after, t) }));
+  const existing = new Set(issuesIn(before).map(key));
+  return issuesIn(after).filter((i) => !existing.has(key(i)));
+}
+
+const key = (i: CheckIssue) => `${i.check}:${i.nodeId}`;
+
+function issuesIn(doc: AnimaDocument): CheckIssue[] {
+  const ids = Object.keys(doc.nodes);
+  const anim = activeAnimation(doc);
+  const frames = sampleTimes(anim).map((t) => evaluate(doc, t));
   const pivoting = new Set(anim?.tracks.filter((t) => PIVOT_PROPS.has(t.prop) && varies(t.keys)).map((t) => t.nodeId));
-  const offCanvas = ids.filter((id) => shown(after, id) && frames.every(({ doc }) => isOutside(doc, id))).flatMap((id) => issue("off-canvas", frames[0]!.doc, id, 0) ?? []);
-  const offIds = new Set(offCanvas.map((i) => i.nodeId));
-  const pivots = ids.filter((id) => pivoting.has(id)).flatMap((id) => pivotIssue(frames[0]!.doc, id) ?? []);
-  return [...offCanvas.filter((i) => !ancestors(after, i.nodeId).some((a) => offIds.has(a))), ...pivots];
+  const offIds = new Set(ids.filter((id) => shown(doc, id) && frames.every((f) => isOutside(f, id))));
+  const offCanvas = [...offIds].filter((id) => !ancestors(doc, id).some((a) => offIds.has(a))).flatMap((id) => issue("off-canvas", frames[0]!, id, 0) ?? []);
+  const pivots = ids.filter((id) => pivoting.has(id)).flatMap((id) => pivotIssue(frames[0]!, id) ?? []);
+  return [...offCanvas, ...pivots];
 }
 
 function ancestors(doc: AnimaDocument, id: string): string[] {
@@ -42,16 +47,6 @@ function ancestors(doc: AnimaDocument, id: string): string[] {
 
 function shown(doc: AnimaDocument, id: string): boolean {
   return [id, ...ancestors(doc, id)].every((n) => doc.nodes[n]?.visible !== false);
-}
-
-function touchedNodes(before: AnimaDocument, after: AnimaDocument): string[] {
-  const diff = diffScenes(before, after);
-  const fromTracks = [...diff.tracks.added, ...diff.tracks.changed, ...diff.tracks.removed].map((key) => key.split(":")[1]!);
-  const retimed = new Set([...diff.animations.added, ...diff.animations.changed.map((a) => a.id)]);
-  if (before.activeAnimation !== after.activeAnimation && after.activeAnimation) retimed.add(after.activeAnimation);
-  const fromClips = after.animations.filter((a) => retimed.has(a.id)).flatMap((a) => a.tracks.map((t) => t.nodeId));
-  const ids = [...diff.nodes.added.map((n) => n.id), ...diff.nodes.changed.map((n) => n.id), ...fromTracks, ...fromClips];
-  return [...new Set(ids)].filter((id) => after.nodes[id]);
 }
 
 function activeAnimation(doc: AnimaDocument): Animation | undefined {

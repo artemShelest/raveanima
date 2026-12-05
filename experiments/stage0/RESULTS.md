@@ -404,8 +404,8 @@ Measured 2026-12-04, harness commit `da3b6de`, same environment and unchanged fi
   (11 777 chars, [`results/system-prompt-checks.txt`](results/system-prompt-checks.txt)).
 
 Before the live runs, the checks were replayed on the accepted plans of the previous four samples. As revised after
-review (pivot measured in the part's untransformed local coords; off-canvas only when a node is off the artboard at
-every sampled time), they flag the `s42` head (pivot at the artboard corner, more than 600 px away) and the `s44`
+review (every shown node checked, only issues a plan introduces reported; pivot measured in the part's
+untransformed local coords; off-canvas only when a node is off the artboard at every sampled time), they flag the `s42` head (pivot at the artboard corner, more than 600 px away) and the `s44`
 and `s45` tails, and nothing else in the 16 steps; the `s43` tail pivot, about 16 px off, now falls within the
 margin. The live runs below used the first version of the checks; their accepted plans also pass the revised
 checks. The 44-91 px figures below are the live first-attempt pivots.
