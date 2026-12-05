@@ -68,9 +68,8 @@ export function applyAnimation(out: AnimaDocument, anim: Animation, t: number, w
   }
 }
 
-/** applyAnimation at the held drawing time of the cadence; the camera group's own tracks stay smooth (camera on ones). */
-export function applyDrawing(out: AnimaDocument, anim: Animation, t: number): void {
-  const held = heldTime(out, t, anim.duration);
+/** applyAnimation at the drawing time `held` (default: the cadence hold of `t`); the camera group's own tracks stay smooth at `t`. */
+export function applyDrawing(out: AnimaDocument, anim: Animation, t: number, held = heldTime(out, t, anim.duration)): void {
   applyAnimation(out, anim, held);
   const cam = held === t ? undefined : cameraGroup(out);
   if (cam) applyAnimation(out, { ...anim, tracks: anim.tracks.filter((tr) => tr.nodeId === cam.id) }, t);

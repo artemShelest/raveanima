@@ -43,6 +43,37 @@ describe("drawing cadence", () => {
   });
 });
 
+describe("state-machine blend cadence", () => {
+  it.each([
+    [2, 1, 1, 1.5],
+    [3, 1, 0.5, 2],
+    [2, 3, 1.25, 0.75],
+  ])("on %is, from an outgoing clip %i frames in, at speeds %d and %d, the blended drawing holds within each transition hold; the camera moves every frame", (cadence, offset, idle, move) => {
+    const { ed, box, cam } = scene();
+    ed.execute("style.set", { cadence });
+    ed.execute("sm.new", { idleAnimation: ed.doc.activeAnimation });
+    ed.execute("sm.updateState", { state: "Idle", speed: idle });
+    ed.execute("sm.addInput", { name: "go", type: "bool" });
+    ed.execute("sm.addState", { name: "Move", animation: ed.doc.activeAnimation, speed: move });
+    ed.execute("sm.addTransition", { from: "Idle", to: "Move", conditions: [{ input: "go", value: true }], duration: 10 / FPS });
+    const sm = new StateMachineRuntime(ed.doc);
+    sm.advance(offset / FPS);
+    sm.setInput("go", true);
+    const frames = Array.from({ length: 10 }, (_, f) => {
+      if (f) sm.advance(1 / FPS);
+      expect(sm.previous).not.toBeNull();
+      const pose = sm.evaluate();
+      return { x: pose.nodes[box]!.transform.x, cam: pose.nodes[cam]!.transform.scaleX };
+    });
+    frames.forEach(({ x, cam }, f) => {
+      const start = frames[f - (f % cadence)]!;
+      if (f % cadence) expect(x).toBeCloseTo(start.x, 9);
+      else if (f) expect(x).not.toBeCloseTo(frames[f - 1]!.x, 6);
+      if (f) expect(cam).not.toBeCloseTo(frames[f - 1]!.cam, 6);
+    });
+  });
+});
+
 describe("style.set", () => {
   it("changes only doc.style, which renders and exports never write back, merges fields, validates and undoes", () => {
     const { ed } = scene();

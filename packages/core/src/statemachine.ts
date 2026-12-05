@@ -145,10 +145,16 @@ export class StateMachineRuntime {
 
   /** The document as it looks right now. */
   evaluate(): AnimaDocument {
+    // In a blend both drawings and the mix weight hold together, from the transition's own cadence hold.
+    const held = heldTime(this.doc, this.mixTime, this.mixDuration);
+    const lag = this.previous && this.mixTime - held;
     const pose = (p: Playing) => {
       const out = clone(this.doc);
       const a = this.anim(p.state);
-      if (a) applyDrawing(out, a, localTime(a, p.time));
+      if (a) {
+        const t = localTime(a, p.time);
+        applyDrawing(out, a, t, lag !== null && t < a.duration ? localTime(a, p.time - lag * (p.state.speed || 1)) : undefined);
+      }
       return { out, a };
     };
     const cur = pose(this.current);
@@ -156,7 +162,7 @@ export class StateMachineRuntime {
     // Crossfade: both poses start from the rest pose, so a state without animation blends back to it.
     const prev = pose(this.previous);
     const mix = (t: number) => Math.min(1, t / (this.mixDuration || 1));
-    const w = mix(heldTime(this.doc, this.mixTime, this.mixDuration));
+    const w = mix(held);
     const camera = cameraGroup(this.doc)?.id;
     const touched = new Set([...(prev.a?.tracks ?? []), ...(cur.a?.tracks ?? [])].map((t) => `${t.nodeId}\u0000${t.prop}`));
     for (const key of touched) {
