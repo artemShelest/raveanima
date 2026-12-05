@@ -345,3 +345,21 @@ export function trimContours(contours: Contour[], start: number, end: number, of
   // A wrapped window on a closed contour reads as one stroke: join [s,1] + [0,e-1].
   return runs;
 }
+
+/** After reparenting, rewrite a node's local transform so its world placement is unchanged. */
+export function keepWorld(doc: AnimaDocument, node: AnimaNode, world: Mat, parentWorld: Mat = node.parent ? worldMatrix(doc, node.parent) : IDENTITY): void {
+  const local = multiply(invert(parentWorld), world);
+  const t = node.transform;
+  const sx = Math.hypot(local[0], local[1]);
+  const det = local[0] * local[3] - local[1] * local[2];
+  const sy = det / (sx || 1);
+  const rotation = (Math.atan2(local[1], local[0]) * 180) / Math.PI;
+  // Solve the translation so that origin stays the pivot.
+  const probe = localMatrix({ ...t, x: 0, y: 0, rotation, scaleX: sx, scaleY: sy });
+  const o = apply(local, 0, 0);
+  t.rotation = +rotation.toFixed(6);
+  t.scaleX = +sx.toFixed(6);
+  t.scaleY = +sy.toFixed(6);
+  t.x = o.x - probe[4];
+  t.y = o.y - probe[5];
+}

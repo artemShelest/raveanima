@@ -1,4 +1,4 @@
-import { apply, clone, evaluate, nodeBounds, worldMatrix, type AnimaDocument, type Animation, type Bounds } from "@raveanima/core";
+import { apply, cameraGroup, clone, evaluate, nodeBounds, worldMatrix, type AnimaDocument, type Animation, type Bounds } from "@raveanima/core";
 import { deepEqual } from "./equal.js";
 
 const PIVOT_PROPS = new Set(["transform.rotation", "transform.scaleX", "transform.scaleY"]);
@@ -34,10 +34,20 @@ function issuesIn(doc: AnimaDocument): CheckIssue[] {
   const anim = activeAnimation(doc);
   const frames = sampleTimes(anim).map((t) => evaluate(doc, t));
   const pivoting = new Set(anim?.tracks.filter((t) => PIVOT_PROPS.has(t.prop) && varies(t.keys)).map((t) => t.nodeId));
-  const offIds = new Set(ids.filter((id) => shown(doc, id) && frames.every((f) => isOutside(f, id))));
+  const camera = cameraGroup(doc)?.id;
+  const uncut = camera ? frames.map((f) => withoutCamera(f, camera)) : frames;
+  const offIds = new Set(ids.filter((id) => shown(doc, id) && frames.every((f) => isOutside(f, id)) && (id === camera || uncut.every((f) => isOutside(f, id)))));
   const offCanvas = [...offIds].filter((id) => !ancestors(doc, id).some((a) => offIds.has(a))).flatMap((id) => issue("off-canvas", frames[0]!, id, 0) ?? []);
-  const pivots = ids.filter((id) => pivoting.has(id)).flatMap((id) => pivotIssue(frames[0]!, id) ?? []);
+  const pivots = ids.filter((id) => pivoting.has(id) && id !== camera).flatMap((id) => pivotIssue(frames[0]!, id) ?? []);
   return [...offCanvas, ...pivots];
+}
+
+// A camera move may frame a part out for the whole shot (a held close-up); only the camera itself leaving counts.
+function withoutCamera(frame: AnimaDocument, camera: string): AnimaDocument {
+  const out = clone(frame);
+  const t = out.nodes[camera]!.transform;
+  out.nodes[camera]!.transform = { ...t, x: t.originX, y: t.originY, rotation: 0, scaleX: 1, scaleY: 1 };
+  return out;
 }
 
 function ancestors(doc: AnimaDocument, id: string): string[] {

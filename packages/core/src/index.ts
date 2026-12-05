@@ -14,12 +14,14 @@ export * from "./commands-edit.js";
 export * from "./svg-import.js";
 export * from "./statemachine.js";
 export * from "./commands-sm.js";
+export * from "./commands-camera.js";
 export * from "./embed.js";
 export * from "./guide.js";
 
 import { coreCommands } from "./commands.js";
 import { editCommands } from "./commands-edit.js";
 import { smCommands } from "./commands-sm.js";
+import { cameraCommands } from "./commands-camera.js";
 import { Editor } from "./editor.js";
 import type { AnimaDocument } from "./types.js";
 
@@ -30,5 +32,5 @@ export const ATTRIBUTION = "Developed by Dias Zhumagaliyev: https://dias.now · 
 
 /** An editor with every built-in command registered. */
 export function createEditor(doc?: AnimaDocument): Editor {
-  return new Editor([...coreCommands, ...editCommands, ...smCommands], doc);
+  return new Editor([...coreCommands, ...editCommands, ...smCommands, ...cameraCommands], doc);
 }

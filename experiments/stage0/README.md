@@ -58,7 +58,8 @@ scene unchanged and the run continues.
 
 After a plan applies, scene checks (`checks.ts`, off with `--no-checks`) look for issues the plan introduced
 (present after it, not before): a node shown (it and its ancestors visible) and off-canvas at t = 0 and at every
-quarter point of the clip (so entrances and exits pass), or a rotation or scale track in the active clip whose pivot
+quarter point of the clip (so entrances and exits pass; inside the camera group of `camera.setup` a node must
+also be off with the camera's transform reset, so a held close-up passes but the camera carrying the scene off does not), or a rotation or scale track in the active clip whose pivot
 lies outside the part, measured in its own untransformed local coords and grown
 by max(8 px, 10%). A failure is rolled back and sent back like a failed step with
 each node, its bounds, pivot and a `node.setPivot` hint; the last attempt's plan is kept with `checkWarnings`
@@ -80,7 +81,7 @@ and tracks added, removed or changed, keyed `animationId:nodeId:prop`.
 ## Safety
 
 Model output is untrusted data. It can only name commands from the allowlist in `context.ts` (mutating node and
-animation commands, including `node.setPivot`), whose params are validated by the registry. It cannot reach files, shell, network or
+animation commands, including `node.setPivot` and `camera.setup`), whose params are validated by the registry. It cannot reach files, shell, network or
 `doc.load`. Image nodes and any `src` are rejected at the plan boundary, because the headless renderer loads image
 sources from files and URLs; rendering also refuses any non-`data:` image source. Inference is local Ollama only: an unreachable server, a missing model or a missing capability stops
 the run with an error, and there is no fallback.
