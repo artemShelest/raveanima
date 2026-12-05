@@ -120,7 +120,9 @@ function wholeCrossings(out: number[], p0: number, p1: number, p2: number, p3: n
   const qa = d0 - 2 * d1 + d2, qb = 2 * (d1 - d0);
   const slope = (t: number) => 3 * ((qa * t + qb) * t + d0);
   const disc = qb * qb - 4 * qa * d0;
-  const turns = Math.abs(qa) > 1e-12 ? (disc > 0 ? [(-qb - Math.sqrt(disc)) / (2 * qa), (-qb + Math.sqrt(disc)) / (2 * qa)] : []) : Math.abs(qb) > 1e-12 ? [-d0 / qb] : [];
+  // q / qa and d0 / q: the textbook form cancels when qa is tiny (a quadratic raised to a cubic, far from the origin).
+  const q = -(qb + (qb < 0 ? -1 : 1) * Math.sqrt(Math.max(0, disc))) / 2;
+  const turns = Math.abs(qa) > 1e-12 ? (disc > 0 ? [q / qa, d0 / q] : []) : Math.abs(qb) > 1e-12 ? [-d0 / qb] : [];
   const stops = [0, ...turns.filter((t) => t > 0 && t < 1).sort((a, b) => a - b), 1];
   for (let k = 1; k < stops.length; k++) {
     const t0 = stops[k - 1]!, t1 = stops[k]!, h0 = h(t0), h1 = h(t1), up = h1 > h0;
@@ -223,7 +225,7 @@ function boilNode(n: ShapeNode, paper: Mat, f: Field): ShapeNode {
  */
 export function boiled(doc: AnimaDocument): AnimaDocument {
   const { boil, seed } = docStyle(doc);
-  if (!(boil > 0)) return doc;
+  if (!(boil > 0) || !(doc.width > 0 && doc.height > 0)) return doc;
   const cam = cameraGroup(doc)?.id;
   const paper = new Map<string, Mat>();
   const matrixOf = (id: string | null): Mat => {
