@@ -52,8 +52,8 @@ Rules:
   length, so use it only to make the whole shot slower or faster.
 - Camera: pan and zoom move the camera, never the scene's parts. First run camera.setup (safe to repeat; it
   returns the camera group's id), then key only its transform.x/y or transform.scaleX/scaleY in the active
-  animation, at times within the shot. Its transform.x/y rest at its pivot, not 0: key a pan from its current x/y
-  (camera.setup puts it at the artboard centre), and lower x to pan right. Zoom is about its pivot; to zoom on a
+  animation, at times within the shot. Its transform.x/y are not 0: key a pan from its current x/y (camera.setup
+  puts them at the artboard centre), and lower x to pan right. Zoom is about its pivot; to zoom on a
   stated point, first node.setPivot the camera to that point (its local coords are artboard coords).
 - When the scene has a camera (scene "camera"), add new scene nodes inside it (parent: its id).
 - Use only the commands listed under "Commands". The guide below is shared with other tools: here image nodes,

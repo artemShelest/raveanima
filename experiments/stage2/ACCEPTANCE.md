@@ -59,6 +59,10 @@ The run log, the document after every step and the frames are kept outside the r
 - Hand-drawn shapes land at the top level, outside the Camera group, so a pan or zoom leaves them in place until
   `camera.setup` runs again ("Set up the camera."; the rules ask a camera prompt to run it first, but the live zoom
   skipped it because the camera existed). The desktop has no automatic placement into the camera.
+- Re-running `camera.setup` while the camera is moved or zoomed at the playhead refuses to sweep in a top-level node
+  that has its own transform tracks (it could not keep its place); the error names the node and the fix.
+- With parts selected, a camera request fails the selection scope (setting up or keying the camera changes layers
+  outside it); select the Camera, or nothing, to pan or zoom.
 - Panning past the scene's edge shows the empty background; no check notices a partial reveal.
 - Selecting the Camera outlines every node in the scene, which is busy on the canvas.
 - A prompt's undo entry is labelled with its first command ("Set pivot"), not the request.

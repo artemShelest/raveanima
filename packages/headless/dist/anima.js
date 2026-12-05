@@ -28423,6 +28423,7 @@ function moveIntoCamera(doc, cam, time3) {
   const above = doc.root.slice(at + 1);
   const camWorld = worldMatrix(evaluate(doc, time3), cam.id);
   const exact = camWorld.every((v, i) => v === IDENTITY[i]);
+  if (!exact) refuseUnplaceable(doc, cam, [...below, ...above], camWorld);
   const move = (id, index) => {
     const node2 = getNode(doc, id);
     const world = worldMatrix(doc, id);
@@ -28434,11 +28435,20 @@ function moveIntoCamera(doc, cam, time3) {
   above.forEach((id) => move(id, cam.children.length));
   return [...below, ...above];
 }
+function refuseUnplaceable(doc, cam, ids, camWorld) {
+  if (Math.abs(camWorld[0] * camWorld[3] - camWorld[1] * camWorld[2]) < 1e-12)
+    throw new Error(`camera.setup: camera ${cam.id} has zero scale at the playhead, so nodes cannot keep their place in it: move the playhead to a time where its scaleX and scaleY are not 0`);
+  const animated = ids.filter((id) => doc.animations.some((a) => a.tracks.some((t) => t.nodeId === id && t.prop.startsWith("transform."))));
+  if (animated.length)
+    throw new Error(
+      `camera.setup: ${animated.map((id) => `${id} "${doc.nodes[id].name}"`).join(", ")} ha${animated.length > 1 ? "ve" : "s"} transform tracks and the camera is moved or zoomed at the playhead, so they cannot keep their place: move the playhead to a time where the camera is at rest, or add them inside the camera (parent: ${cam.id}) instead`
+    );
+}
 var cameraCommands = [
   defineCommand({
     id: "camera.setup",
     title: "Set up camera",
-    description: `Put the whole scene in the camera: a top-level group named "${CAMERA_NAME}" (doc.inspect "camera" gives its id) whose local coords are artboard coords and whose pivot starts at the artboard centre. Pan and zoom animate its transform.x/y and scaleX/scaleY. Creates it around every top-level node; when it exists, moves top-level nodes added since into it, where they show at the playhead, and keeps its pivot and tracks. Safe to repeat. Returns {id, moved}.`,
+    description: `Put the whole scene in the camera: a top-level group named "${CAMERA_NAME}" (doc.inspect "camera" gives its id) whose local coords are artboard coords and whose pivot starts at the artboard centre. Pan and zoom animate its transform.x/y and scaleX/scaleY. Creates it around every top-level node; when it exists, moves top-level nodes added since into it, where they show at the playhead, and keeps its pivot and tracks; it refuses when the camera is moved or zoomed at the playhead and a node to move has transform tracks. Safe to repeat. Returns {id, moved}.`,
     params: external_exports.object({}),
     mutates: true,
     run: ({ doc, editor }) => {

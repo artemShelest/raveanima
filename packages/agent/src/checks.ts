@@ -38,7 +38,7 @@ function issuesIn(doc: AnimaDocument): CheckIssue[] {
   const uncut = camera ? frames.map((f) => withoutCamera(f, camera)) : frames;
   const offIds = new Set(ids.filter((id) => shown(doc, id) && frames.every((f) => isOutside(f, id)) && (id === camera || uncut.every((f) => isOutside(f, id)))));
   const offCanvas = [...offIds].filter((id) => !ancestors(doc, id).some((a) => offIds.has(a))).flatMap((id) => issue("off-canvas", frames[0]!, id, 0) ?? []);
-  const pivots = ids.filter((id) => pivoting.has(id)).flatMap((id) => pivotIssue(frames[0]!, id) ?? []);
+  const pivots = ids.filter((id) => pivoting.has(id) && id !== camera).flatMap((id) => pivotIssue(frames[0]!, id) ?? []);
   return [...offCanvas, ...pivots];
 }
 

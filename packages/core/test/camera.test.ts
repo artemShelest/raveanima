@@ -57,4 +57,16 @@ describe("camera.setup", () => {
     expect({ node: ed.doc.nodes[cam]!.transform, tracks: ed.doc.animations[0]!.tracks.filter((t) => t.nodeId === cam) }).toEqual(camera);
     expectSamePlacements(placementsAt(ed, 0.5, [...leaves, below, above]), before);
   });
+
+  it("refuses, changing nothing, to sweep in a node with transform tracks while the camera is zoomed at the playhead", () => {
+    const { ed } = scene();
+    const cam = ed.execute<{ id: string }>("camera.setup").id;
+    ed.execute("node.update", { id: cam, props: { transform: { scaleX: 2, scaleY: 2 } } });
+    const b = ed.execute<{ id: string }>("node.add", { type: "rect", props: { name: "Bird", transform: { x: 300 } } }).id;
+    ed.execute("keyframe.set", { nodeId: b, prop: "transform.x", time: 0, value: 300 });
+    ed.execute("keyframe.set", { nodeId: b, prop: "transform.x", time: 2, value: 500 });
+    const before = clone(ed.doc);
+    expect(() => ed.execute("camera.setup")).toThrow(/Bird.*parent: /);
+    expect(ed.doc).toEqual(before);
+  });
 });
