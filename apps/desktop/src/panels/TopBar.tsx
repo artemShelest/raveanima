@@ -1,4 +1,4 @@
-import { docStyle } from "@raveanima/core";
+import { docStyle, SEED_MAX } from "@raveanima/core";
 import { editor, getUi, run, setUi, useStore, type Tool } from "../store";
 import { Icon, type IconName } from "../icons";
 import { openDocument, saveDocument, newDocument, pickAndImport } from "../platform";
@@ -91,6 +91,11 @@ export function TopBar() {
 
 const CADENCE_LABELS = { 1: "Smooth", 2: "On twos", 3: "On threes" } as const;
 const TONE_LABELS = { color: "Colour", mono: "Mono", ink: "Ink" } as const;
+const BOILS: [number, string][] = [
+  [0, "No boil"],
+  [1.5, "Light boil"],
+  [3, "Strong boil"],
+];
 
 function StyleControl() {
   const style = docStyle(editor.doc);
@@ -110,6 +115,18 @@ function StyleControl() {
           </option>
         ))}
       </select>
+      <select className="sel" title="Line boil: outlines redrawn with a small wobble that changes every drawing" value={style.boil} onChange={(e) => run("style.set", { boil: Number(e.target.value) })}>
+        {(BOILS.some(([v]) => v === style.boil) ? BOILS : [...BOILS, [style.boil, `Boil ${style.boil}`] as const]).map(([v, label]) => (
+          <option key={v} value={v}>
+            {label}
+          </option>
+        ))}
+      </select>
+      {style.boil > 0 && (
+        <button className="pill ghost" title="New boil: draw the wobble from another seed" onClick={() => run("style.set", { seed: (style.seed + 1) % (SEED_MAX + 1) })}>
+          <Icon name="refresh" />
+        </button>
+      )}
     </div>
   );
 }
