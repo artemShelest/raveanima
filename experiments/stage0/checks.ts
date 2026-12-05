@@ -47,7 +47,10 @@ function shown(doc: AnimaDocument, id: string): boolean {
 function touchedNodes(before: AnimaDocument, after: AnimaDocument): string[] {
   const diff = diffScenes(before, after);
   const fromTracks = [...diff.tracks.added, ...diff.tracks.changed, ...diff.tracks.removed].map((key) => key.split(":")[1]!);
-  const ids = [...diff.nodes.added.map((n) => n.id), ...diff.nodes.changed.map((n) => n.id), ...fromTracks];
+  const retimed = new Set([...diff.animations.added, ...diff.animations.changed.map((a) => a.id)]);
+  if (before.activeAnimation !== after.activeAnimation && after.activeAnimation) retimed.add(after.activeAnimation);
+  const fromClips = after.animations.filter((a) => retimed.has(a.id)).flatMap((a) => a.tracks.map((t) => t.nodeId));
+  const ids = [...diff.nodes.added.map((n) => n.id), ...diff.nodes.changed.map((n) => n.id), ...fromTracks, ...fromClips];
   return [...new Set(ids)].filter((id) => after.nodes[id]);
 }
 
