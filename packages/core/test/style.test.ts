@@ -148,4 +148,23 @@ describe("ink Lottie export", () => {
     for (const kid of kids) expect(tr(kid)).toMatchObject({ p: { a: 0, k: [0, 0] }, r: { k: 0 }, s: { k: [100, 100] }, o: { a: 0, k: 100 } });
     expect(warnings.filter((w) => /blur/.test(w))).toEqual([]);
   });
+
+  it.each<[string, Record<string, unknown>, [string, unknown, unknown, string?][], boolean]>([
+    ["a light colour and a thick width, each harmless alone, together band a dark thin stroke", { stroke: { paint: "#33261a", width: 4 } }, [["stroke.paint.color", "#33261a", "#e8a24a"], ["stroke.width", 4, 12]], true],
+    ["a width easing past its last key bands a light stroke", { stroke: { paint: "#e8a24a", width: 4 } }, [["stroke.width", 4, 8, "backOut"]], true],
+    ["a light fill turning dark", { fill: "#e8a24a" }, [["fill.color", "#e8a24a", "#33261a"]], true],
+    ["a dark stroke that thickens and stays dark", { stroke: { paint: "#33261a", width: 4 } }, [["stroke.paint.color", "#33261a", "#000000"], ["stroke.width", 4, 12]], false],
+  ])("warns that ink may change from the rest-pose choice iff %s", (_, props, tracks, warns) => {
+    const ed = createEditor(createDocument({ fps: FPS }));
+    const id = ed.execute<{ id: string }>("node.add", { type: "rect", props: { fill: "#ffffff", ...props } }).id;
+    ed.execute("anim.new", { duration: 1 });
+    for (const [prop, a, b, ease = "linear"] of tracks) {
+      ed.execute("keyframe.set", { nodeId: id, prop, time: 0, value: a, ease });
+      ed.execute("keyframe.set", { nodeId: id, prop, time: 1, value: b });
+    }
+    ed.execute("style.set", { tone: "ink" });
+    const warnings: string[] = [];
+    exportLottie(ed.doc, null, warnings);
+    expect(warnings.some((w) => w.includes("can change what ink draws"))).toBe(warns);
+  });
 });

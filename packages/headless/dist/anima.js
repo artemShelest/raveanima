@@ -8576,6 +8576,12 @@ function styled(doc, anim, warnings) {
   for (const n of Object.values(doc.nodes))
     if (out.nodes[bandGroupId(n.id)] && fades(n.id)) warnings.push(`"${n.name}": Lottie players may show its ink band through the white stroke while it is translucent`);
   if (!anim) return { doc: out, anim };
+  if (tone === "ink")
+    for (const node2 of Object.values(doc.nodes)) {
+      const tracks = anim.tracks.filter((t) => t.nodeId === node2.id && INK_PROPS.includes(t.prop) && t.keys.length);
+      if (tracks.length && inkMayChange(node2, tracks))
+        warnings.push(`"${node2.name}": its keyed ${tracks.map((t) => t.prop).join(" and ")} can change what ink draws (black or white, outline, band); Lottie keeps the rest-pose choice`);
+    }
   const cam = cameraGroup(doc)?.id;
   const last = Math.round(anim.duration * doc.fps);
   const baked = (t) => cadence === 1 || t.nodeId === cam ? t.keys : [...Array.from({ length: Math.floor(last / cadence) + 1 }, (_, i) => i * cadence), ...last % cadence ? [last] : []].map((f) => ({ time: f / doc.fps, value: sampleTrack(t.keys, f / doc.fps), ease: "hold" }));
@@ -8584,10 +8590,7 @@ function styled(doc, anim, warnings) {
     const color = node2 && toneColor(tone, node2, t.prop);
     const keys = baked(t);
     const own2 = { ...t, keys: color ? keys.map((k) => ({ ...k, value: typeof k.value === "string" ? color(k.value) : k.value })) : keys };
-    if (tone !== "ink" || !node2) return [own2];
-    if (INK_PROPS.includes(t.prop) && t.keys.some((k) => inkChoice(keyed(node2, t.prop, k.value)) !== inkChoice(node2)))
-      warnings.push(`"${node2.name}": its keyed ${t.prop} changes what ink draws (black or white, outline, band); Lottie keeps the rest-pose choice`);
-    if (!out.nodes[bandGroupId(t.nodeId)]) return [own2];
+    if (tone !== "ink" || !node2 || !out.nodes[bandGroupId(t.nodeId)]) return [own2];
     const fold = bandFold(node2);
     if (t.prop === "opacity") return [{ ...t, nodeId: bandGroupId(t.nodeId), keys: keys.map((k) => ({ ...k, value: k.value * fold })) }];
     if (t.prop === "blur" || t.prop.startsWith("transform.")) return [{ ...t, nodeId: bandGroupId(t.nodeId), keys }];
@@ -8603,6 +8606,23 @@ function styled(doc, anim, warnings) {
   return { doc: { ...out, animations: doc.animations.map((a) => a === anim ? styledAnim : a) }, anim: styledAnim };
 }
 var INK_PROPS = ["fill.color", "stroke.paint.color", "stroke.width"];
+var INK_POSES = 4096;
+function inkMayChange(node2, tracks) {
+  const reach = (t) => {
+    const keys = t.keys.map((k) => k.value);
+    if (t.prop !== "stroke.width") return keys;
+    const over = t.keys.slice(0, -1).flatMap((k, i) => {
+      const c = easeToCubic(k.ease);
+      const [a, b] = [k.value, t.keys[i + 1].value];
+      return c ? [Math.min(0, c[1], c[3]), Math.max(1, c[1], c[3])].map((p) => a + (b - a) * p) : [];
+    });
+    return [...keys, ...over];
+  };
+  const values = tracks.map((t) => [...new Set(reach(t).map((v) => JSON.stringify(v)))].map((v) => JSON.parse(v)));
+  if (values.reduce((n, v) => n * (v.length + 1), 1) > INK_POSES) return true;
+  const poses = tracks.reduce((ps, t, i) => ps.flatMap((n) => [n, ...values[i].map((v) => keyed(n, t.prop, v))]), [node2]);
+  return poses.some((n) => inkChoice(n) !== inkChoice(node2));
+}
 function keyed(node2, prop2, value) {
   const copy = clone(node2);
   try {

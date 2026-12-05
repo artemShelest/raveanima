@@ -329,6 +329,12 @@ function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]):
   for (const n of Object.values(doc.nodes))
     if (out.nodes[bandGroupId(n.id)] && fades(n.id)) warnings.push(`"${n.name}": Lottie players may show its ink band through the white stroke while it is translucent`);
   if (!anim) return { doc: out, anim };
+  if (tone === "ink")
+    for (const node of Object.values(doc.nodes)) {
+      const tracks = anim.tracks.filter((t) => t.nodeId === node.id && INK_PROPS.includes(t.prop) && t.keys.length);
+      if (tracks.length && inkMayChange(node, tracks))
+        warnings.push(`"${node.name}": its keyed ${tracks.map((t) => t.prop).join(" and ")} can change what ink draws (black or white, outline, band); Lottie keeps the rest-pose choice`);
+    }
   const cam = cameraGroup(doc)?.id;
   const last = Math.round(anim.duration * doc.fps);
   const baked = (t: Track): Keyframe[] =>
@@ -340,10 +346,7 @@ function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]):
     const color = node && toneColor(tone, node, t.prop);
     const keys = baked(t);
     const own = { ...t, keys: color ? keys.map((k) => ({ ...k, value: typeof k.value === "string" ? color(k.value) : k.value })) : keys };
-    if (tone !== "ink" || !node) return [own];
-    if (INK_PROPS.includes(t.prop) && t.keys.some((k) => inkChoice(keyed(node, t.prop, k.value)) !== inkChoice(node)))
-      warnings.push(`"${node.name}": its keyed ${t.prop} changes what ink draws (black or white, outline, band); Lottie keeps the rest-pose choice`);
-    if (!out.nodes[bandGroupId(t.nodeId)]) return [own];
+    if (tone !== "ink" || !node || !out.nodes[bandGroupId(t.nodeId)]) return [own];
     const fold = bandFold(node);
     if (t.prop === "opacity") return [{ ...t, nodeId: bandGroupId(t.nodeId), keys: keys.map((k) => ({ ...k, value: (k.value as number) * fold })) }];
     if (t.prop === "blur" || t.prop.startsWith("transform.")) return [{ ...t, nodeId: bandGroupId(t.nodeId), keys }];
@@ -360,6 +363,27 @@ function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]):
 }
 
 const INK_PROPS = ["fill.color", "stroke.paint.color", "stroke.width"];
+const INK_POSES = 4096;
+
+// Ink thresholds each of these values, so over the box of the tracks' reachable ranges its choice changes only if it
+// changes at a corner: rest or key values (colours interpolate clamped), and a width's overshoot bounded by its ease's
+// control points. Past INK_POSES corners, assume it changes.
+function inkMayChange(node: AnimaNode, tracks: Track[]): boolean {
+  const reach = (t: Track): unknown[] => {
+    const keys = t.keys.map((k) => k.value);
+    if (t.prop !== "stroke.width") return keys;
+    const over = t.keys.slice(0, -1).flatMap((k, i) => {
+      const c = easeToCubic(k.ease);
+      const [a, b] = [k.value as number, t.keys[i + 1]!.value as number];
+      return c ? [Math.min(0, c[1], c[3]), Math.max(1, c[1], c[3])].map((p) => a + (b - a) * p) : [];
+    });
+    return [...keys, ...over];
+  };
+  const values = tracks.map((t) => [...new Set(reach(t).map((v) => JSON.stringify(v)))].map((v) => JSON.parse(v) as unknown));
+  if (values.reduce((n, v) => n * (v.length + 1), 1) > INK_POSES) return true;
+  const poses = tracks.reduce((ps, t, i) => ps.flatMap((n) => [n, ...values[i]!.map((v) => keyed(n, t.prop, v))]), [node]);
+  return poses.some((n) => inkChoice(n) !== inkChoice(node));
+}
 
 function keyed(node: AnimaNode, prop: string, value: unknown): AnimaNode {
   const copy = clone(node);
