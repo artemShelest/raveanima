@@ -28421,6 +28421,7 @@ function moveIntoCamera(doc, cam, time3) {
   const at = doc.root.indexOf(cam.id);
   const below = doc.root.slice(0, at);
   const above = doc.root.slice(at + 1);
+  if (!below.length && !above.length) return [];
   const camWorld = worldMatrix(evaluate(doc, time3), cam.id);
   const exact = camWorld.every((v, i) => v === IDENTITY[i]);
   if (!exact) refuseUnplaceable(doc, cam, [...below, ...above], camWorld);

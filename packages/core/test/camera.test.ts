@@ -36,6 +36,8 @@ describe("camera.setup", () => {
     const settled = clone(ed.doc);
     expect(ed.execute("camera.setup")).toEqual({ id, moved: [] });
     expect(ed.doc).toEqual(settled);
+    ed.execute("node.update", { id, props: { transform: { scaleX: 0, scaleY: 0 } } });
+    expect(ed.execute("camera.setup")).toEqual({ id, moved: [] });
   });
 
   it("recognises a renamed, zoomed, panning camera and moves later top-level nodes in, keeping place at the playhead, stacking, pivot and tracks", () => {
