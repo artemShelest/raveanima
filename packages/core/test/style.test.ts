@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clone, createDocument, createEditor, evaluate, evaluateFrame, exportLottie, exportSvg, INK_LINE, toned, type AnimaNode, type Tone } from "../src/index.js";
+import { bandId, clone, createDocument, createEditor, evaluate, evaluateFrame, exportLottie, exportSvg, INK_LINE, toned, type AnimaNode, type Tone } from "../src/index.js";
 
 const FPS = 30;
 
@@ -54,7 +54,8 @@ describe("style.set", () => {
 
 describe("tones", () => {
   const black = { paint: { type: "solid", color: "#000000" } };
-  it.each<[Tone, Record<string, unknown>, Partial<AnimaNode>]>([
+  const white = { paint: { type: "solid", color: "#ffffff" } };
+  it.each<[Tone, Record<string, unknown>, Partial<AnimaNode>, Partial<AnimaNode>?]>([
     ["mono", { fill: "#3080c0", stroke: { paint: "#e8a24a", width: 5 }, shadow: { color: "#e8a24a80" } }, { fill: { type: "solid", color: "#747474" }, stroke: { paint: { type: "solid", color: "#ababab" }, width: 5 } as never, shadow: { color: "#ababab80" } as never }],
     ["mono", { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#33261a80" }] } }, { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#28282880" }] } }],
     ["ink", { fill: "#3080c080", shadow: { color: "#000000" } }, { fill: { type: "solid", color: "#ffffff80" }, stroke: { ...black, width: INK_LINE } as never, shadow: null }],
@@ -62,12 +63,18 @@ describe("tones", () => {
     ["ink", { type: "path", closed: false, fill: "#3080c0", stroke: null }, { stroke: null }],
     ["ink", { type: "path", closed: false, stroke: { paint: "#e8a24a", width: 4 } }, { fill: { type: "none" }, stroke: { ...black, width: 4 } as never }],
     ["ink", { type: "text", fill: "#e8a24a" }, { fill: { type: "solid", color: "#000000" }, stroke: null }],
-  ])("%s draws %j as %j", (tone, { type = "rect", ...props }, expected) => {
+    ["ink", { type: "ellipse", fill: "#33261a" }, { fill: { type: "solid", color: "#000000" }, stroke: null }],
+    ["ink", { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#606060" }] } }, { fill: { type: "linear", from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#000000" }] }, stroke: null }],
+    ["ink", { type: "path", closed: false, stroke: { paint: "#e8a24a", width: 26 } }, { stroke: { ...white, width: 26 } as never }, { fill: { type: "none" }, stroke: { ...black, width: 26 + 2 * INK_LINE } as never }],
+    ["ink", { type: "path", closed: false, stroke: { paint: "#33261a", width: 12 } }, { stroke: { ...black, width: 12 } as never }],
+  ])("%s draws %j as %j, band %j", (tone, { type = "rect", ...props }, expected, band) => {
     const ed = createEditor(createDocument({ background: "#3080c0" }));
     const id = ed.execute<{ id: string }>("node.add", { type, props }).id;
     ed.execute("style.set", { tone });
     const out = toned(ed.doc);
     expect(out.nodes[id]).toMatchObject(expected);
+    expect(out.root).toEqual(band ? [bandId(id), id] : [id]);
+    if (band) expect(out.nodes[bandId(id)]).toMatchObject(band);
     expect(out.background).toBe(tone === "mono" ? "#747474" : "#ffffff");
   });
 });

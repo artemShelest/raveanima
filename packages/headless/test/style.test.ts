@@ -13,6 +13,8 @@ function scene(style: AnimaDocument["style"]): AnimaDocument {
   add("ellipse", { width: 70, height: 50, transform: { x: 110, y: 110 }, fill: { type: "linear", from: { x: -35, y: 0 }, to: { x: 35, y: 0 }, stops: [{ offset: 0, color: "#9ccb7a" }, { offset: 1, color: "#33261a80" }] } });
   add("star", { radius: 30, innerRadius: 14, fill: "#c97b6a", stroke: { paint: "#8a6a3f", width: 6 }, transform: { x: 190, y: 120 } });
   add("path", { closed: false, points: [{ x: 10, y: 140 }, { x: 70, y: 100 }], stroke: { paint: "#7a4a2a", width: 4 } });
+  add("ellipse", { width: 30, height: 20, fill: "#33261a", transform: { x: 120, y: 30 } });
+  add("path", { closed: false, points: [{ x: 150, y: 20 }, { x: 230, y: 60 }], stroke: { paint: "#e8a24a", width: 14 } });
   const cam = ed.execute<{ id: string }>("camera.setup").id;
   ed.execute("anim.new", { duration: 1, loop: "none" });
   ed.execute("keyframe.set", { nodeId: box, prop: "transform.x", time: 0, value: 40 });

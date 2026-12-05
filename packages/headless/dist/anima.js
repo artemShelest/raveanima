@@ -7503,6 +7503,8 @@ var CADENCES = [1, 2, 3];
 var TONES = ["color", "mono", "ink"];
 var INK = "#000000";
 var INK_LINE = 3;
+var INK_DARK = 0.25;
+var INK_THICK = 8;
 var LUMA = [0.2126, 0.7152, 0.0722];
 var INK_CONTRAST = 100;
 function docStyle(doc) {
@@ -7542,32 +7544,55 @@ function monoNode(n) {
     shadow: n.shadow && { ...n.shadow, color: grey(n.shadow.color) }
   };
 }
+var dark = (p) => {
+  const colors = p.type === "none" ? [] : p.type === "solid" ? [p.color] : p.stops.map((st) => st.color);
+  return colors.length > 0 && colors.reduce((sum, c) => sum + luma(c), 0) / colors.length < INK_DARK * 255;
+};
+var inkFor = (p) => dark(p) ? ink : paper;
+var banded = (s) => strokes(s) && s.width > INK_THICK && !dark(s.paint);
+var shape = (n) => n.type !== "group" && n.type !== "image" && n.type !== "text";
+var bandId = (id) => `${id}-band`;
 function inkNode(n) {
-  const stroke = n.stroke && { ...n.stroke, paint: mapPaint(n.stroke.paint, ink) };
+  const stroke = n.stroke && { ...n.stroke, paint: mapPaint(n.stroke.paint, banded(n.stroke) && shape(n) ? paper : ink) };
   if (n.type === "group" || n.type === "image") return { ...n, shadow: null };
   if (n.type === "text") return { ...n, fill: mapPaint(n.fill, ink), stroke, shadow: null };
-  const outline = !strokes(stroke) && closed(n) && paints(n.fill);
+  const outline = !strokes(stroke) && closed(n) && paints(n.fill) && !dark(n.fill);
   return {
     ...n,
-    fill: mapPaint(n.fill, paper),
+    fill: mapPaint(n.fill, inkFor(n.fill)),
     stroke: outline ? { paint: { type: "solid", color: INK }, width: INK_LINE, join: "round", cap: "round" } : stroke,
     shadow: null
   };
 }
+function band(n) {
+  if (!shape(n) || !banded(n.stroke)) return null;
+  return { ...n, id: bandId(n.id), fill: { type: "none" }, stroke: { ...n.stroke, paint: mapPaint(n.stroke.paint, ink), width: n.stroke.width + 2 * INK_LINE }, shadow: null };
+}
+function inkDoc(doc) {
+  const nodes = Object.fromEntries(Object.entries(doc.nodes).map(([id, n]) => [id, inkNode(n)]));
+  const bands = new Map(Object.values(doc.nodes).flatMap((n) => band(n) ?? []).map((b) => [b.id, b]));
+  if (!bands.size) return { ...doc, background: paper(doc.background), nodes };
+  const below = (ids, mask) => ids.flatMap((id, i) => bands.has(bandId(id)) && !(mask && i === 0) ? [bandId(id), id] : [id]);
+  for (const b of bands.values()) nodes[b.id] = b;
+  for (const n of Object.values(nodes)) if (n.type === "group") nodes[n.id] = { ...n, children: below(n.children, n.clip && n.children.length > 1) };
+  return { ...doc, background: paper(doc.background), nodes, root: below(doc.root, false) };
+}
 function toned(doc) {
   const { tone } = docStyle(doc);
   if (tone === "color") return doc;
-  const node2 = tone === "mono" ? monoNode : inkNode;
-  return {
-    ...doc,
-    background: tone === "mono" ? grey(doc.background) : paper(doc.background),
-    nodes: Object.fromEntries(Object.entries(doc.nodes).map(([id, n]) => [id, node2(n)]))
-  };
+  if (tone === "ink") return inkDoc(doc);
+  return { ...doc, background: grey(doc.background), nodes: Object.fromEntries(Object.entries(doc.nodes).map(([id, n]) => [id, monoNode(n)])) };
 }
 function toneColor(tone, node2, prop2) {
   if (tone === "color" || !["fill.color", "stroke.paint.color", "shadow.color"].includes(prop2)) return null;
   if (tone === "mono") return grey;
-  return prop2 === "fill.color" && node2.type !== "text" ? paper : ink;
+  const byLightness = (c) => inkFor({ type: "solid", color: c })(c);
+  if (prop2 === "fill.color") return node2.type === "text" ? ink : byLightness;
+  return prop2 === "stroke.paint.color" && shape(node2) && (node2.stroke?.width ?? 0) > INK_THICK ? byLightness : ink;
+}
+function inkChoice(n) {
+  if (!shape(n)) return "";
+  return `${dark(n.fill)}|${strokes(n.stroke)}|${banded(n.stroke)}`;
 }
 function imageFilter(tone) {
   if (tone === "color") return null;
@@ -8500,14 +8525,31 @@ function styled(doc, anim, warnings) {
   if (!anim) return { doc: out, anim };
   const cam = cameraGroup(doc)?.id;
   const last = Math.round(anim.duration * doc.fps);
+  const baked = (t) => cadence === 1 || t.nodeId === cam ? t.keys : Array.from({ length: Math.floor(last / cadence) + 1 }, (_, i) => ({ time: i * cadence / doc.fps, value: sampleTrack(t.keys, i * cadence / doc.fps), ease: "hold" }));
   const track = (t) => {
     const node2 = doc.nodes[t.nodeId];
     const color = node2 && toneColor(tone, node2, t.prop);
-    const keys = cadence === 1 || t.nodeId === cam ? t.keys : Array.from({ length: Math.floor(last / cadence) + 1 }, (_, i) => ({ time: i * cadence / doc.fps, value: sampleTrack(t.keys, i * cadence / doc.fps), ease: "hold" }));
-    return { ...t, keys: color ? keys.map((k) => ({ ...k, value: typeof k.value === "string" ? color(k.value) : k.value })) : keys };
+    const keys = baked(t);
+    const own2 = { ...t, keys: color ? keys.map((k) => ({ ...k, value: typeof k.value === "string" ? color(k.value) : k.value })) : keys };
+    if (tone !== "ink" || !node2) return [own2];
+    if (INK_PROPS.includes(t.prop) && t.keys.some((k) => inkChoice(keyed(node2, t.prop, k.value)) !== inkChoice(node2)))
+      warnings.push(`"${node2.name}": its keyed ${t.prop} changes what ink draws (black or white, outline, band); Lottie keeps the rest-pose choice`);
+    if (!out.nodes[bandId(t.nodeId)] || t.prop === "fill.color" || t.prop === "stroke.paint.color") return [own2];
+    const widen = t.prop === "stroke.width" ? (v) => v + 2 * INK_LINE : (v) => v;
+    return [own2, { ...t, nodeId: bandId(t.nodeId), keys: keys.map((k) => ({ ...k, value: widen(k.value) })) }];
   };
-  const styledAnim = { ...anim, tracks: anim.tracks.map(track) };
+  const styledAnim = { ...anim, tracks: anim.tracks.flatMap(track) };
   return { doc: { ...out, animations: doc.animations.map((a) => a === anim ? styledAnim : a) }, anim: styledAnim };
+}
+var INK_PROPS = ["fill.color", "stroke.paint.color", "stroke.width"];
+function keyed(node2, prop2, value) {
+  const copy = clone(node2);
+  try {
+    setProp(copy, prop2, value);
+  } catch {
+    return node2;
+  }
+  return copy;
 }
 function exportLottie(source, animId, warnings = []) {
   const { doc, anim } = styled(source, source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null, warnings);
@@ -9595,9 +9637,9 @@ function stringifyPrimitive(value) {
     return `"${value}"`;
   return `${value}`;
 }
-function optionalKeys(shape) {
-  return Object.keys(shape).filter((k) => {
-    return shape[k]._zod.optin !== void 0 && shape[k]._zod.optout === "optional";
+function optionalKeys(shape2) {
+  return Object.keys(shape2).filter((k) => {
+    return shape2[k]._zod.optin !== void 0 && shape2[k]._zod.optout === "optional";
   });
 }
 var NUMBER_FORMAT_RANGES = /* @__PURE__ */ (() => ({
@@ -9646,33 +9688,33 @@ function omit(schema, mask) {
   mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)).filter((key) => !omitted.has(key)));
   return clone2(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
 }
-function extend(schema, shape) {
-  if (!isPlainObject(shape)) {
+function extend(schema, shape2) {
+  if (!isPlainObject(shape2)) {
     throw new Error("Invalid input to extend: expected a plain object");
   }
   const checks = schema._zod.def.checks;
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
     const existingShape = sourceShape(schema);
-    for (const key of Reflect.ownKeys(shape)) {
+    for (const key of Reflect.ownKeys(shape2)) {
       if (Object.getOwnPropertyDescriptor(existingShape, key) !== void 0) {
         throw new Error("Cannot overwrite keys on object schemas containing refinements. Use `.safeExtend()` instead.");
       }
     }
   }
-  return clone2(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape) }));
+  return clone2(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape2) }));
 }
-function extended(schema, shape) {
+function extended(schema, shape2) {
   const newShape = {};
   mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)));
-  mirrorProps(newShape, shape);
+  mirrorProps(newShape, shape2);
   return newShape;
 }
-function safeExtend(schema, shape) {
-  if (!isPlainObject(shape)) {
+function safeExtend(schema, shape2) {
+  if (!isPlainObject(shape2)) {
     throw new Error("Invalid input to safeExtend: expected a plain object");
   }
-  return clone2(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape) }));
+  return clone2(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape2) }));
 }
 function merge(a, b) {
   if (!b?._zod?.def) {
@@ -12120,10 +12162,10 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
   }
   const _normalized = cached(() => normalizeDef(def));
   defineLazyInternal(inst, "propValues", (zod) => {
-    const shape = zod.def.shape;
+    const shape2 = zod.def.shape;
     const propValues = {};
-    for (const key in shape) {
-      const field = shape[key]._zod;
+    for (const key in shape2) {
+      const field = shape2[key]._zod;
       if (field.values) {
         if (!Object.prototype.hasOwnProperty.call(propValues, key)) {
           assignProp(propValues, key, /* @__PURE__ */ new Set());
@@ -12155,7 +12197,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     }
     payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
     const proms = [];
-    const shape = value.shape;
+    const shape2 = value.shape;
     const abortEarly = ctx?.abortEarly;
     let seen = payload.issues.length;
     for (const key of value.allKeys) {
@@ -12166,7 +12208,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
       }
       if (key === "__proto__")
         continue;
-      const el = shape[key];
+      const el = shape2[key];
       const optin = el._zod.optin;
       const optout = el._zod.optout;
       const r = el._zod.run({ value: input2[key], issues: [] }, ctx);
@@ -12187,10 +12229,10 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
   const superParse = inst._zod.parse;
   const _normalized = cached(() => normalizeDef(def));
   const memo2 = globalConfig.memoizer;
-  const generateFastpass = (shape) => {
+  const generateFastpass = (shape2) => {
     const normalized = _normalized.value;
     const syms = normalized.symbolKeys;
-    const doc = new Doc(["payload", "ctx"], { shape, inst, memo: memo2, syms });
+    const doc = new Doc(["payload", "ctx"], { shape: shape2, inst, memo: memo2, syms });
     const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
     const prefixStr = (id, k) => `
           let ${id}_ab = false;
@@ -12217,7 +12259,7 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
       const id = ids[key];
       const k = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc2(key);
       const isPresent = `${k} in input`;
-      const schema = shape[key];
+      const schema = shape2[key];
       const optin = schema?._zod?.optin;
       const isOptionalIn = optin !== void 0;
       const isOptionalOut = schema?._zod?.optout === "optional";
@@ -13656,7 +13698,7 @@ function isRecursive(inst, stack, resolve3) {
         result = answer;
     }
   };
-  const shape = (sh, spread) => {
+  const shape2 = (sh, spread) => {
     let answer = NONE;
     for (const key of Reflect.ownKeys(sh)) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
@@ -13677,7 +13719,7 @@ function isRecursive(inst, stack, resolve3) {
   switch (kind) {
     case "object": {
       const raw = rawShape(def);
-      merge2(raw ? shape(raw, true) : ASSUMED);
+      merge2(raw ? shape2(raw, true) : ASSUMED);
       check2(def.catchall);
       break;
     }
@@ -21888,12 +21930,12 @@ function generatePropertiesChecks(doc, ctx, def, accessor) {
     throw new ZodCompileUnsupportedError(`check with a custom "when" condition`);
   }
   doc.write(`if (${accessor} == null) return INVALID;`);
-  const shape = def.shape;
-  for (const key of Reflect.ownKeys(shape)) {
+  const shape2 = def.shape;
+  for (const key of Reflect.ownKeys(shape2)) {
     const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc2(key);
     const inputVar = newVar(ctx);
     doc.write(`const ${inputVar} = ${accessor}[${keyExpr}];`);
-    compileChild(doc, ctx, shape[key], inputVar, false);
+    compileChild(doc, ctx, shape2[key], inputVar, false);
   }
 }
 function generatePropertyCheck(doc, ctx, def, accessor) {
@@ -22275,13 +22317,13 @@ function generateDateCheck(doc, accessor) {
 function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
   const def = schema._zod.def;
   doc.write(`if (typeof ${accessor} !== "object" || ${accessor} === null || Array.isArray(${accessor})) return INVALID;`);
-  const shape = def.shape;
-  const keys = Object.keys(shape);
-  const symbolKeys = Object.getOwnPropertySymbols(shape);
+  const shape2 = def.shape;
+  const keys = Object.keys(shape2);
+  const symbolKeys = Object.getOwnPropertySymbols(shape2);
   const allKeys = symbolKeys.length ? [...keys, ...symbolKeys] : keys;
   const keyExpr = (k) => typeof k === "symbol" ? addConstant(ctx, k) : esc2(k);
   const propKey = (k) => typeof k === "symbol" ? `[${keyExpr(k)}]` : esc2(k);
-  const propShape = shape;
+  const propShape = shape2;
   if (keys.includes("__proto__")) {
     throw new ZodCompileUnsupportedError('object shape key "__proto__"');
   }
@@ -23788,10 +23830,10 @@ function _property(property, schema, params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _properties(shape, params) {
+function _properties(shape2, params) {
   return new $ZodCheckProperties({
     check: "properties",
-    shape,
+    shape: shape2,
     ...normalizeParams(params)
   });
 }
@@ -25053,21 +25095,21 @@ function inputOptin(schema) {
 var objectProcessor = (schema, ctx, _json, params) => {
   const json2 = _json;
   const def = schema._zod.def;
-  const shape = def.shape;
-  const symbolKeys = Object.getOwnPropertySymbols(shape);
+  const shape2 = def.shape;
+  const symbolKeys = Object.getOwnPropertySymbols(shape2);
   if (symbolKeys.length && handleUnrepresentable(schema, ctx, json2, params, "Symbol keys cannot be represented in JSON Schema")) {
     return;
   }
   json2.type = "object";
   json2.properties = {};
-  for (const key in shape) {
-    assignProp(json2.properties, key, processSchema(shape[key], ctx, {
+  for (const key in shape2) {
+    assignProp(json2.properties, key, processSchema(shape2[key], ctx, {
       ...params,
       path: [...params.path, "properties", key]
     }));
   }
   const requiredKeys = [];
-  for (const key of Object.keys(shape)) {
+  for (const key of Object.keys(shape2)) {
     const field = def.shape[key];
     if (ctx.io === "input" ? inputOptin(field) === void 0 : field._zod.optout === void 0) {
       requiredKeys.push(key);
@@ -26629,8 +26671,8 @@ function array(element, params) {
   return _array(ZodArray, element, params);
 }
 function keyof(schema) {
-  const shape = schema._zod.def.shape;
-  return _enum2(Object.keys(shape));
+  const shape2 = schema._zod.def.shape;
+  return _enum2(Object.keys(shape2));
 }
 var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
   _ensureDefaultMemoizer();
@@ -26682,26 +26724,26 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
     return util_exports.required(ZodNonOptional, this, args[0]);
   }
 });
-function object(shape, params) {
+function object(shape2, params) {
   const def = {
     type: "object",
-    shape: shape ?? {},
+    shape: shape2 ?? {},
     ...util_exports.normalizeParams(params)
   };
   return new ZodObject(def);
 }
-function strictObject(shape, params) {
+function strictObject(shape2, params) {
   return new ZodObject({
     type: "object",
-    shape,
+    shape: shape2,
     catchall: never(),
     ...util_exports.normalizeParams(params)
   });
 }
-function looseObject(shape, params) {
+function looseObject(shape2, params) {
   return new ZodObject({
     type: "object",
-    shape,
+    shape: shape2,
     catchall: unknown(),
     ...util_exports.normalizeParams(params)
   });
@@ -27240,8 +27282,8 @@ var meta2 = meta;
 var ZodInstanceOf = /* @__PURE__ */ $constructor("ZodInstanceOf", (inst, def) => {
   ZodCustom.init(inst, def);
 }, {
-  properties(shape, params) {
-    return this.check(_properties(shape, params));
+  properties(shape2, params) {
+    return this.check(_properties(shape2, params));
   }
 });
 function _instanceof(cls, params = {}) {
@@ -27827,13 +27869,13 @@ function convertBaseSchema(schema, ctx) {
       break;
     }
     case "object": {
-      const shape = {};
+      const shape2 = {};
       const properties = schema.properties || {};
       const requiredSet = new Set(schema.required || []);
       const additionalSchema = typeof schema.additionalProperties === "object" ? convertSchema(schema.additionalProperties, ctx) : void 0;
       for (const [key, propSchema] of Object.entries(properties)) {
         const propZodSchema = convertSchema(propSchema, ctx);
-        assignProp(shape, key, requiredSet.has(key) ? propZodSchema : propZodSchema.optional());
+        assignProp(shape2, key, requiredSet.has(key) ? propZodSchema : propZodSchema.optional());
       }
       if (schema.patternProperties) {
         const patternProps = schema.patternProperties;
@@ -27845,8 +27887,8 @@ function convertBaseSchema(schema, ctx) {
           looseRecords.push(z.looseRecord(keySchema, patternValue));
         }
         const schemasToIntersect = [];
-        if (Object.keys(shape).length > 0) {
-          schemasToIntersect.push(z.object(shape).passthrough());
+        if (Object.keys(shape2).length > 0) {
+          schemasToIntersect.push(z.object(shape2).passthrough());
         }
         schemasToIntersect.push(...looseRecords);
         if (schemasToIntersect.length === 0) {
@@ -27861,7 +27903,7 @@ function convertBaseSchema(schema, ctx) {
           zodSchema = result;
         }
         if (schema.additionalProperties === false) {
-          const propertyKeys = Object.keys(shape);
+          const propertyKeys = Object.keys(shape2);
           const patterns = patternKeys.map((p) => new RegExp(p));
           const basePatternSchema = zodSchema;
           zodSchema = zodSchema.check((payload) => {
@@ -27886,7 +27928,7 @@ function convertBaseSchema(schema, ctx) {
           });
         }
       } else {
-        const objectSchema = z.object(shape);
+        const objectSchema = z.object(shape2);
         if (schema.additionalProperties === false) {
           zodSchema = objectSchema.strict();
         } else if (additionalSchema) {
@@ -31069,7 +31111,7 @@ var styleCommands = [
   defineCommand({
     id: "style.set",
     title: "Set style",
-    description: "The look every preview, render and export draws with; the scene, its colours and its motion stay as authored. cadence: frames each drawing holds at doc fps (1 smooth, 2 on twos, 3 on threes), key times unchanged; the camera group keeps moving every frame. tone: color; mono (every colour as its grey); ink (black lines on white paper: fills white, filled shapes without a stroke get a black outline, strokes and text black, no shadows, images black and white). Omitted fields keep their value. Returns the style.",
+    description: "The look every preview, render and export draws with; the scene, its colours and its motion stay as authored. cadence: frames each drawing holds at doc fps (1 smooth, 2 on twos, 3 on threes), key times unchanged; the camera group keeps moving every frame. tone: color; mono (every colour as its grey); ink (black and white, by lightness: fills under 25 % luma black, lighter fills white with a black outline when unstroked; strokes black, except light strokes wider than 8 drawn as a white band outlined in black; text black, no shadows, images black and white). Omitted fields keep their value. Returns the style.",
     params: external_exports.strictObject({
       cadence: external_exports.number().refine((v) => CADENCES.includes(v), { message: "cadence must be 1 (smooth), 2 (on twos) or 3 (on threes)" }).optional(),
       tone: external_exports.enum(TONES).optional()
@@ -31398,7 +31440,7 @@ async function exportTo(doc, path, opts = {}) {
     case "svg":
       return write(exportSvg(doc, opts.time ?? 0, opts.animation));
     case "html":
-      return write(embedHtml(doc, '/* RaveAnima Player 0.2.0. Developed by Dias Zhumagaliyev: https://dias.now. MIT License */\n"use strict";var AnimaPlayer=(()=>{var Y=Object.defineProperty;var Bt=Object.getOwnPropertyDescriptor;var Gt=Object.getOwnPropertyNames;var zt=Object.prototype.hasOwnProperty;var _t=(t,n,e)=>n in t?Y(t,n,{enumerable:!0,configurable:!0,writable:!0,value:e}):t[n]=e;var Kt=(t,n)=>{for(var e in n)Y(t,e,{get:n[e],enumerable:!0})},Ut=(t,n,e,r)=>{if(n&&typeof n=="object"||typeof n=="function")for(let i of Gt(n))!zt.call(t,i)&&i!==e&&Y(t,i,{get:()=>n[i],enumerable:!(r=Bt(n,i))||r.enumerable});return t};var Wt=t=>Ut(Y({},"__esModule",{value:!0}),t);var m=(t,n,e)=>_t(t,typeof n!="symbol"?n+"":n,e);var Ae={};Kt(Ae,{AnimaPlayer:()=>j,PLAYER_VERSION:()=>ve});var P={trimStart:0,trimEnd:1,trimOffset:0},Ht={group:{children:[],clip:!1},rect:{width:200,height:200,cornerRadius:0,...P},ellipse:{width:200,height:200,...P},polygon:{radius:100,sides:6,...P},star:{radius:100,innerRadius:50,points:5,...P},path:{points:[],closed:!0,subpaths:[],fillRule:"nonzero",...P},text:{text:"Text",fontFamily:"SF Pro Display",fontSize:64,fontWeight:600,lineHeight:1.2,letterSpacing:0,align:"center"},image:{src:"",width:400,height:300}},Jt={visible:!0,locked:!1,opacity:1,blur:0,shadow:null};function mt(t){t.stateMachines??(t.stateMachines=[]);for(let n of Object.values(t.nodes)){let e=n;for(let[r,i]of Object.entries({...Jt,...Ht[n.type]}))r in e||(e[r]=structuredClone(i))}return t}function ft(t,n){let e=n??t.activeAnimation,r=t.animations.find(i=>i.id===e||i.name===e);if(!r)throw new Error(e?`Animation "${e}" not found`:"Document has no active animation, run anim.new first");return r}function ht(t){let n=t.camera?t.nodes[t.camera]:void 0;return n?.type==="group"&&n.parent===null?n:void 0}function T(t){return structuredClone(t)}var pt={easeIn:[.42,0,1,1],easeOut:[0,0,.58,1],easeInOut:[.42,0,.58,1],backIn:[.36,0,.66,-.56],backOut:[.34,1.56,.64,1],backInOut:[.68,-.6,.32,1.6]},Me=["linear","hold",...Object.keys(pt)];function Vt(t){return t==="hold"?null:t==="linear"?[0,0,1,1]:typeof t=="string"?pt[t]:t.cubic}function L(t,n,e){let r=1-e;return 3*r*r*e*t+3*r*e*e*n+e*e*e}function Zt(t,n,e){let r=1-e;return 3*r*r*t+6*r*e*(n-t)+3*e*e*(1-n)}function Qt(t,n,e,r,i){if(i<=0)return 0;if(i>=1)return 1;let o=i;for(let u=0;u<8;u++){let c=L(t,e,o)-i;if(Math.abs(c)<1e-6)return L(n,r,o);let l=Zt(t,e,o);if(Math.abs(l)<1e-6)break;o-=c/l}let s=0,a=1;o=i;for(let u=0;u<40;u++){let c=L(t,e,o);if(Math.abs(c-i)<1e-7)break;c<i?s=o:a=o,o=(s+a)/2}return L(n,r,o)}function dt(t,n){let e=Vt(t);return e?t==="linear"?n:Qt(e[0],e[1],e[2],e[3],n):n>=1?1:0}var qt=/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;function X(t){return typeof t=="string"&&qt.test(t)}function b(t){if(!X(t))throw new Error(`Invalid colour "${t}", expected #rrggbb or #rrggbbaa`);let n=t.slice(1);n.length<=4&&(n=[...n].map(r=>r+r).join(""));let e=r=>parseInt(n.slice(r,r+2),16);return{r:e(0),g:e(2),b:e(4),a:n.length===8?e(6)/255:1}}function J({r:t,g:n,b:e,a:r}){let i=o=>Math.round(Math.min(255,Math.max(0,o))).toString(16).padStart(2,"0");return`#${i(t)}${i(n)}${i(e)}${r>=1?"":i(r*255)}`}function gt(t,n,e){let r=b(t),i=b(n);return J({r:r.r+(i.r-r.r)*e,g:r.g+(i.g-r.g)*e,b:r.b+(i.b-r.b)*e,a:r.a+(i.a-r.a)*e})}function k(t){let{r:n,g:e,b:r,a:i}=b(t);return`rgba(${n}, ${e}, ${r}, ${i})`}function D(t,n){let e=t;for(let r of n.split(".")){if(e===null||typeof e!="object")return;e=e[r]}return e}function B(t,n,e){let r=n.split("."),i=t;for(let s of r.slice(0,-1)){let a=i[s];if(a===null||typeof a!="object")throw new Error(`Property path "${n}" does not exist`);i=a}let o=r[r.length-1];if(!(o in i))throw new Error(`Property path "${n}" does not exist`);i[o]=e}function bt(t){return Array.isArray(t)&&t.every(n=>n&&typeof n=="object"&&"x"in n&&"outX"in n)}function E(t,n,e){return typeof t=="number"&&typeof n=="number"?t+(n-t)*e:X(t)&&X(n)?gt(t,n,Math.min(1,Math.max(0,e))):bt(t)&&bt(n)&&t.length===n.length?t.map((r,i)=>{let o=n[i],s=a=>r[a]+(o[a]-r[a])*e;return{x:s("x"),y:s("y"),inX:s("inX"),inY:s("inY"),outX:s("outX"),outY:s("outY")}}):e>=1?n:t}var te=[1,2,3],ee=["color","mono","ink"];var ne="#000000",re=3,G=[.2126,.7152,.0722],xt=100;function _(t){let n=t.style;return{cadence:te.includes(n?.cadence)?n.cadence:1,tone:ee.includes(n?.tone)?n.tone:"color"}}function vt(t,n){let e=_(t).cadence;if(e===1||!(t.fps>0))return n;let r=Math.floor(n*t.fps+1e-6);return Math.min(n,(r-r%e)/t.fps)}function ie(t){let{r:n,g:e,b:r}=b(t);return G[0]*n+G[1]*e+G[2]*r}var V=(t,n)=>J({r:n,g:n,b:n,a:b(t).a}),z=t=>V(t,ie(t)),wt=t=>V(t,255),yt=t=>V(t,0);function N(t,n){return t.type==="none"?t:t.type==="solid"?{...t,color:n(t.color)}:{...t,stops:t.stops.map(e=>({...e,color:n(e.color)}))}}var $t=t=>t.type==="solid"?b(t.color).a>0:t.type!=="none"&&t.stops.some(n=>b(n.color).a>0),oe=t=>!!t&&t.width>0&&$t(t.paint),se=t=>t.type!=="path"||t.closed||t.subpaths.some(n=>n.closed);function ae(t){return{...t,fill:N(t.fill,z),stroke:t.stroke&&{...t.stroke,paint:N(t.stroke.paint,z)},shadow:t.shadow&&{...t.shadow,color:z(t.shadow.color)}}}function ue(t){let n=t.stroke&&{...t.stroke,paint:N(t.stroke.paint,yt)};if(t.type==="group"||t.type==="image")return{...t,shadow:null};if(t.type==="text")return{...t,fill:N(t.fill,yt),stroke:n,shadow:null};let e=!oe(n)&&se(t)&&$t(t.fill);return{...t,fill:N(t.fill,wt),stroke:e?{paint:{type:"solid",color:ne},width:re,join:"round",cap:"round"}:n,shadow:null}}function kt(t){let{tone:n}=_(t);if(n==="color")return t;let e=n==="mono"?ae:ue;return{...t,background:n==="mono"?z(t.background):wt(t.background),nodes:Object.fromEntries(Object.entries(t.nodes).map(([r,i])=>[r,e(i)]))}}function At(t){return t==="color"?null:t==="mono"?"grayscale(1)":`grayscale(1) contrast(${xt})`}function Z(t,n){let e=t.duration;if(e<=0)return 0;if(t.loop==="none")return Math.min(Math.max(n,0),e);if(n>=0&&n<e)return n;if(t.loop==="loop")return(n%e+e)%e;let r=(n%(2*e)+2*e)%(2*e);return r<=e?r:2*e-r}function ce(t,n){if(t.length===0)return;let e=t[0];if(n<=e.time)return e.value;for(let r=0;r<t.length-1;r++){let i=t[r],o=t[r+1];if(n<o.time){let s=o.time-i.time,a=s<=0?1:(n-i.time)/s;return E(i.value,o.value,dt(i.ease,a))}}return t[t.length-1].value}function Q(t,n,e){return le(t,n,e,q)}function le(t,n,e,r){let i=T(t);if(t.animations.length===0||e===void 0&&!t.activeAnimation)return i;let o=ft(t,e);return r(i,o,Z(o,n)),i}function Ct(t,n,e,r=1){for(let i of n.tracks){let o=t.nodes[i.nodeId];if(!o)continue;let s=ce(i.keys,e);if(s!==void 0)try{B(o,i.prop,r>=1?T(s):E(D(o,i.prop),s,r))}catch{}}}function q(t,n,e){let r=vt(t,e);Ct(t,n,r);let i=r===e?void 0:ht(t);i&&Ct(t,{...n,tracks:n.tracks.filter(o=>o.nodeId===i.id)},e)}var Dt=[1,0,0,1,0,0];function me(t,n){return[t[0]*n[0]+t[2]*n[1],t[1]*n[0]+t[3]*n[1],t[0]*n[2]+t[2]*n[3],t[1]*n[2]+t[3]*n[3],t[0]*n[4]+t[2]*n[5]+t[4],t[1]*n[4]+t[3]*n[5]+t[5]]}function Et(t){let n=t[0]*t[3]-t[1]*t[2];if(Math.abs(n)<1e-12)return[...Dt];let e=1/n;return[t[3]*e,-t[1]*e,-t[2]*e,t[0]*e,(t[2]*t[5]-t[3]*t[4])*e,(t[1]*t[4]-t[0]*t[5])*e]}function Nt(t,n,e){return{x:t[0]*n+t[2]*e+t[4],y:t[1]*n+t[3]*e+t[5]}}function K(t){let n=t.rotation*Math.PI/180,e=Math.cos(n),r=Math.sin(n),i=e*t.scaleX,o=r*t.scaleX,s=-r*t.scaleY,a=e*t.scaleY;return[i,o,s,a,t.x-i*t.originX-s*t.originY,t.y-o*t.originX-a*t.originY]}function It(t,n){let e=[],r=t.nodes[n];for(;r;)e.unshift(r),r=r.parent?t.nodes[r.parent]:void 0;return e.reduce((i,o)=>me(i,K(o.transform)),[...Dt])}var tt=.5522847498;function f(t,n,e=0,r=0,i=0,o=0){return{x:t,y:n,inX:e,inY:r,outX:i,outY:o}}function fe(t){switch(t.type){case"path":return{points:t.points,closed:t.closed};case"ellipse":{let n=t.width/2,e=t.height/2,r=n*tt,i=e*tt;return{closed:!0,points:[f(0,-e,-r,0,r,0),f(n,0,0,-i,0,i),f(0,e,r,0,-r,0),f(-n,0,0,i,0,-i)]}}case"rect":{let n=t.width/2,e=t.height/2,r=Math.max(0,Math.min(t.cornerRadius,n,e));if(r===0)return{closed:!0,points:[f(-n,-e),f(n,-e),f(n,e),f(-n,e)]};let i=r*tt;return{closed:!0,points:[f(-n+r,-e,-i,0,0,0),f(n-r,-e,0,0,i,0),f(n,-e+r,0,-i,0,0),f(n,e-r,0,0,0,i),f(n-r,e,i,0,0,0),f(-n+r,e,0,0,-i,0),f(-n,e-r,0,i,0,0),f(-n,-e+r,0,0,0,-i)]}}case"polygon":{let n=Math.max(3,Math.round(t.sides));return{closed:!0,points:Array.from({length:n},(e,r)=>{let i=-Math.PI/2+r*2*Math.PI/n;return f(Math.cos(i)*t.radius,Math.sin(i)*t.radius)})}}case"star":{let n=Math.max(2,Math.round(t.points));return{closed:!0,points:Array.from({length:n*2},(e,r)=>{let i=-Math.PI/2+r*Math.PI/n,o=r%2===0?t.radius:t.innerRadius;return f(Math.cos(i)*o,Math.sin(i)*o)})}}}}var Rt=(t,n,e)=>{let r=Number(/(\\d+(?:\\.\\d+)?)px/.exec(n)?.[1]??16);return t.length*(r*.56+e)};function jt(t){Rt=t}function nt(t){return`${t.fontWeight} ${t.fontSize}px ${/[\\s,]/.test(t.fontFamily)&&!t.fontFamily.includes(",")?`"${t.fontFamily}"`:t.fontFamily}`}function rt(t){let n=nt(t),e=t.text.split(`\n`),r=t.fontSize*t.lineHeight,i=e.map(a=>Rt(a,n,t.letterSpacing)),o=Math.max(0,...i),s=e.length*r;return{width:o,height:s,lines:e.map((a,u)=>({text:a,width:i[u],x:t.align==="left"?-o/2:t.align==="right"?o/2:0,y:-s/2+r*(u+.5)}))}}function St(t,n){return{closed:!0,points:[f(-t/2,-n/2),f(t/2,-n/2),f(t/2,n/2),f(-t/2,n/2)]}}function I(t){if(t.type==="group")return[];if(t.type==="image")return[St(t.width,t.height)];if(t.type==="text"){let e=rt(t);return[St(e.width,e.height)]}let n=fe(t);return t.type==="path"?[n,...t.subpaths??[]]:[n]}function R(t,n,e){let r=t.length,i=n?r:r-1;for(let o=0;o<i;o++){let s=t[o],a=t[(o+1)%r];e(s,s.x+s.outX,s.y+s.outY,a.x+a.inX,a.y+a.inY,a)}}function Mt(t,n,e,r,i){let o=1-i;return o*o*o*t+3*o*o*i*n+3*o*i*i*e+i*i*i*r}function Pt(t){let n=[];return R(t.points,t.closed,(e,r,i,o,s,a)=>n.push({x0:e.x,y0:e.y,c1x:r,c1y:i,c2x:o,c2y:s,x1:a.x,y1:a.y})),n}var et=24;function he(t){let n=[0],e=t.x0,r=t.y0,i=0;for(let o=1;o<=et;o++){let s=o/et,a=Mt(t.x0,t.c1x,t.c2x,t.x1,s),u=Mt(t.y0,t.c1y,t.c2y,t.y1,s);i+=Math.hypot(a-e,u-r),n.push(i),e=a,r=u}return n}function Tt(t,n){let e=t[t.length-1];if(n<=0||e===0)return 0;if(n>=e)return 1;let r=1;for(;t[r]<n;)r++;let i=t[r-1],o=t[r];return(r-1+(n-i)/(o-i||1))/et}function pe(t,n,e){let i=(h=>{let p=1-h,A=p*t.x0+h*t.c1x,v=p*t.y0+h*t.c1y,$=p*t.c1x+h*t.c2x,C=p*t.c1y+h*t.c2y,S=p*t.c2x+h*t.x1,M=p*t.c2y+h*t.y1,at=p*A+h*$,ut=p*v+h*C,ct=p*$+h*S,lt=p*C+h*M;return{ax:A,ay:v,cx:S,cy:M,dx:at,dy:ut,ex:ct,ey:lt,x:p*at+h*ct,y:p*ut+h*lt}})(n),o={x0:i.x,y0:i.y,c1x:i.ex,c1y:i.ey,c2x:i.cx,c2y:i.cy,x1:t.x1,y1:t.y1},s=n>=1?0:(e-n)/(1-n),a=1-s,u=a*o.x0+s*o.c1x,c=a*o.y0+s*o.c1y,l=a*o.c1x+s*o.c2x,d=a*o.c1y+s*o.c2y,x=a*o.c2x+s*o.x1,y=a*o.c2y+s*o.y1,g=a*u+s*l,w=a*c+s*d,O=a*l+s*x,F=a*d+s*y;return{x0:o.x0,y0:o.y0,c1x:u,c1y:c,c2x:g,c2y:w,x1:a*g+s*O,y1:a*w+s*F}}function Ot(t,n,e,r){let i=[],o=Math.min(n,e),s=Math.max(n,e);if(s-o>=1-1e-9&&r%1===0)return t.map(Pt);if(s-o<=1e-9)return[];o+=r,s+=r;let a=Math.floor(o);o-=a,s-=a;let u=s<=1?[[o,s]]:[[o,1],[0,s-1]];for(let c of t){let l=Pt(c),d=l.map(he),x=d.map(g=>g[g.length-1]),y=x.reduce((g,w)=>g+w,0);if(y!==0)for(let[g,w]of u){let O=g*y,F=w*y,h=[],p=0;l.forEach((A,v)=>{let $=p,C=p+x[v];if(p=C,C<=O||$>=F)return;let S=Tt(d[v],Math.max(0,O-$)),M=Tt(d[v],Math.min(x[v],F-$));h.push(S<=0&&M>=1?A:pe(A,S,M))}),h.length&&i.push(h)}}return i}function U(t,n){switch(n.type){case"none":return null;case"solid":return k(n.color);case"linear":{let e=t.createLinearGradient(n.from.x,n.from.y,n.to.x,n.to.y);for(let r of n.stops)e.addColorStop(Math.min(1,Math.max(0,r.offset)),k(r.color));return e}case"radial":{let e=t.createRadialGradient(n.center.x,n.center.y,0,n.center.x,n.center.y,Math.max(1e-4,n.radius));for(let r of n.stops)e.addColorStop(Math.min(1,Math.max(0,r.offset)),k(r.color));return e}}}function de(t,n){let e=t.getTransform?.();return e&&Math.sqrt(Math.abs(e.a*e.d-e.b*e.c))||n}function Ft(t,n){for(let{points:e,closed:r}of n)e.length&&(t.moveTo(e[0].x,e[0].y),R(e,r,(i,o,s,a,u,c)=>t.bezierCurveTo(o,s,a,u,c.x,c.y)),r&&t.closePath())}function ge(t,n){for(let e of n){t.moveTo(e[0].x0,e[0].y0);for(let r of e)t.bezierCurveTo(r.c1x,r.c1y,r.c2x,r.c2y,r.x1,r.y1)}}function be(t){return"trimStart"in t&&(t.trimStart>0||t.trimEnd<1||(t.trimOffset??0)%1!==0)}function Yt(t,n,e){n.blur>0&&"filter"in t&&(t.filter=`blur(${n.blur*e}px)`),n.shadow&&(t.shadowColor=k(n.shadow.color),t.shadowBlur=n.shadow.blur*e,t.shadowOffsetX=n.shadow.x*e,t.shadowOffsetY=n.shadow.y*e)}function it(t){"filter"in t&&(t.filter="none"),t.shadowColor="rgba(0,0,0,0)",t.shadowBlur=0,t.shadowOffsetX=0,t.shadowOffsetY=0}function ot(t,n,e,r,i){if(!e.visible||e.opacity<=0)return;t.save(),t.transform(...K(e.transform));let o=de(t,i.scale??1),s=r*Math.min(1,Math.max(0,e.opacity));if(e.type==="group"){let a=e.children;if(e.clip&&a.length>1){let c=n.nodes[a[0]];c&&c.type!=="group"&&(t.save(),t.transform(...K(c.transform)),t.beginPath(),Ft(t,I(c)),t.restore(),t.clip(c.type==="path"?c.fillRule:"nonzero")),a=a.slice(1)}let u=e.blur>0||e.shadow;for(let c of a){let l=n.nodes[c];l&&(u?(t.save(),Yt(t,e,o),ot(t,n,l,s,i),t.restore()):ot(t,n,l,s,i))}t.restore();return}if(t.globalAlpha=s,Yt(t,e,o),e.type==="image"){let a=i.images?.get(e.src),u=At(_(n).tone);u&&"filter"in t&&(t.filter=t.filter&&t.filter!=="none"?`${t.filter} ${u}`:u),a?t.drawImage(a,-e.width/2,-e.height/2,e.width,e.height):(t.fillStyle="rgba(10,10,11,0.06)",t.fillRect(-e.width/2,-e.height/2,e.width,e.height))}else if(e.type==="text"){let a=rt(e);t.font=nt(e),t.textAlign=e.align,t.textBaseline="middle","letterSpacing"in t&&(t.letterSpacing=`${e.letterSpacing}px`);let u=U(t,e.fill),c=e.stroke&&e.stroke.width>0?U(t,e.stroke.paint):null;for(let l of a.lines)u!==null&&(t.fillStyle=u,t.fillText(l.text,l.x,l.y)),c!==null&&e.stroke&&(it(t),t.strokeStyle=c,t.lineWidth=e.stroke.width,t.lineJoin=e.stroke.join,t.strokeText(l.text,l.x,l.y))}else{let a=I(e),u=be(e),c=a.some(d=>d.closed);t.beginPath(),u?ge(t,Ot(a,e.trimStart,e.trimEnd,e.trimOffset)):Ft(t,a);let l=U(t,e.fill);if(l!==null&&c&&(t.fillStyle=l,t.fill(e.type==="path"?e.fillRule:"nonzero"),e.shadow&&(it(t),e.blur>0&&"filter"in t&&(t.filter=`blur(${e.blur*o}px)`))),e.stroke&&e.stroke.width>0){let d=U(t,e.stroke.paint);d!==null&&(t.strokeStyle=d,t.lineWidth=e.stroke.width,t.lineJoin=e.stroke.join,t.lineCap=e.stroke.cap,t.stroke())}}t.restore()}function Lt(t,n,e={}){let r=kt(n),i=e.scale??1;t.save(),t.setTransform(i,0,0,i,e.offsetX??0,e.offsetY??0),t.globalAlpha=1,it(t),e.background!==!1&&(t.fillStyle=k(r.background),t.fillRect(0,0,r.width,r.height));for(let o of r.root){let s=r.nodes[o];s&&ot(t,r,s,1,e)}t.restore()}function ye(t){return[...new Set(Object.values(t.nodes).flatMap(n=>n.type==="image"&&n.src?[n.src]:[]))]}async function Xt(t,n,e=new Map){return await Promise.all(ye(t).filter(r=>!e.has(r)).map(async r=>{try{e.set(r,await n(r))}catch{}})),e}function xe(t,n){let e=n?t.stateMachines.find(r=>r.id===n||r.name===n):t.stateMachines[0];if(!e)throw new Error(n?`State machine "${n}" not found`:"Document has no state machine, run sm.new first");return e}var W=class{constructor(n,e){m(this,"doc",n);m(this,"sm");m(this,"inputs",new Map);m(this,"fired",new Set);m(this,"current");m(this,"previous",null);m(this,"mixTime",0);m(this,"mixDuration",0);m(this,"history",[]);this.sm=xe(n,e);for(let i of this.sm.inputs)this.inputs.set(i.name,i.type==="trigger"?!1:i.value);let r=this.sm.states.find(i=>i.id===this.sm.initial)??this.sm.states[0];if(!r)throw new Error(`State machine "${this.sm.name}" has no states`);this.current={state:r,time:0},this.history.push(r.name),this.settle()}input(n){let e=this.sm.inputs.find(r=>r.name===n);if(!e)throw new Error(`Unknown input "${n}" (inputs: ${this.sm.inputs.map(r=>r.name).join(", ")||"none"})`);return e}setInput(n,e){let r=this.input(n);if(r.type==="trigger")return this.fire(n);this.inputs.set(n,r.type==="bool"?!!e:Number(e)),this.settle()}fire(n){let e=this.input(n);if(e.type!=="trigger")throw new Error(`"${n}" is a ${e.type} input; use setInput`);this.fired.add(n),this.settle()}anim(n){return n.animation?this.doc.animations.find(e=>e.id===n.animation)??null:null}progress(n){let e=this.anim(n.state);return!e||e.duration<=0?1:n.time/e.duration}holds(n){let e=this.inputs.get(n.input);if(n.op==="fired")return this.fired.has(n.input);let r=n.value??!0;switch(n.op){case"==":return e===r;case"!=":return e!==r;case">":return Number(e)>Number(r);case"<":return Number(e)<Number(r);case">=":return Number(e)>=Number(r);case"<=":return Number(e)<=Number(r)}}pick(){let n=this.current.state.id;for(let e of this.sm.transitions)if(!(e.from!==n&&!(e.from==="any"&&e.to!==n))&&!(e.exitTime!==null&&this.progress(this.current)<e.exitTime)&&!(!e.conditions.length&&e.exitTime===null)&&e.conditions.every(r=>this.holds(r)))return e;return null}settle(){for(let n=0;n<8;n++){let e=this.pick();if(!e)break;let r=this.sm.states.find(i=>i.id===e.to);if(!r)break;this.previous=e.duration>0?this.current:null,this.mixDuration=e.duration,this.mixTime=0,this.current={state:r,time:0},this.history.push(r.name)}this.fired.clear()}advance(n){let e=r=>r.time+=n*(r.state.speed||1);return e(this.current),this.previous&&(e(this.previous),this.mixTime+=n,this.mixTime>=this.mixDuration&&(this.previous=null)),this.settle(),!this.isSettled()}isSettled(){if(this.previous)return!1;let n=this.anim(this.current.state);return!n||!n.tracks.length?!0:n.loop==="none"&&this.current.time>=n.duration}evaluate(){let n=s=>{let a=T(this.doc),u=this.anim(s.state);return u&&q(a,u,Z(u,s.time)),{out:a,a:u}},e=n(this.current);if(!this.previous)return e.out;let r=n(this.previous),i=Math.min(1,this.mixTime/(this.mixDuration||1)),o=new Set([...r.a?.tracks??[],...e.a?.tracks??[]].map(s=>`${s.nodeId}\\0${s.prop}`));for(let s of o){let[a,u]=s.split("\\0"),c=r.out.nodes[a],l=e.out.nodes[a];if(!(!c||!l))try{B(l,u,E(D(c,u),D(l,u),i))}catch{}}return e.out}pointer(n,e){if(!e)return!1;let r=new Set,i=e;for(;i;)r.add(i),i=this.doc.nodes[i]?.parent??null;let o=!1;for(let s of this.sm.listeners){if(s.event!==n||!r.has(s.nodeId))continue;o=!0;let a=this.sm.inputs.find(u=>u.name===s.input);a&&(s.action==="fire"||a.type==="trigger"?this.fired.add(s.input):s.action==="toggle"?this.inputs.set(s.input,!this.inputs.get(s.input)):this.inputs.set(s.input,a.type==="bool"?!!s.value:Number(s.value??0)))}return o&&this.settle(),o}interactiveNodes(){return new Set(this.sm.listeners.map(n=>n.nodeId))}};var ve="0.2.0",st=typeof document<"u"?document.createElement("canvas").getContext("2d"):null;st&&jt((t,n,e)=>(st.font=n,st.measureText(t).width+Math.max(0,t.length-1)*e));function we(t){return new Promise((n,e)=>{let r=new Image;r.crossOrigin="anonymous",r.onload=()=>n(r),r.onerror=e,r.src=t})}var H=typeof document<"u"?document.createElement("canvas").getContext("2d"):null;function $e(t,n,e){if(!H)return null;let r=null,i=(o,s)=>{for(let a of o){let u=t.nodes[a];if(!u)continue;let c=s&&u.visible&&u.opacity>0;if(u.type==="group"){i(u.clip?u.children.slice(1):u.children,c);continue}c&&ke(t,u,n,e)&&(r=a)}};return i(t.root,!0),r}function ke(t,n,e,r){let i=Nt(Et(It(t,n.id)),e,r),o=new Path2D,s=I(n);for(let a of s)a.points.length&&(o.moveTo(a.points[0].x,a.points[0].y),R(a.points,a.closed,(u,c,l,d,x,y)=>o.bezierCurveTo(c,l,d,x,y.x,y.y)),a.closed&&o.closePath());return s.some(a=>a.closed)&&H.isPointInPath(o,i.x,i.y)?!0:(H.lineWidth=Math.max(8,(n.stroke?.width??0)+6),H.isPointInStroke(o,i.x,i.y))}var j=class extends HTMLElement{constructor(){super();m(this,"doc",null);m(this,"machine",null);m(this,"canvas",document.createElement("canvas"));m(this,"ctx",this.canvas.getContext("2d"));m(this,"images",new Map);m(this,"raf",0);m(this,"last",0);m(this,"time",0);m(this,"hover",null);m(this,"view",{s:1,x:0,y:0});m(this,"visible",!0);m(this,"dirty",!0);let e=this.attachShadow({mode:"open"});e.innerHTML="<style>:host{display:block;position:relative;contain:content}canvas{display:block;width:100%;height:100%;touch-action:manipulation}</style>",e.appendChild(this.canvas),this.canvas.addEventListener("pointermove",r=>this.onPointer(r,"move")),this.canvas.addEventListener("pointerdown",r=>this.onPointer(r,"down")),this.canvas.addEventListener("pointerup",r=>this.onPointer(r,"up")),this.canvas.addEventListener("pointerleave",()=>this.leave()),new ResizeObserver(()=>this.dirty=!0).observe(this),new IntersectionObserver(([r])=>this.visible=!!r?.isIntersecting).observe(this)}connectedCallback(){!this.style.aspectRatio&&this.doc&&(this.style.aspectRatio=`${this.doc.width} / ${this.doc.height}`),this.tick=this.tick.bind(this),this.raf=requestAnimationFrame(this.tick);let e=this.querySelector(\'script[type="application/anima+json"]\');e&&!this.doc&&this.load(JSON.parse(e.textContent||"{}"))}disconnectedCallback(){cancelAnimationFrame(this.raf)}attributeChangedCallback(e,r,i){e==="src"&&i&&fetch(i).then(o=>o.json()).then(o=>this.load(o),o=>console.error("anima-player:",o)),(e==="state-machine"||e==="animation")&&this.doc&&this.reset(),this.dirty=!0}load(e){this.doc=mt(e),this.style.aspectRatio||(this.style.aspectRatio=`${e.width} / ${e.height}`),Xt(this.doc,we,this.images).then(()=>this.dirty=!0),this.reset(),this.dispatchEvent(new CustomEvent("load",{detail:{name:e.name}}))}reset(){let e=this.doc,r=this.getAttribute("state-machine");this.machine=e.stateMachines?.length&&r!=="none"?new W(e,r||void 0):null,this.time=0,this.dirty=!0}setInput(e,r){this.machine?.setInput(e,r),this.dirty=!0}fire(e){this.machine?.fire(e),this.dirty=!0}get state(){return this.machine?.current.state.name??null}layout(){let e=Math.min(2,window.devicePixelRatio||1),r=this.clientWidth,i=this.clientHeight||this.clientWidth*this.doc.height/this.doc.width;(this.canvas.width!==Math.round(r*e)||this.canvas.height!==Math.round(i*e))&&(this.canvas.width=Math.round(r*e),this.canvas.height=Math.round(i*e));let s=(this.getAttribute("fit")==="cover"?Math.max:Math.min)(r/this.doc.width,i/this.doc.height);return this.view={s,x:(r-this.doc.width*s)/2,y:(i-this.doc.height*s)/2},e}frame(){let e=this.doc;if(this.machine)return this.machine.evaluate();let r=this.getAttribute("animation");return e.animations.length?Q(e,this.time,r||void 0):e}tick(e){this.raf=requestAnimationFrame(this.tick);let r=this.last?Math.min(.1,(e-this.last)/1e3):0;if(this.last=e,!this.doc||!this.visible)return;let i=this.hasAttribute("paused"),o=!1;if(i||(this.machine?o=this.machine.advance(r):this.doc.animations.length&&(this.time+=r,o=!0)),!o&&!this.dirty)return;this.dirty=!1;let s=this.layout(),a=this.ctx;a.setTransform(1,0,0,1,0,0),a.clearRect(0,0,this.canvas.width,this.canvas.height),Lt(a,this.frame(),{scale:this.view.s*s,offsetX:this.view.x*s,offsetY:this.view.y*s,images:this.images,background:!this.hasAttribute("transparent")})}toDoc(e){let r=this.canvas.getBoundingClientRect();return{x:(e.clientX-r.left-this.view.x)/this.view.s,y:(e.clientY-r.top-this.view.y)/this.view.s}}onPointer(e,r){if(!this.machine||!this.doc)return;let i=this.toDoc(e),o=this.machine.evaluate(),s=$e(o,i.x,i.y),a=this.machine.interactiveNodes(),u=c=>{let l=c;for(;l;){if(a.has(l))return!0;l=o.nodes[l]?.parent??null}return!1};if(r==="move"){s!==this.hover&&(this.hover&&this.machine.pointer("leave",this.hover),s&&this.machine.pointer("enter",s),this.hover=s,this.dirty=!0),this.canvas.style.cursor=u(s)?"pointer":"";return}s&&(this.machine.pointer(r,s),r==="up"&&this.machine.pointer("click",s),this.dirty=!0,this.dispatchEvent(new CustomEvent("statechange",{detail:{state:this.state}})))}leave(){this.machine&&this.hover&&this.machine.pointer("leave",this.hover),this.hover=null,this.dirty=!0}};m(j,"observedAttributes",["src","state-machine","animation","fit","paused"]);typeof customElements<"u"&&!customElements.get("anima-player")&&customElements.define("anima-player",j);return Wt(Ae);})();\n'));
+      return write(embedHtml(doc, '/* RaveAnima Player 0.2.0. Developed by Dias Zhumagaliyev: https://dias.now. MIT License */\n"use strict";var AnimaPlayer=(()=>{var L=Object.defineProperty;var Ht=Object.getOwnPropertyDescriptor;var Jt=Object.getOwnPropertyNames;var Vt=Object.prototype.hasOwnProperty;var Zt=(t,n,e)=>n in t?L(t,n,{enumerable:!0,configurable:!0,writable:!0,value:e}):t[n]=e;var Qt=(t,n)=>{for(var e in n)L(t,e,{get:n[e],enumerable:!0})},qt=(t,n,e,r)=>{if(n&&typeof n=="object"||typeof n=="function")for(let i of Jt(n))!Vt.call(t,i)&&i!==e&&L(t,i,{get:()=>n[i],enumerable:!(r=Ht(n,i))||r.enumerable});return t};var te=t=>qt(L({},"__esModule",{value:!0}),t);var m=(t,n,e)=>Zt(t,typeof n!="symbol"?n+"":n,e);var Ie={};Qt(Ie,{AnimaPlayer:()=>j,PLAYER_VERSION:()=>De});var D={trimStart:0,trimEnd:1,trimOffset:0},ee={group:{children:[],clip:!1},rect:{width:200,height:200,cornerRadius:0,...D},ellipse:{width:200,height:200,...D},polygon:{radius:100,sides:6,...D},star:{radius:100,innerRadius:50,points:5,...D},path:{points:[],closed:!0,subpaths:[],fillRule:"nonzero",...D},text:{text:"Text",fontFamily:"SF Pro Display",fontSize:64,fontWeight:600,lineHeight:1.2,letterSpacing:0,align:"center"},image:{src:"",width:400,height:300}},ne={visible:!0,locked:!1,opacity:1,blur:0,shadow:null};function dt(t){t.stateMachines??(t.stateMachines=[]);for(let n of Object.values(t.nodes)){let e=n;for(let[r,i]of Object.entries({...ne,...ee[n.type]}))r in e||(e[r]=structuredClone(i))}return t}function gt(t,n){let e=n??t.activeAnimation,r=t.animations.find(i=>i.id===e||i.name===e);if(!r)throw new Error(e?`Animation "${e}" not found`:"Document has no active animation, run anim.new first");return r}function bt(t){let n=t.camera?t.nodes[t.camera]:void 0;return n?.type==="group"&&n.parent===null?n:void 0}function T(t){return structuredClone(t)}var yt={easeIn:[.42,0,1,1],easeOut:[0,0,.58,1],easeInOut:[.42,0,.58,1],backIn:[.36,0,.66,-.56],backOut:[.34,1.56,.64,1],backInOut:[.68,-.6,.32,1.6]},Oe=["linear","hold",...Object.keys(yt)];function re(t){return t==="hold"?null:t==="linear"?[0,0,1,1]:typeof t=="string"?yt[t]:t.cubic}function Y(t,n,e){let r=1-e;return 3*r*r*e*t+3*r*e*e*n+e*e*e}function ie(t,n,e){let r=1-e;return 3*r*r*t+6*r*e*(n-t)+3*e*e*(1-n)}function oe(t,n,e,r,i){if(i<=0)return 0;if(i>=1)return 1;let o=i;for(let u=0;u<8;u++){let c=Y(t,e,o)-i;if(Math.abs(c)<1e-6)return Y(n,r,o);let l=ie(t,e,o);if(Math.abs(l)<1e-6)break;o-=c/l}let s=0,a=1;o=i;for(let u=0;u<40;u++){let c=Y(t,e,o);if(Math.abs(c-i)<1e-7)break;c<i?s=o:a=o,o=(s+a)/2}return Y(n,r,o)}function xt(t,n){let e=re(t);return e?t==="linear"?n:oe(e[0],e[1],e[2],e[3],n):n>=1?1:0}var se=/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;function X(t){return typeof t=="string"&&se.test(t)}function b(t){if(!X(t))throw new Error(`Invalid colour "${t}", expected #rrggbb or #rrggbbaa`);let n=t.slice(1);n.length<=4&&(n=[...n].map(r=>r+r).join(""));let e=r=>parseInt(n.slice(r,r+2),16);return{r:e(0),g:e(2),b:e(4),a:n.length===8?e(6)/255:1}}function Z({r:t,g:n,b:e,a:r}){let i=o=>Math.round(Math.min(255,Math.max(0,o))).toString(16).padStart(2,"0");return`#${i(t)}${i(n)}${i(e)}${r>=1?"":i(r*255)}`}function vt(t,n,e){let r=b(t),i=b(n);return Z({r:r.r+(i.r-r.r)*e,g:r.g+(i.g-r.g)*e,b:r.b+(i.b-r.b)*e,a:r.a+(i.a-r.a)*e})}function $(t){let{r:n,g:e,b:r,a:i}=b(t);return`rgba(${n}, ${e}, ${r}, ${i})`}function E(t,n){let e=t;for(let r of n.split(".")){if(e===null||typeof e!="object")return;e=e[r]}return e}function B(t,n,e){let r=n.split("."),i=t;for(let s of r.slice(0,-1)){let a=i[s];if(a===null||typeof a!="object")throw new Error(`Property path "${n}" does not exist`);i=a}let o=r[r.length-1];if(!(o in i))throw new Error(`Property path "${n}" does not exist`);i[o]=e}function wt(t){return Array.isArray(t)&&t.every(n=>n&&typeof n=="object"&&"x"in n&&"outX"in n)}function N(t,n,e){return typeof t=="number"&&typeof n=="number"?t+(n-t)*e:X(t)&&X(n)?vt(t,n,Math.min(1,Math.max(0,e))):wt(t)&&wt(n)&&t.length===n.length?t.map((r,i)=>{let o=n[i],s=a=>r[a]+(o[a]-r[a])*e;return{x:s("x"),y:s("y"),inX:s("inX"),inY:s("inY"),outX:s("outX"),outY:s("outY")}}):e>=1?n:t}var ae=[1,2,3],ue=["color","mono","ink"];var ce="#000000",kt=3,le=.25,me=8,G=[.2126,.7152,.0722],$t=100;function U(t){let n=t.style;return{cadence:ae.includes(n?.cadence)?n.cadence:1,tone:ue.includes(n?.tone)?n.tone:"color"}}function At(t,n){let e=U(t).cadence;if(e===1||!(t.fps>0))return n;let r=Math.floor(n*t.fps+1e-6);return Math.min(n,(r-r%e)/t.fps)}function Ct(t){let{r:n,g:e,b:r}=b(t);return G[0]*n+G[1]*e+G[2]*r}var q=(t,n)=>Z({r:n,g:n,b:n,a:b(t).a}),z=t=>q(t,Ct(t)),_=t=>q(t,255),K=t=>q(t,0);function A(t,n){return t.type==="none"?t:t.type==="solid"?{...t,color:n(t.color)}:{...t,stops:t.stops.map(e=>({...e,color:n(e.color)}))}}var St=t=>t.type==="solid"?b(t.color).a>0:t.type!=="none"&&t.stops.some(n=>b(n.color).a>0),Mt=t=>!!t&&t.width>0&&St(t.paint),fe=t=>t.type!=="path"||t.closed||t.subpaths.some(n=>n.closed);function he(t){return{...t,fill:A(t.fill,z),stroke:t.stroke&&{...t.stroke,paint:A(t.stroke.paint,z)},shadow:t.shadow&&{...t.shadow,color:z(t.shadow.color)}}}var tt=t=>{let n=t.type==="none"?[]:t.type==="solid"?[t.color]:t.stops.map(e=>e.color);return n.length>0&&n.reduce((e,r)=>e+Ct(r),0)/n.length<le*255},pe=t=>tt(t)?K:_,Pt=t=>Mt(t)&&t.width>me&&!tt(t.paint),Dt=t=>t.type!=="group"&&t.type!=="image"&&t.type!=="text",Q=t=>`${t}-band`;function de(t){let n=t.stroke&&{...t.stroke,paint:A(t.stroke.paint,Pt(t.stroke)&&Dt(t)?_:K)};if(t.type==="group"||t.type==="image")return{...t,shadow:null};if(t.type==="text")return{...t,fill:A(t.fill,K),stroke:n,shadow:null};let e=!Mt(n)&&fe(t)&&St(t.fill)&&!tt(t.fill);return{...t,fill:A(t.fill,pe(t.fill)),stroke:e?{paint:{type:"solid",color:ce},width:kt,join:"round",cap:"round"}:n,shadow:null}}function ge(t){return!Dt(t)||!Pt(t.stroke)?null:{...t,id:Q(t.id),fill:{type:"none"},stroke:{...t.stroke,paint:A(t.stroke.paint,K),width:t.stroke.width+2*kt},shadow:null}}function be(t){let n=Object.fromEntries(Object.entries(t.nodes).map(([i,o])=>[i,de(o)])),e=new Map(Object.values(t.nodes).flatMap(i=>ge(i)??[]).map(i=>[i.id,i]));if(!e.size)return{...t,background:_(t.background),nodes:n};let r=(i,o)=>i.flatMap((s,a)=>e.has(Q(s))&&!(o&&a===0)?[Q(s),s]:[s]);for(let i of e.values())n[i.id]=i;for(let i of Object.values(n))i.type==="group"&&(n[i.id]={...i,children:r(i.children,i.clip&&i.children.length>1)});return{...t,background:_(t.background),nodes:n,root:r(t.root,!1)}}function Tt(t){let{tone:n}=U(t);return n==="color"?t:n==="ink"?be(t):{...t,background:z(t.background),nodes:Object.fromEntries(Object.entries(t.nodes).map(([e,r])=>[e,he(r)]))}}function Et(t){return t==="color"?null:t==="mono"?"grayscale(1)":`grayscale(1) contrast(${$t})`}function et(t,n){let e=t.duration;if(e<=0)return 0;if(t.loop==="none")return Math.min(Math.max(n,0),e);if(n>=0&&n<e)return n;if(t.loop==="loop")return(n%e+e)%e;let r=(n%(2*e)+2*e)%(2*e);return r<=e?r:2*e-r}function ye(t,n){if(t.length===0)return;let e=t[0];if(n<=e.time)return e.value;for(let r=0;r<t.length-1;r++){let i=t[r],o=t[r+1];if(n<o.time){let s=o.time-i.time,a=s<=0?1:(n-i.time)/s;return N(i.value,o.value,xt(i.ease,a))}}return t[t.length-1].value}function nt(t,n,e){return xe(t,n,e,rt)}function xe(t,n,e,r){let i=T(t);if(t.animations.length===0||e===void 0&&!t.activeAnimation)return i;let o=gt(t,e);return r(i,o,et(o,n)),i}function Nt(t,n,e,r=1){for(let i of n.tracks){let o=t.nodes[i.nodeId];if(!o)continue;let s=ye(i.keys,e);if(s!==void 0)try{B(o,i.prop,r>=1?T(s):N(E(o,i.prop),s,r))}catch{}}}function rt(t,n,e){let r=At(t,e);Nt(t,n,r);let i=r===e?void 0:bt(t);i&&Nt(t,{...n,tracks:n.tracks.filter(o=>o.nodeId===i.id)},e)}var Ft=[1,0,0,1,0,0];function ve(t,n){return[t[0]*n[0]+t[2]*n[1],t[1]*n[0]+t[3]*n[1],t[0]*n[2]+t[2]*n[3],t[1]*n[2]+t[3]*n[3],t[0]*n[4]+t[2]*n[5]+t[4],t[1]*n[4]+t[3]*n[5]+t[5]]}function Lt(t){let n=t[0]*t[3]-t[1]*t[2];if(Math.abs(n)<1e-12)return[...Ft];let e=1/n;return[t[3]*e,-t[1]*e,-t[2]*e,t[0]*e,(t[2]*t[5]-t[3]*t[4])*e,(t[1]*t[4]-t[0]*t[5])*e]}function Yt(t,n,e){return{x:t[0]*n+t[2]*e+t[4],y:t[1]*n+t[3]*e+t[5]}}function W(t){let n=t.rotation*Math.PI/180,e=Math.cos(n),r=Math.sin(n),i=e*t.scaleX,o=r*t.scaleX,s=-r*t.scaleY,a=e*t.scaleY;return[i,o,s,a,t.x-i*t.originX-s*t.originY,t.y-o*t.originX-a*t.originY]}function Xt(t,n){let e=[],r=t.nodes[n];for(;r;)e.unshift(r),r=r.parent?t.nodes[r.parent]:void 0;return e.reduce((i,o)=>ve(i,W(o.transform)),[...Ft])}var it=.5522847498;function f(t,n,e=0,r=0,i=0,o=0){return{x:t,y:n,inX:e,inY:r,outX:i,outY:o}}function we(t){switch(t.type){case"path":return{points:t.points,closed:t.closed};case"ellipse":{let n=t.width/2,e=t.height/2,r=n*it,i=e*it;return{closed:!0,points:[f(0,-e,-r,0,r,0),f(n,0,0,-i,0,i),f(0,e,r,0,-r,0),f(-n,0,0,i,0,-i)]}}case"rect":{let n=t.width/2,e=t.height/2,r=Math.max(0,Math.min(t.cornerRadius,n,e));if(r===0)return{closed:!0,points:[f(-n,-e),f(n,-e),f(n,e),f(-n,e)]};let i=r*it;return{closed:!0,points:[f(-n+r,-e,-i,0,0,0),f(n-r,-e,0,0,i,0),f(n,-e+r,0,-i,0,0),f(n,e-r,0,0,0,i),f(n-r,e,i,0,0,0),f(-n+r,e,0,0,-i,0),f(-n,e-r,0,i,0,0),f(-n,-e+r,0,0,0,-i)]}}case"polygon":{let n=Math.max(3,Math.round(t.sides));return{closed:!0,points:Array.from({length:n},(e,r)=>{let i=-Math.PI/2+r*2*Math.PI/n;return f(Math.cos(i)*t.radius,Math.sin(i)*t.radius)})}}case"star":{let n=Math.max(2,Math.round(t.points));return{closed:!0,points:Array.from({length:n*2},(e,r)=>{let i=-Math.PI/2+r*Math.PI/n,o=r%2===0?t.radius:t.innerRadius;return f(Math.cos(i)*o,Math.sin(i)*o)})}}}}var Bt=(t,n,e)=>{let r=Number(/(\\d+(?:\\.\\d+)?)px/.exec(n)?.[1]??16);return t.length*(r*.56+e)};function Gt(t){Bt=t}function st(t){return`${t.fontWeight} ${t.fontSize}px ${/[\\s,]/.test(t.fontFamily)&&!t.fontFamily.includes(",")?`"${t.fontFamily}"`:t.fontFamily}`}function at(t){let n=st(t),e=t.text.split(`\n`),r=t.fontSize*t.lineHeight,i=e.map(a=>Bt(a,n,t.letterSpacing)),o=Math.max(0,...i),s=e.length*r;return{width:o,height:s,lines:e.map((a,u)=>({text:a,width:i[u],x:t.align==="left"?-o/2:t.align==="right"?o/2:0,y:-s/2+r*(u+.5)}))}}function It(t,n){return{closed:!0,points:[f(-t/2,-n/2),f(t/2,-n/2),f(t/2,n/2),f(-t/2,n/2)]}}function I(t){if(t.type==="group")return[];if(t.type==="image")return[It(t.width,t.height)];if(t.type==="text"){let e=at(t);return[It(e.width,e.height)]}let n=we(t);return t.type==="path"?[n,...t.subpaths??[]]:[n]}function R(t,n,e){let r=t.length,i=n?r:r-1;for(let o=0;o<i;o++){let s=t[o],a=t[(o+1)%r];e(s,s.x+s.outX,s.y+s.outY,a.x+a.inX,a.y+a.inY,a)}}function Rt(t,n,e,r,i){let o=1-i;return o*o*o*t+3*o*o*i*n+3*o*i*i*e+i*i*i*r}function jt(t){let n=[];return R(t.points,t.closed,(e,r,i,o,s,a)=>n.push({x0:e.x,y0:e.y,c1x:r,c1y:i,c2x:o,c2y:s,x1:a.x,y1:a.y})),n}var ot=24;function ke(t){let n=[0],e=t.x0,r=t.y0,i=0;for(let o=1;o<=ot;o++){let s=o/ot,a=Rt(t.x0,t.c1x,t.c2x,t.x1,s),u=Rt(t.y0,t.c1y,t.c2y,t.y1,s);i+=Math.hypot(a-e,u-r),n.push(i),e=a,r=u}return n}function Ot(t,n){let e=t[t.length-1];if(n<=0||e===0)return 0;if(n>=e)return 1;let r=1;for(;t[r]<n;)r++;let i=t[r-1],o=t[r];return(r-1+(n-i)/(o-i||1))/ot}function $e(t,n,e){let i=(h=>{let p=1-h,C=p*t.x0+h*t.c1x,v=p*t.y0+h*t.c1y,k=p*t.c1x+h*t.c2x,S=p*t.c1y+h*t.c2y,M=p*t.c2x+h*t.x1,P=p*t.c2y+h*t.y1,mt=p*C+h*k,ft=p*v+h*S,ht=p*k+h*M,pt=p*S+h*P;return{ax:C,ay:v,cx:M,cy:P,dx:mt,dy:ft,ex:ht,ey:pt,x:p*mt+h*ht,y:p*ft+h*pt}})(n),o={x0:i.x,y0:i.y,c1x:i.ex,c1y:i.ey,c2x:i.cx,c2y:i.cy,x1:t.x1,y1:t.y1},s=n>=1?0:(e-n)/(1-n),a=1-s,u=a*o.x0+s*o.c1x,c=a*o.y0+s*o.c1y,l=a*o.c1x+s*o.c2x,d=a*o.c1y+s*o.c2y,x=a*o.c2x+s*o.x1,y=a*o.c2y+s*o.y1,g=a*u+s*l,w=a*c+s*d,O=a*l+s*x,F=a*d+s*y;return{x0:o.x0,y0:o.y0,c1x:u,c1y:c,c2x:g,c2y:w,x1:a*g+s*O,y1:a*w+s*F}}function zt(t,n,e,r){let i=[],o=Math.min(n,e),s=Math.max(n,e);if(s-o>=1-1e-9&&r%1===0)return t.map(jt);if(s-o<=1e-9)return[];o+=r,s+=r;let a=Math.floor(o);o-=a,s-=a;let u=s<=1?[[o,s]]:[[o,1],[0,s-1]];for(let c of t){let l=jt(c),d=l.map(ke),x=d.map(g=>g[g.length-1]),y=x.reduce((g,w)=>g+w,0);if(y!==0)for(let[g,w]of u){let O=g*y,F=w*y,h=[],p=0;l.forEach((C,v)=>{let k=p,S=p+x[v];if(p=S,S<=O||k>=F)return;let M=Ot(d[v],Math.max(0,O-k)),P=Ot(d[v],Math.min(x[v],F-k));h.push(M<=0&&P>=1?C:$e(C,M,P))}),h.length&&i.push(h)}}return i}function H(t,n){switch(n.type){case"none":return null;case"solid":return $(n.color);case"linear":{let e=t.createLinearGradient(n.from.x,n.from.y,n.to.x,n.to.y);for(let r of n.stops)e.addColorStop(Math.min(1,Math.max(0,r.offset)),$(r.color));return e}case"radial":{let e=t.createRadialGradient(n.center.x,n.center.y,0,n.center.x,n.center.y,Math.max(1e-4,n.radius));for(let r of n.stops)e.addColorStop(Math.min(1,Math.max(0,r.offset)),$(r.color));return e}}}function Ae(t,n){let e=t.getTransform?.();return e&&Math.sqrt(Math.abs(e.a*e.d-e.b*e.c))||n}function _t(t,n){for(let{points:e,closed:r}of n)e.length&&(t.moveTo(e[0].x,e[0].y),R(e,r,(i,o,s,a,u,c)=>t.bezierCurveTo(o,s,a,u,c.x,c.y)),r&&t.closePath())}function Ce(t,n){for(let e of n){t.moveTo(e[0].x0,e[0].y0);for(let r of e)t.bezierCurveTo(r.c1x,r.c1y,r.c2x,r.c2y,r.x1,r.y1)}}function Se(t){return"trimStart"in t&&(t.trimStart>0||t.trimEnd<1||(t.trimOffset??0)%1!==0)}function Kt(t,n,e){n.blur>0&&"filter"in t&&(t.filter=`blur(${n.blur*e}px)`),n.shadow&&(t.shadowColor=$(n.shadow.color),t.shadowBlur=n.shadow.blur*e,t.shadowOffsetX=n.shadow.x*e,t.shadowOffsetY=n.shadow.y*e)}function ut(t){"filter"in t&&(t.filter="none"),t.shadowColor="rgba(0,0,0,0)",t.shadowBlur=0,t.shadowOffsetX=0,t.shadowOffsetY=0}function ct(t,n,e,r,i){if(!e.visible||e.opacity<=0)return;t.save(),t.transform(...W(e.transform));let o=Ae(t,i.scale??1),s=r*Math.min(1,Math.max(0,e.opacity));if(e.type==="group"){let a=e.children;if(e.clip&&a.length>1){let c=n.nodes[a[0]];c&&c.type!=="group"&&(t.save(),t.transform(...W(c.transform)),t.beginPath(),_t(t,I(c)),t.restore(),t.clip(c.type==="path"?c.fillRule:"nonzero")),a=a.slice(1)}let u=e.blur>0||e.shadow;for(let c of a){let l=n.nodes[c];l&&(u?(t.save(),Kt(t,e,o),ct(t,n,l,s,i),t.restore()):ct(t,n,l,s,i))}t.restore();return}if(t.globalAlpha=s,Kt(t,e,o),e.type==="image"){let a=i.images?.get(e.src),u=Et(U(n).tone);u&&"filter"in t&&(t.filter=t.filter&&t.filter!=="none"?`${t.filter} ${u}`:u),a?t.drawImage(a,-e.width/2,-e.height/2,e.width,e.height):(t.fillStyle="rgba(10,10,11,0.06)",t.fillRect(-e.width/2,-e.height/2,e.width,e.height))}else if(e.type==="text"){let a=at(e);t.font=st(e),t.textAlign=e.align,t.textBaseline="middle","letterSpacing"in t&&(t.letterSpacing=`${e.letterSpacing}px`);let u=H(t,e.fill),c=e.stroke&&e.stroke.width>0?H(t,e.stroke.paint):null;for(let l of a.lines)u!==null&&(t.fillStyle=u,t.fillText(l.text,l.x,l.y)),c!==null&&e.stroke&&(ut(t),t.strokeStyle=c,t.lineWidth=e.stroke.width,t.lineJoin=e.stroke.join,t.strokeText(l.text,l.x,l.y))}else{let a=I(e),u=Se(e),c=a.some(d=>d.closed);t.beginPath(),u?Ce(t,zt(a,e.trimStart,e.trimEnd,e.trimOffset)):_t(t,a);let l=H(t,e.fill);if(l!==null&&c&&(t.fillStyle=l,t.fill(e.type==="path"?e.fillRule:"nonzero"),e.shadow&&(ut(t),e.blur>0&&"filter"in t&&(t.filter=`blur(${e.blur*o}px)`))),e.stroke&&e.stroke.width>0){let d=H(t,e.stroke.paint);d!==null&&(t.strokeStyle=d,t.lineWidth=e.stroke.width,t.lineJoin=e.stroke.join,t.lineCap=e.stroke.cap,t.stroke())}}t.restore()}function Ut(t,n,e={}){let r=Tt(n),i=e.scale??1;t.save(),t.setTransform(i,0,0,i,e.offsetX??0,e.offsetY??0),t.globalAlpha=1,ut(t),e.background!==!1&&(t.fillStyle=$(r.background),t.fillRect(0,0,r.width,r.height));for(let o of r.root){let s=r.nodes[o];s&&ct(t,r,s,1,e)}t.restore()}function Me(t){return[...new Set(Object.values(t.nodes).flatMap(n=>n.type==="image"&&n.src?[n.src]:[]))]}async function Wt(t,n,e=new Map){return await Promise.all(Me(t).filter(r=>!e.has(r)).map(async r=>{try{e.set(r,await n(r))}catch{}})),e}function Pe(t,n){let e=n?t.stateMachines.find(r=>r.id===n||r.name===n):t.stateMachines[0];if(!e)throw new Error(n?`State machine "${n}" not found`:"Document has no state machine, run sm.new first");return e}var J=class{constructor(n,e){m(this,"doc",n);m(this,"sm");m(this,"inputs",new Map);m(this,"fired",new Set);m(this,"current");m(this,"previous",null);m(this,"mixTime",0);m(this,"mixDuration",0);m(this,"history",[]);this.sm=Pe(n,e);for(let i of this.sm.inputs)this.inputs.set(i.name,i.type==="trigger"?!1:i.value);let r=this.sm.states.find(i=>i.id===this.sm.initial)??this.sm.states[0];if(!r)throw new Error(`State machine "${this.sm.name}" has no states`);this.current={state:r,time:0},this.history.push(r.name),this.settle()}input(n){let e=this.sm.inputs.find(r=>r.name===n);if(!e)throw new Error(`Unknown input "${n}" (inputs: ${this.sm.inputs.map(r=>r.name).join(", ")||"none"})`);return e}setInput(n,e){let r=this.input(n);if(r.type==="trigger")return this.fire(n);this.inputs.set(n,r.type==="bool"?!!e:Number(e)),this.settle()}fire(n){let e=this.input(n);if(e.type!=="trigger")throw new Error(`"${n}" is a ${e.type} input; use setInput`);this.fired.add(n),this.settle()}anim(n){return n.animation?this.doc.animations.find(e=>e.id===n.animation)??null:null}progress(n){let e=this.anim(n.state);return!e||e.duration<=0?1:n.time/e.duration}holds(n){let e=this.inputs.get(n.input);if(n.op==="fired")return this.fired.has(n.input);let r=n.value??!0;switch(n.op){case"==":return e===r;case"!=":return e!==r;case">":return Number(e)>Number(r);case"<":return Number(e)<Number(r);case">=":return Number(e)>=Number(r);case"<=":return Number(e)<=Number(r)}}pick(){let n=this.current.state.id;for(let e of this.sm.transitions)if(!(e.from!==n&&!(e.from==="any"&&e.to!==n))&&!(e.exitTime!==null&&this.progress(this.current)<e.exitTime)&&!(!e.conditions.length&&e.exitTime===null)&&e.conditions.every(r=>this.holds(r)))return e;return null}settle(){for(let n=0;n<8;n++){let e=this.pick();if(!e)break;let r=this.sm.states.find(i=>i.id===e.to);if(!r)break;this.previous=e.duration>0?this.current:null,this.mixDuration=e.duration,this.mixTime=0,this.current={state:r,time:0},this.history.push(r.name)}this.fired.clear()}advance(n){let e=r=>r.time+=n*(r.state.speed||1);return e(this.current),this.previous&&(e(this.previous),this.mixTime+=n,this.mixTime>=this.mixDuration&&(this.previous=null)),this.settle(),!this.isSettled()}isSettled(){if(this.previous)return!1;let n=this.anim(this.current.state);return!n||!n.tracks.length?!0:n.loop==="none"&&this.current.time>=n.duration}evaluate(){let n=s=>{let a=T(this.doc),u=this.anim(s.state);return u&&rt(a,u,et(u,s.time)),{out:a,a:u}},e=n(this.current);if(!this.previous)return e.out;let r=n(this.previous),i=Math.min(1,this.mixTime/(this.mixDuration||1)),o=new Set([...r.a?.tracks??[],...e.a?.tracks??[]].map(s=>`${s.nodeId}\\0${s.prop}`));for(let s of o){let[a,u]=s.split("\\0"),c=r.out.nodes[a],l=e.out.nodes[a];if(!(!c||!l))try{B(l,u,N(E(c,u),E(l,u),i))}catch{}}return e.out}pointer(n,e){if(!e)return!1;let r=new Set,i=e;for(;i;)r.add(i),i=this.doc.nodes[i]?.parent??null;let o=!1;for(let s of this.sm.listeners){if(s.event!==n||!r.has(s.nodeId))continue;o=!0;let a=this.sm.inputs.find(u=>u.name===s.input);a&&(s.action==="fire"||a.type==="trigger"?this.fired.add(s.input):s.action==="toggle"?this.inputs.set(s.input,!this.inputs.get(s.input)):this.inputs.set(s.input,a.type==="bool"?!!s.value:Number(s.value??0)))}return o&&this.settle(),o}interactiveNodes(){return new Set(this.sm.listeners.map(n=>n.nodeId))}};var De="0.2.0",lt=typeof document<"u"?document.createElement("canvas").getContext("2d"):null;lt&&Gt((t,n,e)=>(lt.font=n,lt.measureText(t).width+Math.max(0,t.length-1)*e));function Te(t){return new Promise((n,e)=>{let r=new Image;r.crossOrigin="anonymous",r.onload=()=>n(r),r.onerror=e,r.src=t})}var V=typeof document<"u"?document.createElement("canvas").getContext("2d"):null;function Ee(t,n,e){if(!V)return null;let r=null,i=(o,s)=>{for(let a of o){let u=t.nodes[a];if(!u)continue;let c=s&&u.visible&&u.opacity>0;if(u.type==="group"){i(u.clip?u.children.slice(1):u.children,c);continue}c&&Ne(t,u,n,e)&&(r=a)}};return i(t.root,!0),r}function Ne(t,n,e,r){let i=Yt(Lt(Xt(t,n.id)),e,r),o=new Path2D,s=I(n);for(let a of s)a.points.length&&(o.moveTo(a.points[0].x,a.points[0].y),R(a.points,a.closed,(u,c,l,d,x,y)=>o.bezierCurveTo(c,l,d,x,y.x,y.y)),a.closed&&o.closePath());return s.some(a=>a.closed)&&V.isPointInPath(o,i.x,i.y)?!0:(V.lineWidth=Math.max(8,(n.stroke?.width??0)+6),V.isPointInStroke(o,i.x,i.y))}var j=class extends HTMLElement{constructor(){super();m(this,"doc",null);m(this,"machine",null);m(this,"canvas",document.createElement("canvas"));m(this,"ctx",this.canvas.getContext("2d"));m(this,"images",new Map);m(this,"raf",0);m(this,"last",0);m(this,"time",0);m(this,"hover",null);m(this,"view",{s:1,x:0,y:0});m(this,"visible",!0);m(this,"dirty",!0);let e=this.attachShadow({mode:"open"});e.innerHTML="<style>:host{display:block;position:relative;contain:content}canvas{display:block;width:100%;height:100%;touch-action:manipulation}</style>",e.appendChild(this.canvas),this.canvas.addEventListener("pointermove",r=>this.onPointer(r,"move")),this.canvas.addEventListener("pointerdown",r=>this.onPointer(r,"down")),this.canvas.addEventListener("pointerup",r=>this.onPointer(r,"up")),this.canvas.addEventListener("pointerleave",()=>this.leave()),new ResizeObserver(()=>this.dirty=!0).observe(this),new IntersectionObserver(([r])=>this.visible=!!r?.isIntersecting).observe(this)}connectedCallback(){!this.style.aspectRatio&&this.doc&&(this.style.aspectRatio=`${this.doc.width} / ${this.doc.height}`),this.tick=this.tick.bind(this),this.raf=requestAnimationFrame(this.tick);let e=this.querySelector(\'script[type="application/anima+json"]\');e&&!this.doc&&this.load(JSON.parse(e.textContent||"{}"))}disconnectedCallback(){cancelAnimationFrame(this.raf)}attributeChangedCallback(e,r,i){e==="src"&&i&&fetch(i).then(o=>o.json()).then(o=>this.load(o),o=>console.error("anima-player:",o)),(e==="state-machine"||e==="animation")&&this.doc&&this.reset(),this.dirty=!0}load(e){this.doc=dt(e),this.style.aspectRatio||(this.style.aspectRatio=`${e.width} / ${e.height}`),Wt(this.doc,Te,this.images).then(()=>this.dirty=!0),this.reset(),this.dispatchEvent(new CustomEvent("load",{detail:{name:e.name}}))}reset(){let e=this.doc,r=this.getAttribute("state-machine");this.machine=e.stateMachines?.length&&r!=="none"?new J(e,r||void 0):null,this.time=0,this.dirty=!0}setInput(e,r){this.machine?.setInput(e,r),this.dirty=!0}fire(e){this.machine?.fire(e),this.dirty=!0}get state(){return this.machine?.current.state.name??null}layout(){let e=Math.min(2,window.devicePixelRatio||1),r=this.clientWidth,i=this.clientHeight||this.clientWidth*this.doc.height/this.doc.width;(this.canvas.width!==Math.round(r*e)||this.canvas.height!==Math.round(i*e))&&(this.canvas.width=Math.round(r*e),this.canvas.height=Math.round(i*e));let s=(this.getAttribute("fit")==="cover"?Math.max:Math.min)(r/this.doc.width,i/this.doc.height);return this.view={s,x:(r-this.doc.width*s)/2,y:(i-this.doc.height*s)/2},e}frame(){let e=this.doc;if(this.machine)return this.machine.evaluate();let r=this.getAttribute("animation");return e.animations.length?nt(e,this.time,r||void 0):e}tick(e){this.raf=requestAnimationFrame(this.tick);let r=this.last?Math.min(.1,(e-this.last)/1e3):0;if(this.last=e,!this.doc||!this.visible)return;let i=this.hasAttribute("paused"),o=!1;if(i||(this.machine?o=this.machine.advance(r):this.doc.animations.length&&(this.time+=r,o=!0)),!o&&!this.dirty)return;this.dirty=!1;let s=this.layout(),a=this.ctx;a.setTransform(1,0,0,1,0,0),a.clearRect(0,0,this.canvas.width,this.canvas.height),Ut(a,this.frame(),{scale:this.view.s*s,offsetX:this.view.x*s,offsetY:this.view.y*s,images:this.images,background:!this.hasAttribute("transparent")})}toDoc(e){let r=this.canvas.getBoundingClientRect();return{x:(e.clientX-r.left-this.view.x)/this.view.s,y:(e.clientY-r.top-this.view.y)/this.view.s}}onPointer(e,r){if(!this.machine||!this.doc)return;let i=this.toDoc(e),o=this.machine.evaluate(),s=Ee(o,i.x,i.y),a=this.machine.interactiveNodes(),u=c=>{let l=c;for(;l;){if(a.has(l))return!0;l=o.nodes[l]?.parent??null}return!1};if(r==="move"){s!==this.hover&&(this.hover&&this.machine.pointer("leave",this.hover),s&&this.machine.pointer("enter",s),this.hover=s,this.dirty=!0),this.canvas.style.cursor=u(s)?"pointer":"";return}s&&(this.machine.pointer(r,s),r==="up"&&this.machine.pointer("click",s),this.dirty=!0,this.dispatchEvent(new CustomEvent("statechange",{detail:{state:this.state}})))}leave(){this.machine&&this.hover&&this.machine.pointer("leave",this.hover),this.hover=null,this.dirty=!0}};m(j,"observedAttributes",["src","state-machine","animation","fit","paused"]);typeof customElements<"u"&&!customElements.get("anima-player")&&customElements.define("anima-player",j);return te(Ie);})();\n'));
     case "png":
       return write(await renderPng(doc, { time: opts.time, animation: opts.animation, scale: opts.scale }));
     default: {
@@ -33687,9 +33729,9 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   _getCached() {
     if (this._cached !== null)
       return this._cached;
-    const shape = this._def.shape();
-    const keys = util.objectKeys(shape);
-    this._cached = { shape, keys };
+    const shape2 = this._def.shape();
+    const keys = util.objectKeys(shape2);
+    this._cached = { shape: shape2, keys };
     return this._cached;
   }
   _parse(input2) {
@@ -33704,7 +33746,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       return INVALID2;
     }
     const { status, ctx } = this._processInputParams(input2);
-    const { shape, keys: shapeKeys } = this._getCached();
+    const { shape: shape2, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
     if (!(this._def.catchall instanceof ZodNever2 && this._def.unknownKeys === "strip")) {
       for (const key in ctx.data) {
@@ -33715,7 +33757,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
     }
     const pairs = [];
     for (const key of shapeKeys) {
-      const keyValidator = shape[key];
+      const keyValidator = shape2[key];
       const value = ctx.data[key];
       pairs.push({
         key: { status: "valid", value: key },
@@ -33921,27 +33963,27 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
     });
   }
   pick(mask) {
-    const shape = {};
+    const shape2 = {};
     for (const key of util.objectKeys(mask)) {
       if (mask[key] && this.shape[key]) {
-        shape[key] = this.shape[key];
+        shape2[key] = this.shape[key];
       }
     }
     return new _ZodObject({
       ...this._def,
-      shape: () => shape
+      shape: () => shape2
     });
   }
   omit(mask) {
-    const shape = {};
+    const shape2 = {};
     for (const key of util.objectKeys(this.shape)) {
       if (!mask[key]) {
-        shape[key] = this.shape[key];
+        shape2[key] = this.shape[key];
       }
     }
     return new _ZodObject({
       ...this._def,
-      shape: () => shape
+      shape: () => shape2
     });
   }
   /**
@@ -33988,27 +34030,27 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
     return createZodEnum(util.objectKeys(this.shape));
   }
 };
-ZodObject2.create = (shape, params) => {
+ZodObject2.create = (shape2, params) => {
   return new ZodObject2({
-    shape: () => shape,
+    shape: () => shape2,
     unknownKeys: "strip",
     catchall: ZodNever2.create(),
     typeName: ZodFirstPartyTypeKind2.ZodObject,
     ...processCreateParams(params)
   });
 };
-ZodObject2.strictCreate = (shape, params) => {
+ZodObject2.strictCreate = (shape2, params) => {
   return new ZodObject2({
-    shape: () => shape,
+    shape: () => shape2,
     unknownKeys: "strict",
     catchall: ZodNever2.create(),
     typeName: ZodFirstPartyTypeKind2.ZodObject,
     ...processCreateParams(params)
   });
 };
-ZodObject2.lazycreate = (shape, params) => {
+ZodObject2.lazycreate = (shape2, params) => {
   return new ZodObject2({
-    shape,
+    shape: shape2,
     unknownKeys: "strip",
     catchall: ZodNever2.create(),
     typeName: ZodFirstPartyTypeKind2.ZodObject,
@@ -35366,10 +35408,10 @@ var ZodMiniObject = /* @__PURE__ */ $constructor("ZodMiniObject", (inst, def) =>
   installLazyProp(inst, "shape", (self) => self._zod.def.shape, false);
 });
 // @__NO_SIDE_EFFECTS__
-function object2(shape, params) {
+function object2(shape2, params) {
   const def = {
     type: "object",
-    shape: shape ?? {},
+    shape: shape2 ?? {},
     ...normalizeParams(params)
   };
   return new ZodMiniObject(def);
@@ -35380,16 +35422,16 @@ function isZ4Schema(s) {
   const schema = s;
   return !!schema._zod;
 }
-function objectFromShape(shape) {
-  const values = Object.values(shape);
+function objectFromShape(shape2) {
+  const values = Object.values(shape2);
   if (values.length === 0)
     return object2({});
   const allV4 = values.every(isZ4Schema);
   const allV3 = values.every((s) => !isZ4Schema(s));
   if (allV4)
-    return object2(shape);
+    return object2(shape2);
   if (allV3)
-    return objectType(shape);
+    return objectType(shape2);
   throw new Error("Mixed Zod versions detected in object shape.");
 }
 function safeParse3(schema, data) {
@@ -37990,9 +38032,9 @@ function parseObjectDef(def, refs) {
     properties: {}
   };
   const required2 = [];
-  const shape = def.shape();
-  for (const propName in shape) {
-    let propDef = shape[propName];
+  const shape2 = def.shape();
+  for (const propName in shape2) {
+    let propDef = shape2[propName];
     if (propDef === void 0 || propDef._def === void 0) {
       continue;
     }
@@ -38378,8 +38420,8 @@ function toJsonSchemaCompat(schema, opts) {
   });
 }
 function getMethodLiteral(schema) {
-  const shape = getObjectShape(schema);
-  const methodSchema = shape?.method;
+  const shape2 = getObjectShape(schema);
+  const methodSchema = shape2?.method;
   if (!methodSchema) {
     throw new Error("Schema is missing a method literal");
   }
@@ -39751,8 +39793,8 @@ var Server = class extends Protocol {
    * Override request handler registration to enforce server-side validation for tools/call.
    */
   setRequestHandler(requestSchema, handler) {
-    const shape = getObjectShape(requestSchema);
-    const methodSchema = shape?.method;
+    const shape2 = getObjectShape(requestSchema);
+    const methodSchema = shape2?.method;
     if (!methodSchema) {
       throw new Error("Schema is missing a method literal");
     }
@@ -40939,10 +40981,10 @@ function getZodSchemaObject(schema) {
   return schema;
 }
 function promptArgumentsFromSchema(schema) {
-  const shape = getObjectShape(schema);
-  if (!shape)
+  const shape2 = getObjectShape(schema);
+  if (!shape2)
     return [];
-  return Object.entries(shape).map(([name, field]) => {
+  return Object.entries(shape2).map(([name, field]) => {
     const description = getSchemaDescription(field);
     const isOptional = isSchemaOptional(field);
     return {
@@ -40953,8 +40995,8 @@ function promptArgumentsFromSchema(schema) {
   });
 }
 function getMethodValue(schema) {
-  const shape = getObjectShape(schema);
-  const methodSchema = shape?.method;
+  const shape2 = getObjectShape(schema);
+  const methodSchema = shape2?.method;
   if (!methodSchema) {
     throw new Error("Schema is missing a method literal");
   }

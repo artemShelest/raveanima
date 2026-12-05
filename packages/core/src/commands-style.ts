@@ -10,7 +10,7 @@ export const styleCommands: CommandDef[] = [
     description:
       "The look every preview, render and export draws with; the scene, its colours and its motion stay as authored. " +
       "cadence: frames each drawing holds at doc fps (1 smooth, 2 on twos, 3 on threes), key times unchanged; the camera group keeps moving every frame. " +
-      "tone: color; mono (every colour as its grey); ink (black lines on white paper: fills white, filled shapes without a stroke get a black outline, strokes and text black, no shadows, images black and white). " +
+      "tone: color; mono (every colour as its grey); ink (black and white, by lightness: fills under 25 % luma black, lighter fills white with a black outline when unstroked; strokes black, except light strokes wider than 8 drawn as a white band outlined in black; text black, no shadows, images black and white). " +
       "Omitted fields keep their value. Returns the style.",
     params: z.strictObject({
       cadence: z
