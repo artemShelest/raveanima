@@ -7,19 +7,27 @@ import type { AnimaDocument, AnimaNode, Contour, PathPoint, ShapeNode } from "./
 const BOIL_WAVE = 48;
 /** Longest drawn segment (drawing units) before it is split, so the wobble bends it. */
 const BOIL_STEP = 12;
-const MAX_SPLITS = 64;
+/** Keeps BOIL_STEP up to 12288-unit segments; past that the step grows, bounding the cost. */
+const MAX_SPLITS = 1024;
 
 const drawings = new WeakMap<AnimaDocument, number>();
 
-/** Tag an evaluated document with the animation-local time of the drawing it shows. */
-export function markDrawing(doc: AnimaDocument, held: number): void {
-  drawings.set(doc, held);
+/**
+ * Tag an evaluated document with the doc frame of the drawing it shows: the frame `held` falls in (heldTime's
+ * quantization), and for a clip end between frames (`held` >= `end`) the next one, so the last pose is its own drawing.
+ */
+export function markDrawing(doc: AnimaDocument, held: number, end: number): void {
+  const f = held * doc.fps;
+  drawings.set(doc, !(doc.fps > 0) ? 0 : held >= end ? Math.ceil(f - 1e-6) : Math.floor(f + 1e-6));
 }
 
-/** The drawing time markDrawing gave `doc`; 0 (the rest pose) when it has none. */
-export function drawingTime(doc: AnimaDocument): number {
+/** The drawing frame markDrawing gave `doc`; 0 (the rest pose) when it has none. */
+export function drawingFrame(doc: AnimaDocument): number {
   return drawings.get(doc) ?? 0;
 }
+
+// Math.hypot may differ by an ulp between engines; this stays on correctly rounded + * / sqrt.
+const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
 function mix(h: number, v: number): number {
   h = Math.imul(h ^ (v | 0), 0x85ebca6b);
@@ -55,7 +63,7 @@ function subdivide({ points: pts, closed }: Contour): PathPoint[] {
     if (!closed && i === n - 1) break;
     const b = pts[(i + 1) % n]!;
     const q = { x0: a.x, y0: a.y, c1x: a.x + a.outX, c1y: a.y + a.outY, c2x: b.x + b.inX, c2y: b.y + b.inY, x1: b.x, y1: b.y };
-    const poly = Math.hypot(q.c1x - q.x0, q.c1y - q.y0) + Math.hypot(q.c2x - q.c1x, q.c2y - q.c1y) + Math.hypot(q.x1 - q.c2x, q.y1 - q.c2y);
+    const poly = len(q.c1x - q.x0, q.c1y - q.y0) + len(q.c2x - q.c1x, q.c2y - q.c1y) + len(q.x1 - q.c2x, q.y1 - q.c2y);
     const k = Math.min(MAX_SPLITS, Math.ceil(poly / BOIL_STEP));
     let prev = a;
     for (let j = 0; j < k && k > 1; j++) {
@@ -87,7 +95,7 @@ function wobble(points: PathPoint[], amp: number, key: number, width: number, he
   return points.map((p) => {
     const u = p.x / BOIL_WAVE, v = p.y / BOIL_WAVE;
     const dx = noise(u, v, 1), dy = noise(u, v, 2);
-    const k = amp / Math.max(1, Math.hypot(dx, dy));
+    const k = amp / Math.max(1, len(dx, dy));
     return { ...p, x: pin(p.x, p.x + dx * k, width), y: pin(p.y, p.y + dy * k, height) };
   });
 }
@@ -108,8 +116,9 @@ function boilNode(n: ShapeNode, paper: Mat, amp: number, key: number, doc: Anima
 }
 
 /**
- * The evaluated document with every shape outline displaced by doc.style boil, as path geometry, in drawing units
- * (the space inside the camera group), keyed by the style seed and drawingTime. The input is not modified.
+ * The evaluated document with every drawn shape outline (and every clip mask) displaced by doc.style boil, as path
+ * geometry, in drawing units (the space inside the camera group), keyed by the style seed and drawingFrame. The input
+ * is not modified.
  */
 export function boiled(doc: AnimaDocument): AnimaDocument {
   const { boil, seed } = docStyle(doc);
@@ -123,8 +132,12 @@ export function boiled(doc: AnimaDocument): AnimaDocument {
     if (!m) paper.set(id!, (m = multiply(matrixOf(node.parent), localMatrix(node.transform))));
     return m;
   };
-  const key = mix(seed, Math.round(drawingTime(doc) * 1e4));
+  // A clip mask draws whether or not it is visible; anything under a hidden group does not draw.
+  const masks = new Set(Object.values(doc.nodes).flatMap((n) => (n.type === "group" && n.clip && n.children.length > 1 ? [n.children[0]!] : [])));
+  const shown = (n: AnimaNode | undefined): boolean => !n || (n.visible && shown(n.parent === null ? undefined : doc.nodes[n.parent]));
+  const key = mix(mix(seed, 0x9e3779b9), drawingFrame(doc));
   const nodes = { ...doc.nodes };
-  for (const n of Object.values(doc.nodes)) if (shape(n)) nodes[n.id] = boilNode(n, matrixOf(n.id), boil, key, doc);
+  for (const n of Object.values(doc.nodes))
+    if (shape(n) && (n.visible || masks.has(n.id)) && shown(n.parent === null ? undefined : doc.nodes[n.parent])) nodes[n.id] = boilNode(n, matrixOf(n.id), boil, key, doc);
   return { ...doc, nodes };
 }

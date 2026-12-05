@@ -186,21 +186,25 @@ describe("line boil", () => {
   const paths = (svg: string) => [...svg.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
   const frame = (doc: AnimaDocument, f: number, seed = 1) => paths(exportSvg({ ...doc, style: { ...doc.style, seed } }, f / FPS));
 
+  // On ones the moving box changes pose between frames, so only the still path is compared there.
   it.each([
-    ["the same seed and time", true, [4, 1], [4, 1]],
-    ["a held frame on twos, the camera moving", true, [4, 1], [5, 1]],
-    ["the same drawing a loop later", true, [4, 1], [FPS + 4, 1]],
-    ["the next drawing", false, [4, 1], [6, 1]],
-    ["another seed", false, [4, 1], [4, 2]],
-  ] as const)("%s: the outlines are the same is %s", (_, same, [fa, sa], [fb, sb]) => {
+    ["the same seed and time", true, 2, [4, 1], [4, 1]],
+    ["a held frame on twos, the camera moving", true, 2, [4, 1], [5, 1]],
+    ["the same drawing a loop later", true, 2, [4, 1], [FPS + 4, 1]],
+    ["the next drawing", false, 2, [4, 1], [6, 1]],
+    ["another seed", false, 2, [4, 1], [4, 2]],
+    ["a fifth of a frame later on ones, as playback and scrubbing sample", true, 1, [4, 1], [4.2, 1]],
+    ["the next frame on ones", false, 1, [4, 1], [5, 1]],
+  ] as const)("%s: the outlines are the same is %s", (_, same, cadence, [fa, sa], [fb, sb]) => {
     const { ed } = scene();
     ed.execute("node.add", { type: "path", props: { closed: false, points: [{ x: 20, y: 200 }, { x: 180, y: 260, inX: -40, inY: 0 }], stroke: { paint: "#000000", width: 3 } } });
-    ed.execute("style.set", { cadence: 2, boil: 2 });
+    ed.execute("style.set", { cadence, boil: 2 });
+    const compared = (d: string[]) => (cadence === 1 ? d.slice(1) : d);
     const a = frame(ed.doc, fa, sa);
-    expect(a).not.toEqual(paths(exportSvg({ ...ed.doc, style: { cadence: 2 } }, fa / FPS)));
+    expect(a).not.toEqual(paths(exportSvg({ ...ed.doc, style: { cadence } }, fa / FPS)));
     expect(a.length).toBe(2);
-    if (same) expect(frame(ed.doc, fb, sb)).toEqual(a);
-    else expect(frame(ed.doc, fb, sb).every((d, i) => d !== a[i])).toBe(true);
+    if (same) expect(compared(frame(ed.doc, fb, sb))).toEqual(compared(a));
+    else expect(compared(frame(ed.doc, fb, sb)).every((d, i) => d !== compared(a)[i])).toBe(true);
   });
 
   const world = (doc: AnimaDocument, id: string, n: number) => {
@@ -250,7 +254,7 @@ describe("line boil", () => {
     expect(gap(nodeContours(boiled(drawn.ed.doc).nodes[drawn.id]!)[0]!.points, nodeContours(still)[0]!.points)).toBeLessThan(1e-9);
   });
 
-  it("an ink band and its white stroke, a fill and its outline, and a separate outline node on that fill share one wobbled contour", () => {
+  it("an ink band and its white stroke, a fill and its outline, a separate outline node on that fill, and a hidden clip mask and its shape share one wobbled contour", () => {
     const ed = createEditor(createDocument({ width: 400, height: 300 }));
     ed.execute("node.add", { type: "path", props: { closed: false, points: [{ x: 40, y: 40 }, { x: 300, y: 120 }], stroke: { paint: "#e8a24a", width: 20 }, opacity: 0.5 } });
     ed.execute("node.add", { type: "ellipse", props: { width: 120, height: 80, fill: "#e8a24a", transform: { x: 200, y: 200 } } });
@@ -261,5 +265,9 @@ describe("line boil", () => {
     expect(outline).toBe(ellipse);
     expect(band).not.toBe(paths(exportSvg({ ...ed.doc, style: { tone: "ink" } }))[0]);
     expect(exportSvg(ed.doc)).toMatch(new RegExp(`d="${ellipse}" fill="rgb\\(255,255,255\\)" stroke="rgb\\(0,0,0\\)"`));
+    const mask = ed.execute<{ id: string }>("node.add", { type: "ellipse", props: { width: 120, height: 80, visible: false, transform: { x: 200, y: 200 } } }).id;
+    const clip = ed.execute<{ id: string }>("node.group", { ids: [mask, ed.execute<{ id: string }>("node.add", { type: "rect", props: { width: 300, height: 30, transform: { x: 200, y: 200 } } }).id] }).id;
+    ed.execute("node.update", { id: clip, props: { clip: true } });
+    expect(exportSvg(ed.doc).match(/<clipPath[^>]*><path[^>]* d="([^"]+)"/)?.[1]).toBe(ellipse);
   });
 });
