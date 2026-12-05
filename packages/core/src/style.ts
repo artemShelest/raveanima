@@ -104,9 +104,9 @@ function bandGroup(n: AnimaNode, inked: AnimaNode): AnimaNode[] {
   const fold = bandFold(n);
   const opaque = (f: (c: Color) => Color) => (fold === 1 ? f : (c: Color) => formatColor({ ...parseColor(f(c)), a: 1 }));
   const id = bandGroupId(n.id);
-  const line = { ...n, id: bandId(n.id), parent: id, opacity: 1, fill: { type: "none" as const }, stroke: { ...n.stroke, paint: mapPaint(n.stroke.paint, opaque(ink)), width: n.stroke.width + 2 * INK_LINE }, shadow: null };
-  const own = { ...inked, parent: id, opacity: 1, stroke: { ...inked.stroke, paint: mapPaint(n.stroke.paint, opaque(paper)) } };
-  const group: AnimaNode = { type: "group", id, name: n.name, parent: n.parent, visible: n.visible, locked: n.locked, opacity: n.opacity * fold, transform: defaultTransform(), fill: { type: "none" }, stroke: null, blur: 0, shadow: null, children: [line.id, n.id], clip: false };
+  const line = { ...n, id: bandId(n.id), parent: id, opacity: 1, blur: 0, fill: { type: "none" as const }, stroke: { ...n.stroke, paint: mapPaint(n.stroke.paint, opaque(ink)), width: n.stroke.width + 2 * INK_LINE }, shadow: null };
+  const own = { ...inked, parent: id, opacity: 1, blur: 0, stroke: { ...inked.stroke, paint: mapPaint(n.stroke.paint, opaque(paper)) } };
+  const group: AnimaNode = { type: "group", id, name: n.name, parent: n.parent, visible: n.visible, locked: n.locked, opacity: n.opacity * fold, transform: defaultTransform(), fill: { type: "none" }, stroke: null, blur: n.blur, shadow: null, children: [line.id, n.id], clip: false };
   return [group, line, own];
 }
 

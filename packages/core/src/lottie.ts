@@ -346,6 +346,7 @@ function styled(doc: AnimaDocument, anim: Animation | null, warnings: string[]):
     if (!out.nodes[bandGroupId(t.nodeId)]) return [own];
     const fold = bandFold(node);
     if (t.prop === "opacity") return [{ ...t, nodeId: bandGroupId(t.nodeId), keys: keys.map((k) => ({ ...k, value: (k.value as number) * fold })) }];
+    if (t.prop === "blur") return [{ ...t, nodeId: bandGroupId(t.nodeId), keys }];
     if (t.prop === "stroke.paint.color" && fold !== 1) {
       if (own.keys.some((k) => parseColor(k.value as string).a !== fold)) warnings.push(`"${node.name}": the keyed alpha of its ink band stroke is exported at its rest value`);
       return [{ ...own, keys: own.keys.map((k) => ({ ...k, value: formatColor({ ...parseColor(k.value as string), a: 1 }) })) }];

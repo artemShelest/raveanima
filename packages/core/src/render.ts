@@ -136,7 +136,7 @@ function drawNode(ctx: Ctx2D, doc: AnimaDocument, node: AnimaNode, alpha: number
   // Group opacity and effects multiply down the tree (no offscreen compositing yet).
   const a = alpha * Math.min(1, Math.max(0, node.opacity));
   if (node.type === "group") {
-    if (a < 1 && isBandGroup(node) && drawLayer(ctx, opts, a, (l) => node.children.forEach((id) => doc.nodes[id] && drawNode(l, doc, doc.nodes[id]!, 1, opts)))) {
+    if ((a < 1 || node.blur > 0) && isBandGroup(node) && drawLayer(ctx, opts, a, node.blur * px, (l) => node.children.forEach((id) => doc.nodes[id] && drawNode(l, doc, doc.nodes[id]!, 1, opts)))) {
       ctx.restore();
       return;
     }
@@ -234,8 +234,8 @@ const offscreen = typeof OffscreenCanvas === "undefined" ? undefined : (w: numbe
 
 let cachedLayer: { make: RenderOptions["layer"]; width: number; height: number; canvas: ReturnType<NonNullable<RenderOptions["layer"]>> } | null = null;
 
-// Without a layer the group's opacity multiplies down and its band would show through the white stroke.
-function drawLayer(ctx: Ctx2D, opts: RenderOptions, alpha: number, draw: (layer: Ctx2D) => void): boolean {
+// Without a layer the group's opacity and blur apply to each child and its band would show through the white stroke.
+function drawLayer(ctx: Ctx2D, opts: RenderOptions, alpha: number, blur: number, draw: (layer: Ctx2D) => void): boolean {
   const m = ctx.getTransform?.();
   const size = ctx.canvas;
   const make = opts.layer ?? offscreen;
@@ -251,6 +251,7 @@ function drawLayer(ctx: Ctx2D, opts: RenderOptions, alpha: number, draw: (layer:
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = alpha;
+  if (blur > 0 && "filter" in ctx) ctx.filter = `blur(${blur}px)`;
   ctx.drawImage(canvas, 0, 0, size.width, size.height);
   ctx.restore();
   return true;
