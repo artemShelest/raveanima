@@ -119,6 +119,8 @@ interface Band {
   stroke?: string;
   rotation?: number;
   size?: number;
+  /** Blur of a group the band is put in. */
+  parentBlur?: number;
 }
 interface View {
   zoom?: number;
@@ -132,14 +134,15 @@ const WIDTH = 20;
 
 function bandScene(bands: Band[]): AnimaDocument {
   const ed = createEditor(createDocument({ width: W, height: H, background: "#ffffff" }));
-  for (const { edge, inside, blur, opacity = 1, stroke = "#e8a24a", rotation = 0, size = 1 } of bands) {
+  for (const { edge, inside, blur, opacity = 1, stroke = "#e8a24a", rotation = 0, size = 1, parentBlur = 0 } of bands) {
     const vertical = edge === "left" || edge === "right";
     const r = (rotation * Math.PI) / 180;
     const d = inside - size * (30 * Math.abs(Math.sin(r)) + (WIDTH / 2 + INK_LINE) * Math.cos(r));
     const across = { left: d, right: W - d, top: d, bottom: H - d }[edge];
     const points = vertical ? [{ x: 0, y: -30 }, { x: 0, y: 30 }] : [{ x: -30, y: 0 }, { x: 30, y: 0 }];
     const at = vertical ? { x: across, y: H / 2 } : { x: W / 2, y: across };
-    ed.execute("node.add", { type: "path", props: { closed: false, points, blur, opacity, stroke: { paint: stroke, width: WIDTH, cap: "butt" }, transform: { ...at, rotation, scaleX: size, scaleY: size } } });
+    const id = ed.execute<{ id: string }>("node.add", { type: "path", props: { closed: false, points, blur, opacity, stroke: { paint: stroke, width: WIDTH, cap: "butt" }, transform: { ...at, rotation, scaleX: size, scaleY: size } } }).id;
+    if (parentBlur) ed.execute("node.update", { id: ed.execute<{ id: string }>("node.group", { ids: [id] }).id, props: { blur: parentBlur } });
   }
   ed.execute("style.set", { tone: "ink" });
   return ed.doc;
@@ -186,10 +189,11 @@ describe("ink band layer at the viewport edge", () => {
     ["right, partly in, opacity only", { edge: "right", inside: 2, blur: 0, opacity: 0.5 }, {}],
     ["top, outside, rotated and scaled, zoomed, fractional pan", { edge: "top", inside: -3, blur: 4, rotation: 15, size: 1.25 }, { zoom: 1.5, pan: 0.37 }],
     ["bottom, partly in, zoomed, fractional pan", { edge: "bottom", inside: 2, blur: 3 }, { zoom: 2, pan: -0.61 }],
+    ["left, outside, opacity 0.5 in a blurred group", { edge: "left", inside: -3, blur: 0, opacity: 0.5, parentBlur: 6 }, {}],
   ])("%s: matches the crop of a wider render; the edge shows ink iff the band is in view or blurs into it", (_, band, view) => {
     const doc = bandScene([band]);
     expect(cropError(doc, view)).toBeLessThanOrEqual(2);
-    expect(edgeInk(draw(doc, view), band.edge) > 4).toBe(band.inside > 0 || band.blur > 0);
+    expect(edgeInk(draw(doc, view), band.edge) > 4).toBe(band.inside > 0 || band.blur > 0 || !!band.parentBlur);
   });
 
   it("bands drawn in turn with different and equal padding each look as they do alone", () => {

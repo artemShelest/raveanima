@@ -240,13 +240,16 @@ const blurReach = (sigma: number): number => (sigma > 0 ? Math.ceil(4 * sigma) +
 const LAYER_PIXELS = 1 << 24;
 
 // Without a layer the group's opacity and blur apply to each child and its band would show through the white stroke.
+// A blurred ancestor's filter stays set on ctx and blurs the composite too.
+const inheritedBlur = (ctx: Ctx2D): number => Number(/blur\(([\d.e+-]+)px\)/.exec(String((ctx as { filter?: unknown }).filter ?? ""))?.[1] ?? 0);
+
 // The layer extends blurReach(blur) past the viewport so geometry just outside it still blurs into view.
 function drawLayer(ctx: Ctx2D, opts: RenderOptions, alpha: number, blur: number, draw: (layer: Ctx2D) => void): boolean {
   const m = ctx.getTransform?.();
   const size = ctx.canvas;
   const make = opts.layer ?? offscreen;
   if (!m || !size || !make) return false;
-  const pad = blurReach(blur);
+  const pad = blurReach(blur > 0 ? blur : inheritedBlur(ctx));
   const pw = size.width + 2 * pad;
   const ph = size.height + 2 * pad;
   // A huge halo renders at reduced resolution rather than not at all; the blur hides the lost detail.

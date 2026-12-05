@@ -386,7 +386,7 @@ function inkMayChange(node: AnimaNode, tracks: Track[]): boolean {
 }
 
 function keyed(node: AnimaNode, prop: string, value: unknown): AnimaNode {
-  const copy = clone(node);
+  const copy = { ...node, fill: clone(node.fill), stroke: node.stroke && clone(node.stroke) } as AnimaNode;
   try {
     setProp(copy, prop, value);
   } catch {
