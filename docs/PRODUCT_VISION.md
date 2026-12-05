@@ -94,6 +94,8 @@ Prototype smooth and flipbook modes using the same editable scene. Separate draw
 
 Make drawings and imported raster references usable as starting scenes, with or without text instructions. Compare vector tracing plus local visual reasoning, direct scene reconstruction and hybrid approaches using representative cartoons. Use editable segmentation/grouping and explicit correction for uncertain or occluded parts. Preserve references separately from vector artwork.
 
+Prioritize the [Stage 4 reference-to-animatable-vector experiment](../experiments/stage4/PLAN.md) after Stage 3: compare direct Ollama reconstruction, deterministic tracing and Baidu Unlimited-SVG, using a shared semantic recognition pass for imported geometry. Separate visual fidelity from animatability; reuse native node IDs, groups, pivots, typed edits and the existing importer. A specialist may run in a separate local runtime for the isolated experiment only; the product remains Ollama-only unless the owner explicitly revises that requirement.
+
 **Exit gate:** import a simple reference, create independently editable vector objects, move one without replacing the rest, and save/reopen. Also exercise the no-prompt case and the drawn-in-editor case. Evaluate actual quality before expanding to complex references.
 
 ### 5 — Depth and advanced motion (conditional)
