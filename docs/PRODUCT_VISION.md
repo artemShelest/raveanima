@@ -92,7 +92,7 @@ Prototype smooth and flipbook modes using the same editable scene. Separate draw
 
 **Exit gate:** switch the same clip between smooth and hand-drawn modes and all three tonal treatments without losing edits; reproduce a frame at a given seed/time, and compare the SVG/PNG export with the preview. Document unsupported effects rather than silently rasterizing an SVG.
 
-### 4 — Drawing and reference recognition (next)
+### 4 — Drawing and reference recognition (next; plan under owner review)
 
 Make drawings and imported raster references usable as starting scenes, with or without text instructions. Compare vector tracing plus local visual reasoning, direct scene reconstruction and hybrid approaches using representative cartoons. Use editable segmentation/grouping and explicit correction for uncertain or occluded parts. Preserve references separately from vector artwork.
 
