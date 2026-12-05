@@ -28429,7 +28429,14 @@ function moveIntoCamera(doc, cam, time3) {
     const world = worldMatrix(doc, id);
     doc.root.splice(doc.root.indexOf(id), 1);
     insertNode(doc, node2, cam.id, index);
-    if (!exact) keepWorld(doc, node2, world, camWorld);
+    if (!exact) {
+      keepWorld(doc, node2, world, camWorld);
+      const placed = multiply(camWorld, localMatrix(node2.transform));
+      if (placed.some((v, i) => Math.abs(v - world[i]) > 1e-6 * Math.max(1, Math.abs(world[i]))))
+        throw new Error(
+          `camera.setup: ${id} "${node2.name}" cannot keep its look inside the camera at the playhead (it would need a shear, e.g. a rotated node under unequal camera scaleX/scaleY): move the playhead to a time where the camera is at rest, or add it inside the camera (parent: ${cam.id}) instead`
+        );
+    }
   };
   below.forEach((id, i) => move(id, i));
   above.forEach((id) => move(id, cam.children.length));

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { evaluate } from "./animation.js";
 import { getNode, insertNode, makeNode } from "./doc.js";
 import { defineCommand, type CommandDef } from "./editor.js";
-import { IDENTITY, keepWorld, worldMatrix } from "./geometry.js";
+import { IDENTITY, keepWorld, localMatrix, multiply, worldMatrix } from "./geometry.js";
 import type { AnimaDocument, GroupNode } from "./types.js";
 
 export const CAMERA_NAME = "Camera";
@@ -36,7 +36,14 @@ function moveIntoCamera(doc: AnimaDocument, cam: GroupNode, time: number): strin
     const world = worldMatrix(doc, id);
     doc.root.splice(doc.root.indexOf(id), 1);
     insertNode(doc, node, cam.id, index);
-    if (!exact) keepWorld(doc, node, world, camWorld);
+    if (!exact) {
+      keepWorld(doc, node, world, camWorld);
+      const placed = multiply(camWorld, localMatrix(node.transform));
+      if (placed.some((v, i) => Math.abs(v - world[i]!) > 1e-6 * Math.max(1, Math.abs(world[i]!))))
+        throw new Error(
+          `camera.setup: ${id} "${node.name}" cannot keep its look inside the camera at the playhead (it would need a shear, e.g. a rotated node under unequal camera scaleX/scaleY): move the playhead to a time where the camera is at rest, or add it inside the camera (parent: ${cam.id}) instead`,
+        );
+    }
   };
   below.forEach((id, i) => move(id, i));
   above.forEach((id) => move(id, cam.children.length));

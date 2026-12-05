@@ -58,13 +58,15 @@ describe("camera.setup", () => {
     expectSamePlacements(placementsAt(ed, 0.5, [...leaves, below, above]), before);
   });
 
-  it("refuses, changing nothing, to sweep in a node with transform tracks while the camera is zoomed at the playhead", () => {
+  it.each([
+    ["a node with transform tracks under a zoomed camera", { scaleX: 2, scaleY: 2 }, {}, true],
+    ["a rotated node under unequal camera scales (would need a shear)", { scaleX: 2, scaleY: 1 }, { rotation: 45 }, false],
+  ])("refuses, changing nothing, to sweep in %s", (_, camScale, birdTransform, keyed) => {
     const { ed } = scene();
     const cam = ed.execute<{ id: string }>("camera.setup").id;
-    ed.execute("node.update", { id: cam, props: { transform: { scaleX: 2, scaleY: 2 } } });
-    const b = ed.execute<{ id: string }>("node.add", { type: "rect", props: { name: "Bird", transform: { x: 300 } } }).id;
-    ed.execute("keyframe.set", { nodeId: b, prop: "transform.x", time: 0, value: 300 });
-    ed.execute("keyframe.set", { nodeId: b, prop: "transform.x", time: 2, value: 500 });
+    ed.execute("node.update", { id: cam, props: { transform: camScale } });
+    const b = ed.execute<{ id: string }>("node.add", { type: "rect", props: { name: "Bird", transform: { x: 300, ...birdTransform } } }).id;
+    if (keyed) for (const [time, value] of [[0, 300], [2, 500]]) ed.execute("keyframe.set", { nodeId: b, prop: "transform.x", time, value });
     const before = clone(ed.doc);
     expect(() => ed.execute("camera.setup")).toThrow(/Bird.*parent: /);
     expect(ed.doc).toEqual(before);
