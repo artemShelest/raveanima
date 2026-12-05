@@ -1,6 +1,7 @@
 import { evaluateFrame } from "./animation.js";
 import { parseColor, toCss } from "./color.js";
 import { contourToSvgPath, forEachSegment, localMatrix, nodeContours, textFont, textLayout, trimContours, type Cubic } from "./geometry.js";
+import { boiled } from "./boil.js";
 import { docStyle, imageFilter, INK_CONTRAST, isBandGroup, LUMA, toned } from "./style.js";
 import type { AnimaDocument, AnimaNode, Contour, Paint, Tone } from "./types.js";
 
@@ -273,9 +274,9 @@ function drawLayer(ctx: Ctx2D, opts: RenderOptions, alpha: number, blur: number,
   return true;
 }
 
-/** Draw an already evaluated document (no animation applied here) in its doc.style tone. */
+/** Draw an already evaluated document (no animation applied here) in its doc.style boil and tone. */
 export function renderDocument(ctx: Ctx2D, evaluated: AnimaDocument, opts: RenderOptions = {}): void {
-  const doc = toned(evaluated);
+  const doc = toned(boiled(evaluated));
   const s = opts.scale ?? 1;
   ctx.save();
   ctx.setTransform(s, 0, 0, s, opts.offsetX ?? 0, opts.offsetY ?? 0);
@@ -363,7 +364,7 @@ function svgImageFilter(tone: Tone): string | null {
 
 /** Static SVG of the document at `time` seconds, as drawn in its doc.style. */
 export function exportSvg(doc: AnimaDocument, time = 0, animation?: string): string {
-  const d = toned(evaluateFrame(doc, time, animation));
+  const d = toned(boiled(evaluateFrame(doc, time, animation)));
   const defs: string[] = [];
   const imageTone = svgImageFilter(docStyle(d).tone);
   if (imageTone) defs.push(imageTone);

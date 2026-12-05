@@ -1,6 +1,7 @@
 import { cameraGroup, clone, getAnimation } from "./doc.js";
 import { applyEase, reverseEase } from "./easing.js";
 import { getProp, interpolate, setProp } from "./props.js";
+import { markDrawing } from "./boil.js";
 import { heldTime } from "./style.js";
 import type { AnimaDocument, Animation, Keyframe, Track } from "./types.js";
 
@@ -71,6 +72,7 @@ export function applyAnimation(out: AnimaDocument, anim: Animation, t: number, w
 /** applyAnimation at the drawing time `held` (default: the cadence hold of `t`); the camera group's own tracks stay smooth at `t`. */
 export function applyDrawing(out: AnimaDocument, anim: Animation, t: number, held = heldTime(out, t, anim.duration)): void {
   applyAnimation(out, anim, held);
+  markDrawing(out, held, anim.duration);
   const cam = held === t ? undefined : cameraGroup(out);
   if (cam) applyAnimation(out, { ...anim, tracks: anim.tracks.filter((tr) => tr.nodeId === cam.id) }, t);
 }

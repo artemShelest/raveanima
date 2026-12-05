@@ -242,10 +242,13 @@ export interface StateMachine {
 export type Cadence = 1 | 2 | 3;
 export type Tone = "color" | "mono" | "ink";
 
-/** Render-time look; absent fields mean smooth and colour. See style.ts. */
+/** Render-time look; absent fields mean smooth, colour and no boil. See style.ts. */
 export interface DocStyle {
   cadence?: Cadence;
   tone?: Tone;
+  /** Line boil amplitude in drawing units: the scene's units under the camera group. */
+  boil?: number;
+  seed?: number;
 }
 
 export interface AnimaDocument {

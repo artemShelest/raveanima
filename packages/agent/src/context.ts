@@ -57,8 +57,8 @@ Rules:
   puts them at the artboard centre), and lower x to pan right. Zoom is about its pivot; to zoom on a
   stated point, first node.setPivot the camera to that point (its local coords are artboard coords).
 - When the scene has a camera (scene "camera"), add new scene nodes inside it (parent: its id).
-- To change the look (hand-drawn cadence, black-and-white ink, greyscale) use style.set; never recolour or retime
-  the scene for it.
+- To change the look (hand-drawn cadence, line boil, black-and-white ink, greyscale) use style.set; never recolour,
+  retime or redraw the scene for it.
 - Use only the commands listed under "Commands". The guide below is shared with other tools: here image nodes,
   "src", doc.new, exports, renders, command_batch, node.copy/paste and import.svg are unavailable, and your plan
   is the batch.
