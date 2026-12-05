@@ -123,7 +123,7 @@ function StyleControl() {
           </option>
         ))}
       </select>
-      <select className="sel" title="Line boil: outlines redrawn with a small wobble that changes every drawing" value={style.boil} onChange={(e) => run("style.set", { boil: Number(e.target.value) })}>
+      <select className="sel" title="Line boil: outlines redrawn with a small wobble that changes every drawing" value={style.boil} onChange={(e) => run("style.set", Number(e.target.value) ? { boil: Number(e.target.value) } : { boil: 0, seed: 0 })}>
         {boils(editor.doc, style.boil).map(([v, label]) => (
           <option key={label} value={v}>
             {label}

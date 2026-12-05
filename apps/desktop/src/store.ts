@@ -194,12 +194,15 @@ export function patchFor(nodeId: string, prop: string, value: unknown): NodePatc
 
 /**
  * The single entry point for property edits from the inspector and canvas.
- * Design mode edits the rest pose; animate mode writes a keyframe at the playhead
- * (adding a 0s key with the rest value first so the motion starts from the design).
+ * Design mode edits the rest pose; animate mode writes a keyframe at the playhead, or at this property's selected key
+ * while the playhead shows it (on twos, the hold's drawing frame can lie before the key),
+ * adding a 0s key with the rest value first so the motion starts from the design.
  */
 export function editProp(nodeId: string, prop: string, value: unknown, historyKey?: string) {
   if (ui.mode === "animate" && editor.doc.activeAnimation) {
-    const t = +editor.state.time.toFixed(4);
+    const sk = ui.selectedKey;
+    const onKey = sk?.nodeId === nodeId && sk.prop === prop && Math.abs(onDrawing(sk.time) - editor.state.time) < 1e-6;
+    const t = onKey ? sk.time : +editor.state.time.toFixed(4);
     const anim = editor.doc.animations.find((a) => a.id === editor.doc.activeAnimation)!;
     const hasTrack = anim.tracks.some((tr) => tr.nodeId === nodeId && tr.prop === prop);
     const key = historyKey ?? `key-${nodeId}-${prop}-${Date.now()}`;
