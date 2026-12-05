@@ -38,15 +38,15 @@ The Save button was not used: in the browser it downloads a file. Autosave and r
   rejection by drawing a duplicate (a second cat, or the whole scene) as new nodes, which the rule allows. Existing
   nodes stay byte-identical and one Undo removes it, but to the user it looks like regeneration. In both live
   cases attempt 3 found this route, so a scope rejection on the last attempt never happened live (the unit test
-  covers that path). Possible tightening, for the owner to decide: with a scope, only allow new nodes inside the
-  selected subtree, or reject a plan that changes nothing in the scope.
+  covers that path). The owner kept this rule on 2026-12-05: new nodes stay allowed anywhere, and Undo removes a
+  duplicate in one step.
 
 ![Scoped requests that asked for out-of-scope changes](scoped-duplicates.jpg)
 
 - Replacing a selected node (delete and add) moves it to the top of its group: the curled tail now draws over the
   body.
 - After a prompt, the last node the plan created is selected, so the next prompt is scoped to it unless the user
-  presses Escape. The panel shows the scope, but this is easy to miss.
+  presses Escape. The panel shows the scope, but this is easy to miss. The owner kept this behaviour on 2026-12-05.
 - New prompt nodes go on top, so the room covered the hand-drawn Sun until it was moved by hand.
 - Model quality: 1 of 4 tail samples matched "curl it up"; "next to the window" was not followed without a
   selection either.
@@ -55,4 +55,4 @@ The Save button was not used: in the browser it downloads a file. Autosave and r
 
 The Stage 1 exit gate is met. A recognizable scene was made from a prompt plus a hand-drawn shape. Selecting only
 the tail revised it, and all other nodes stayed byte-identical in every sample. AI grouping was corrected in Layers,
-and editing continued after a reload. The add-only regeneration above is the main open issue for the owner.
+and editing continued after a reload. The add-only regeneration above is an accepted limitation of the scope rule.
