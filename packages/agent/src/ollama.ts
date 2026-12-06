@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const REQUEST_TIMEOUT_MS = 15 * 60_000;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+// llama.cpp mtmd wording: b11803 (Ollama 0.40.10), b12973 (0.40.21).
+const PROJECTOR_LOAD_FAILED = /Failed to load CLIP model|unknown projector type/;
 
 export interface ModelOptions {
   temperature: number;
@@ -36,21 +38,59 @@ export interface ChatResult {
   doneReason?: string;
 }
 
-const ChatResponse = z.object({
-  message: z.object({ content: z.string(), thinking: z.string().optional() }),
+export interface GenerateRequest {
+  model: string;
+  prompt: string;
+  images?: readonly string[];
+  options: ModelOptions;
+  keep_alive?: string | number;
+}
+
+export interface GenerateResult {
+  response: string;
+  latencyMs: number;
+  loadMs?: number;
+  promptEvalMs?: number;
+  evalMs?: number;
+  promptTokens?: number;
+  evalTokens?: number;
+  doneReason?: string;
+}
+
+export interface ModelTag {
+  name: string;
+  digest: string;
+}
+
+const Timings = {
   done_reason: z.string().optional(),
   prompt_eval_count: z.number().optional(),
   eval_count: z.number().optional(),
   load_duration: z.number().optional(),
   prompt_eval_duration: z.number().optional(),
   eval_duration: z.number().optional(),
-});
+};
+
+const ChatResponse = z.object({ message: z.object({ content: z.string(), thinking: z.string().optional() }), ...Timings });
+const GenerateResponse = z.object({ response: z.string(), ...Timings });
 
 const nsToMs = (ns: number | undefined) => (ns === undefined ? undefined : Math.round(ns / 1e6));
 
+const timings = (res: z.infer<z.ZodObject<typeof Timings>>, started: number) => ({
+  latencyMs: Math.round(performance.now() - started),
+  loadMs: nsToMs(res.load_duration),
+  promptEvalMs: nsToMs(res.prompt_eval_duration),
+  evalMs: nsToMs(res.eval_duration),
+  promptTokens: res.prompt_eval_count,
+  evalTokens: res.eval_count,
+  doneReason: res.done_reason,
+});
+
 const ShowResponse = z.object({ capabilities: z.array(z.string()).default([]) });
 const VersionResponse = z.object({ version: z.string() });
-const TagsResponse = z.object({ models: z.array(z.object({ name: z.string() })) });
+const TagsResponse = z.object({ models: z.array(z.object({ name: z.string(), digest: z.string() })) });
+
+export class ProjectorLoadError extends Error {}
 
 export class OllamaClient {
   readonly base: string;
@@ -66,7 +106,11 @@ export class OllamaClient {
   }
 
   async models(): Promise<string[]> {
-    return TagsResponse.parse(await this.request("/api/tags")).models.map((m) => m.name);
+    return (await this.tags()).map((m) => m.name);
+  }
+
+  async tags(): Promise<ModelTag[]> {
+    return TagsResponse.parse(await this.request("/api/tags")).models.map(({ name, digest }) => ({ name, digest }));
   }
 
   async capabilities(model: string): Promise<string[]> {
@@ -76,17 +120,13 @@ export class OllamaClient {
   async chat(req: ChatRequest, signal?: AbortSignal): Promise<ChatResult> {
     const started = performance.now();
     const res = ChatResponse.parse(await this.request("/api/chat", { ...req, stream: false }, signal));
-    return {
-      content: res.message.content,
-      thinking: res.message.thinking || undefined,
-      latencyMs: Math.round(performance.now() - started),
-      loadMs: nsToMs(res.load_duration),
-      promptEvalMs: nsToMs(res.prompt_eval_duration),
-      evalMs: nsToMs(res.eval_duration),
-      promptTokens: res.prompt_eval_count,
-      evalTokens: res.eval_count,
-      doneReason: res.done_reason,
-    };
+    return { content: res.message.content, thinking: res.message.thinking || undefined, ...timings(res, started) };
+  }
+
+  async generate(req: GenerateRequest, signal?: AbortSignal): Promise<GenerateResult> {
+    const started = performance.now();
+    const res = GenerateResponse.parse(await this.request("/api/generate", { ...req, stream: false }, signal));
+    return { response: res.response, ...timings(res, started) };
   }
 
   private async request(path: string, body?: object, signal?: AbortSignal): Promise<unknown> {
@@ -113,6 +153,11 @@ export class OllamaClient {
     if (res.status === 404 && path === "/api/show") {
       const model = (body as { model: string }).model;
       throw new Error(`Model "${model}" is not installed in Ollama at ${this.base}. Run "ollama list" to see installed models or "ollama pull ${model}".`);
+    }
+    if (res.status === 500 && PROJECTOR_LOAD_FAILED.test(text)) {
+      throw new ProjectorLoadError(
+        `Ollama at ${this.base} cannot load this model's image projector (${text.slice(0, 200)}). Unlimited-SVG needs the patched runtime: see docs/UNLIMITED_SVG.md.`,
+      );
     }
     if (!res.ok) throw new Error(`Ollama ${path} failed with HTTP ${res.status}: ${text.slice(0, 500)}`);
     return JSON.parse(text);

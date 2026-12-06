@@ -6,9 +6,10 @@ runtime. The default path stays stock Ollama
 
 ## Status
 
-Opt-in and experimental (owner, 2026-12-06). Today it exists only as the Stage 4 harness
-([experiments/stage4/README.md](../experiments/stage4/README.md)) plus the SVG crop and sanitize step. Planned, in
-later PRs: a vectorize pipeline in `packages/agent`, a CLI `vectorize` command and MCP tool, and a desktop toggle.
+Opt-in and experimental (owner, 2026-12-06). It exists as the Stage 4 harness
+([experiments/stage4/README.md](../experiments/stage4/README.md)) and, agent-side only, as the vectorize pipeline and
+runtime self-test in `packages/agent` ([ARCHITECTURE](ARCHITECTURE.md#packagesagent-browser-safe-no-node-apis)).
+Planned, in later PRs: a CLI `vectorize` command and MCP tool, and a desktop toggle.
 
 ## Setup
 
