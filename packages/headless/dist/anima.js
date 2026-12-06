@@ -29764,7 +29764,7 @@ function parseDecls(s) {
     if (k < 0) continue;
     const name = part.slice(0, k).trim().toLowerCase();
     const v = part.slice(k + 1).replace(/!important\s*$/i, "").trim();
-    if (name && v) out[name] = v;
+    if (v && READ_PROPS.has(name)) out[name] = v;
   }
   return out;
 }
@@ -29814,19 +29814,19 @@ function parseCss(css, rules, warn, depth = 1) {
       if (semi < 0) break;
       prelude = prelude.slice(semi + 1).trim();
     }
-    let depth2 = 1;
+    let open2 = 1;
     let j = brace + 1;
-    while (j < n && depth2 > 0) {
-      if (css[j] === "{") depth2++;
-      else if (css[j] === "}") depth2--;
+    while (j < n && open2 > 0) {
+      if (css[j] === "{") open2++;
+      else if (css[j] === "}") open2--;
       j++;
     }
-    const body = css.slice(brace + 1, depth2 ? j : j - 1);
+    const body = css.slice(brace + 1, open2 ? j : j - 1);
     i = j;
     if (prelude.startsWith("@")) {
       if (!/^@media\b/i.test(prelude)) continue;
-      if (depth2 >= CSS_MAX_NESTING) warn(CSS_TOO_DEEP);
-      else parseCss(body, rules, warn, depth2 + 1);
+      if (depth >= CSS_MAX_NESTING) warn(CSS_TOO_DEEP);
+      else parseCss(body, rules, warn, depth + 1);
       continue;
     }
     const decls = parseDecls(body);
@@ -29846,7 +29846,7 @@ function matchCompound(c, el) {
   }
   return true;
 }
-function ruleMatches(r, el) {
+function ruleMatches(st, r, el) {
   if (r.parts.length === 1) return matchCompound(r.parts[0], el);
   const self = r.parts.map(() => /* @__PURE__ */ new Map());
   const up = r.parts.map(() => /* @__PURE__ */ new Map());
@@ -29854,6 +29854,7 @@ function ruleMatches(r, el) {
   const at = (i, e) => {
     let v = self[i].get(e);
     if (v === void 0) {
+      spend(st, 1);
       const p = e.parent;
       v = matchCompound(r.parts[i], e) && (i === 0 || isEl(p) && (r.combs[i - 1] === ">" ? at(i - 1, p) : within(i - 1, p)));
       self[i].set(e, v);
@@ -29863,6 +29864,7 @@ function ruleMatches(r, el) {
   const within = (i, e) => {
     let v = up[i].get(e);
     if (v === void 0) {
+      spend(st, 1);
       const p = e.parent;
       v = at(i, e) || isEl(p) && within(i, p);
       up[i].set(e, v);
@@ -30259,6 +30261,12 @@ var PRESENTATION = [
   "stop-color",
   "stop-opacity"
 ];
+var READ_PROPS = new Set(PRESENTATION);
+var SvgWorkLimitError = class extends Error {
+};
+function spend(st, steps) {
+  if ((st.work.used += steps) > st.work.max) throw new SvgWorkLimitError(`SVG import exceeded ${st.work.max} work steps`);
+}
 var diag = (st) => Math.sqrt((st.vw * st.vw + st.vh * st.vh) / 2);
 var NONE2 = { type: "none" };
 function declared(st, el) {
@@ -30269,7 +30277,12 @@ function declared(st, el) {
     const v = el.attrs[p];
     if (v !== void 0) out[p] = v.trim();
   }
-  for (const r of st.rules) if (ruleMatches(r, el)) Object.assign(out, r.decls);
+  spend(st, st.rules.length);
+  for (const r of st.rules) {
+    if (!ruleMatches(st, r, el)) continue;
+    spend(st, Object.keys(r.decls).length);
+    Object.assign(out, r.decls);
+  }
   if (el.attrs.style) Object.assign(out, parseDecls(el.attrs.style));
   st.declared.set(el, out);
   return out;
@@ -30353,6 +30366,7 @@ function gradientDef(st, el) {
 }
 function gradientPaint(st, el, opacity, bbox, m) {
   const g = gradientDef(st, el);
+  spend(st, g.stops.length);
   const stops = g.stops.map((s) => ({ offset: s.offset, color: hex3(s.rgba, s.alpha * opacity) }));
   if (!stops.length) return NONE2;
   if (stops.length === 1) return { type: "solid", color: stops[0].color };
@@ -30374,6 +30388,7 @@ function gradientPaint(st, el, opacity, bbox, m) {
   return { type: "radial", center: apply2(M, c[0], c[1]), radius: c[2] * Math.sqrt(Math.abs(det(M))), stops };
 }
 function resolvePaint(st, raw, opacity, color, bbox, m) {
+  spend(st, 1);
   const s = raw.trim();
   if (s === "none" || s === "") return NONE2;
   const black = { type: "solid", color: hex3([0, 0, 0, 1], opacity) };
@@ -30387,6 +30402,10 @@ function resolvePaint(st, raw, opacity, color, bbox, m) {
     const tag = ref ? localName(ref.tag) : "";
     if (ref && (tag === "linearGradient" || tag === "radialGradient")) return gradientPaint(st, ref, opacity, bbox, m);
     const fallback = url2[2].trim();
+    if (/^url\(/i.test(fallback)) {
+      st.warn(`Paint "${s.slice(0, 60)}" has more than one url(); using black`);
+      return black;
+    }
     if (fallback) return resolvePaint(st, fallback, opacity, color, bbox, m);
     st.warn(ref ? `Paint server <${tag}> "#${url2[1]}" is not supported; using black` : `Paint reference "#${url2[1]}" not found; using black`);
     return black;
@@ -30468,6 +30487,7 @@ function shapeContours(st, el, tag) {
   return [];
 }
 function pathNode(st, name, opacity, style, local, m) {
+  spend(st, local.reduce((n, c) => n + c.points.length, 0));
   if (!local.length) return null;
   let box;
   const bbox = () => box === void 0 ? box = bounds(local) : box;
@@ -30489,6 +30509,7 @@ function walkChildren(st, el, ctx) {
   return out;
 }
 function walk(st, el, ctx, viaUse = false) {
+  spend(st, 1);
   const tag = localName(el.tag);
   if (tag.includes(":")) return null;
   if (NOT_RENDERED.has(tag) && !(viaUse && tag === "symbol")) return null;
@@ -30568,7 +30589,7 @@ function rootViewport(r, warn) {
   const height = h !== null && h > 0 ? h : vb ? vb[3] : 150;
   return { width, height, viewBox: vb ?? [0, 0, width, height] };
 }
-function parseSvg(svg) {
+function parseSvg(svg, opts = {}) {
   const warnings = [];
   const seen = /* @__PURE__ */ new Set();
   const warn = (msg) => {
@@ -30595,7 +30616,7 @@ function parseSvg(svg) {
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
   const { width, height, viewBox } = rootViewport(r, warn);
-  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map() };
+  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map(), work: { used: 0, max: opts.maxWork ?? Infinity } };
   const d = declared(st, r);
   let nodes = [];
   if (d.display !== "none") {
@@ -31005,6 +31026,7 @@ var SVG_VET_LIMITS = {
   maxCssSelectors: 1e3,
   maxGradientStops: 64,
   maxTransformOps: 64,
+  maxImportWork: 2e6,
   maxExpandedBytes: 16 * 1024 * 1024
 };
 

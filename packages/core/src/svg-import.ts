@@ -401,7 +401,7 @@ function parseDecls(s: string): Record<string, string> {
     if (k < 0) continue;
     const name = part.slice(0, k).trim().toLowerCase();
     const v = part.slice(k + 1).replace(/!important\s*$/i, "").trim();
-    if (name && v) out[name] = v;
+    if (v && READ_PROPS.has(name)) out[name] = v;
   }
   return out;
 }
@@ -437,7 +437,7 @@ function parseSelector(s: string): Omit<CssRule, "order" | "decls"> | null {
   return parts.length ? { parts, combs, spec } : null;
 }
 
-const stripCssComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, "");
+export const stripCssComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
 export const CSS_MAX_NESTING = 4;
 export const CSS_TOO_DEEP = `CSS blocks nested more than ${CSS_MAX_NESTING} deep were ignored`;
@@ -456,14 +456,14 @@ export function parseCss(css: string, rules: CssRule[], warn: (m: string) => voi
       if (semi < 0) break;
       prelude = prelude.slice(semi + 1).trim();
     }
-    let depth = 1;
+    let open = 1;
     let j = brace + 1;
-    while (j < n && depth > 0) {
-      if (css[j] === "{") depth++;
-      else if (css[j] === "}") depth--;
+    while (j < n && open > 0) {
+      if (css[j] === "{") open++;
+      else if (css[j] === "}") open--;
       j++;
     }
-    const body = css.slice(brace + 1, depth ? j : j - 1);
+    const body = css.slice(brace + 1, open ? j : j - 1);
     i = j;
     if (prelude.startsWith("@")) {
       if (!/^@media\b/i.test(prelude)) continue;
@@ -491,7 +491,7 @@ function matchCompound(c: Compound, el: XmlEl): boolean {
 }
 
 /** Memoised, so descendant selectors cost O(parts x depth) instead of backtracking exponentially. */
-function ruleMatches(r: CssRule, el: XmlEl): boolean {
+function ruleMatches(st: State, r: CssRule, el: XmlEl): boolean {
   if (r.parts.length === 1) return matchCompound(r.parts[0], el);
   const self = r.parts.map(() => new Map<XmlEl, boolean>());
   const up = r.parts.map(() => new Map<XmlEl, boolean>());
@@ -499,6 +499,7 @@ function ruleMatches(r: CssRule, el: XmlEl): boolean {
   const at = (i: number, e: XmlEl): boolean => {
     let v = self[i].get(e);
     if (v === undefined) {
+      spend(st, 1);
       const p = e.parent;
       v = matchCompound(r.parts[i], e) && (i === 0 || (isEl(p) && (r.combs[i - 1] === ">" ? at(i - 1, p) : within(i - 1, p))));
       self[i].set(e, v);
@@ -508,6 +509,7 @@ function ruleMatches(r: CssRule, el: XmlEl): boolean {
   const within = (i: number, e: XmlEl): boolean => {
     let v = up[i].get(e);
     if (v === undefined) {
+      spend(st, 1);
       const p = e.parent;
       v = at(i, e) || (isEl(p) && within(i, p));
       up[i].set(e, v);
@@ -952,6 +954,8 @@ const PRESENTATION = [
   "stop-color",
   "stop-opacity",
 ];
+/** Declarations the importer reads; parseDecls drops the rest so styles stay small. */
+const READ_PROPS: ReadonlySet<string> = new Set(PRESENTATION);
 
 interface State {
   ids: Map<string, XmlEl>;
@@ -962,6 +966,14 @@ interface State {
   useStack: Set<XmlEl>;
   declared: Map<XmlEl, Record<string, string>>;
   gradients: Map<XmlEl, GradientDef>;
+  work: { used: number; max: number };
+}
+
+export class SvgWorkLimitError extends Error {}
+
+/** Every loop whose cost multiplies with document size pays here, so a caller can bound the whole import. */
+function spend(st: State, steps: number): void {
+  if ((st.work.used += steps) > st.work.max) throw new SvgWorkLimitError(`SVG import exceeded ${st.work.max} work steps`);
 }
 
 const diag = (st: State) => Math.sqrt((st.vw * st.vw + st.vh * st.vh) / 2);
@@ -976,7 +988,12 @@ function declared(st: State, el: XmlEl): Record<string, string> {
     const v = el.attrs[p];
     if (v !== undefined) out[p] = v.trim();
   }
-  for (const r of st.rules) if (ruleMatches(r, el)) Object.assign(out, r.decls);
+  spend(st, st.rules.length);
+  for (const r of st.rules) {
+    if (!ruleMatches(st, r, el)) continue;
+    spend(st, Object.keys(r.decls).length);
+    Object.assign(out, r.decls);
+  }
   if (el.attrs.style) Object.assign(out, parseDecls(el.attrs.style));
   st.declared.set(el, out);
   return out;
@@ -1073,6 +1090,7 @@ function gradientDef(st: State, el: XmlEl): GradientDef {
 
 function gradientPaint(st: State, el: XmlEl, opacity: number, bbox: () => Box | null, m: Matrix): Paint {
   const g = gradientDef(st, el);
+  spend(st, g.stops.length);
   const stops: GradientStop[] = g.stops.map((s) => ({ offset: s.offset, color: hex(s.rgba, s.alpha * opacity) }));
   if (!stops.length) return NONE;
   if (stops.length === 1) return { type: "solid", color: stops[0].color };
@@ -1095,6 +1113,7 @@ function gradientPaint(st: State, el: XmlEl, opacity: number, bbox: () => Box | 
 }
 
 function resolvePaint(st: State, raw: string, opacity: number, color: string, bbox: () => Box | null, m: Matrix): Paint {
+  spend(st, 1);
   const s = raw.trim();
   if (s === "none" || s === "") return NONE;
   const black: Paint = { type: "solid", color: hex([0, 0, 0, 1], opacity) };
@@ -1108,6 +1127,10 @@ function resolvePaint(st: State, raw: string, opacity: number, color: string, bb
     const tag = ref ? localName(ref.tag) : "";
     if (ref && (tag === "linearGradient" || tag === "radialGradient")) return gradientPaint(st, ref, opacity, bbox, m);
     const fallback = url[2].trim();
+    if (/^url\(/i.test(fallback)) {
+      st.warn(`Paint "${s.slice(0, 60)}" has more than one url(); using black`);
+      return black;
+    }
     if (fallback) return resolvePaint(st, fallback, opacity, color, bbox, m);
     st.warn(ref ? `Paint server <${tag}> "#${url[1]}" is not supported; using black` : `Paint reference "#${url[1]}" not found; using black`);
     return black;
@@ -1178,10 +1201,11 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
 
 /** `tag` is passed separately so callers can match more loosely than the importer does. */
 export function elementContours(el: XmlEl, tag: string, vw: number, vh: number, warn: (m: string) => void): SvgContour[] {
-  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set(), declared: new Map(), gradients: new Map() }, el, tag);
+  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set(), declared: new Map(), gradients: new Map(), work: { used: 0, max: Infinity } }, el, tag);
 }
 
 function pathNode(st: State, name: string, opacity: number, style: Style, local: SvgContour[], m: Matrix): SvgNode | null {
+  spend(st, local.reduce((n, c) => n + c.points.length, 0));
   if (!local.length) return null;
   let box: Box | null | undefined;
   const bbox = () => (box === undefined ? (box = bounds(local)) : box);
@@ -1205,6 +1229,7 @@ function walkChildren(st: State, el: XmlEl, ctx: Ctx): SvgNode[] {
 }
 
 function walk(st: State, el: XmlEl, ctx: Ctx, viaUse = false): SvgNode | null {
+  spend(st, 1);
   const tag = localName(el.tag);
   if (tag.includes(":")) return null; // editor-private elements (sodipodi:namedview, ...)
   if (NOT_RENDERED.has(tag) && !(viaUse && tag === "symbol")) return null;
@@ -1289,7 +1314,7 @@ export function rootViewport(r: XmlEl, warn: (m: string) => void): Pick<SvgImpor
   return { width, height, viewBox: vb ?? [0, 0, width, height] };
 }
 
-export function parseSvg(svg: string): SvgImport {
+export function parseSvg(svg: string, opts: { maxWork?: number } = {}): SvgImport {
   const warnings: string[] = [];
   const seen = new Set<string>();
   const warn = (msg: string) => {
@@ -1319,7 +1344,7 @@ export function parseSvg(svg: string): SvgImport {
 
   const { width, height, viewBox } = rootViewport(r, warn);
 
-  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set(), declared: new Map(), gradients: new Map() };
+  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set(), declared: new Map(), gradients: new Map(), work: { used: 0, max: opts.maxWork ?? Infinity } };
   const d = declared(st, r);
   let nodes: SvgNode[] = [];
   if (d.display !== "none") {

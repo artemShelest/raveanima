@@ -1,4 +1,4 @@
-import { CSS_TOO_DEEP, elementContours, mulMatrix, parseCss, parseLength, parseSvg, parseTransform, parseXml, rootViewport, type CssRule, type Matrix, type SvgNode, type XmlEl } from "./svg-import.js";
+import { CSS_TOO_DEEP, elementContours, stripCssComments, SvgWorkLimitError, mulMatrix, parseCss, parseLength, parseSvg, parseTransform, parseXml, rootViewport, type CssRule, type Matrix, type SvgNode, type XmlEl } from "./svg-import.js";
 import type { Paint } from "./types.js";
 
 export interface SvgVetLimits {
@@ -13,6 +13,8 @@ export interface SvgVetLimits {
   maxCssSelectors: number;
   maxGradientStops: number;
   maxTransformOps: number;
+  /** Steps `parseSvg` may spend (selector matching, style and paint resolution, contour points). */
+  maxImportWork: number;
   /** Attribute and text bytes summed over every element visit, counting `<use>` expansion. */
   maxExpandedBytes: number;
 }
@@ -29,6 +31,7 @@ export const SVG_VET_LIMITS: SvgVetLimits = {
   maxCssSelectors: 1_000,
   maxGradientStops: 64,
   maxTransformOps: 64,
+  maxImportWork: 2_000_000,
   maxExpandedBytes: 16 * 1024 * 1024,
 };
 
@@ -154,9 +157,9 @@ function vetTree(src: string, lim: SvgVetLimits, stats: SvgVetStats, err: Err, e
 function checkImported(src: string, lim: SvgVetLimits, err: Err): void {
   let res: ReturnType<typeof parseSvg>;
   try {
-    res = parseSvg(src);
+    res = parseSvg(src, { maxWork: lim.maxImportWork });
   } catch (e) {
-    err(`import: the importer failed: ${e instanceof Error ? e.message : String(e)}`);
+    err(e instanceof SvgWorkLimitError ? `work: ${e.message}` : `import: the importer failed: ${e instanceof Error ? e.message : String(e)}`);
     return;
   }
   const [vx, vy, vw] = res.viewBox;
@@ -232,7 +235,7 @@ function checkCss(s: string, where: string, lim: SvgVetLimits, err: Err, numbers
   if (s.includes("\\")) err(`css: ${where} contains a backslash escape`);
   const banned = CSS_BANNED.exec(s);
   if (banned) err(`external: ${where} uses CSS ${banned[0]}`);
-  if (/\)\s*url\(/i.test(s)) err(`css: ${where} chains url() fallbacks`);
+  if (/\)\s*url\(/i.test(stripCssComments(s))) err(`css: ${where} chains url() fallbacks`);
   for (const m of s.matchAll(URL_START)) {
     LOCAL_URL.lastIndex = m.index;
     if (!LOCAL_URL.test(s)) err(`external: ${where} ${s.slice(m.index, m.index + 60)} is not url(#fragment)`);
