@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEase, createEditor, cubicBezier, evaluate, exportLottie, exportSvg, lerpColor, localTime, nodeBounds, renderFrame, worldMatrix, type Ctx2D } from "../src/index.js";
+import { applyEase, createDocument, createEditor, cubicBezier, evaluate, evaluateFrame, exportLottie, exportSvg, lerpColor, localTime, nodeBounds, renderFrame, worldMatrix, type Ctx2D } from "../src/index.js";
 
 describe("easing", () => {
   it("solves cubic-bezier endpoints and symmetry", () => {
@@ -126,6 +126,22 @@ describe("animation", () => {
     expect(localTime(anim, 5)).toBe(1);
     expect(localTime({ ...anim, loop: "pingpong" }, 3)).toBe(1);
     expect(localTime({ ...anim, loop: "none" }, 3)).toBe(2);
+  });
+
+  it.each([
+    [25, "loop", 1, 0.2, 1, 30, 20],
+    [30, "loop", 1, 0.3, 1, 69, 20],
+    [30, "pingpong", 1, 0.3, 1, 51, 20],
+    [60, "pingpong", 1, 0.3, 1, 102, 20],
+    [30, "loop", 1.5, 0.2, 2, 51, 20],
+    [30, "loop", 0.8, 0.4, 1, 72, 10],
+  ] as const)("at %i fps a %s clip of %ss with a hold key at %ss, on %is, shows on wrapped frame %i x = %i", (fps, loop, duration, key, cadence, frame, x) => {
+    const ed = createEditor(createDocument({ fps }));
+    ed.execute("style.set", { cadence });
+    const id = ed.execute<{ id: string }>("node.add", { type: "rect" }).id;
+    ed.execute("anim.new", { duration, loop });
+    for (const [time, value] of [[0, 10], [key, 20], [duration, 30]]) ed.execute("keyframe.set", { nodeId: id, prop: "transform.x", time, value, ease: "hold" });
+    expect(evaluateFrame(ed.doc, frame / fps).nodes[id]!.transform.x).toBe(x);
   });
 
   it("morphs paths with equal point counts", () => {
