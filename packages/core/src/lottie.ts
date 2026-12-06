@@ -2,7 +2,7 @@ import { sampleTrack } from "./animation.js";
 import { formatColor, parseColor } from "./color.js";
 import { cameraGroup, clone, getAnimation } from "./doc.js";
 import { apply, localMatrix, multiply, nodeContours } from "./geometry.js";
-import { easeToCubic } from "./easing.js";
+import { easeToCubic, reverseEase } from "./easing.js";
 import { bandFold, bandGroupId, bandId, docStyle, INK_LINE, inkChoice, toneColor, toned } from "./style.js";
 import { setProp } from "./props.js";
 import type { AnimaDocument, AnimaNode, Animation, Keyframe, Paint, PathPoint, Track } from "./types.js";
@@ -396,8 +396,60 @@ function keyed(node: AnimaNode, prop: string, value: unknown): AnimaNode {
   return copy;
 }
 
+function unexported(doc: AnimaDocument, anim: Animation | null, warnings: string[]): void {
+  const others = doc.animations.filter((a) => a !== anim).map((a) => a.name);
+  if (others.length && !anim) warnings.push(`no clip exported (none active or named), only the rest pose; clips: ${others.join(", ")}`);
+  else if (others.length) warnings.push(`${others.length} other clip${others.length > 1 ? "s" : ""} not exported: ${others.join(", ")} (Lottie holds one clip)`);
+  for (const sm of doc.stateMachines) warnings.push(`state machine "${sm.name}" not exported`);
+  if (anim?.loop === "none") warnings.push(`"${anim.name}" plays once, but Lottie has no loop setting: players loop it unless told to play once`);
+}
+
+// Lottie players loop, so pingpong is baked: the clip, then its mirror, in one clip twice as long. A key past the
+// clip's end leaves a segment cut mid-ease that no reversed ease mirrors, so such a track is sampled per frame.
+function pingpong(anim: Animation, fps: number): Animation {
+  const d = anim.duration;
+  const op = Math.round(2 * d * fps);
+  const perFrame = (keys: Keyframe[]): Keyframe[] =>
+    Array.from({ length: op + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys, f / fps <= d ? f / fps : 2 * d - f / fps), ease: "linear" as const }));
+  const keys = (k: Keyframe[]) => (k.length < 2 ? k : ((k.some((x) => x.time > d + 1e-9) ? null : mirrored(k, d, fps)) ?? perFrame(k)));
+  return { ...anim, duration: 2 * d, tracks: anim.tracks.map((t) => ({ ...t, keys: keys(t.keys) })) };
+}
+
+// A Lottie hold switches at its key, but a reversed hold must switch right after the segment starts: its new value
+// gets a key HOLD_LAG frames in, or at the next whole frame if sooner, so every whole frame matches. null when the
+// two keys would round (r3) to one time: the track is then sampled per frame.
+const HOLD_LAG = 0.01;
+
+function holdSwitch(frame: number): number | null {
+  const at = Math.abs(frame - Math.round(frame)) < 1e-6 ? Math.round(frame) : frame;
+  const next = Math.min(at + HOLD_LAG, Math.floor(at) + 1);
+  return r3(next) > r3(at) ? next : null;
+}
+
+function mirrored(keys: Keyframe[], d: number, fps: number): Keyframe[] | null {
+  const back: Keyframe[] = [];
+  for (let i = keys.length - 1; i > 0; i--) {
+    const [a, b] = [keys[i - 1]!, keys[i]!];
+    const at = 2 * d - b.time;
+    if (a.ease !== "hold") {
+      back.push({ time: at, value: b.value, ease: reverseEase(a.ease) });
+      continue;
+    }
+    const to = holdSwitch(at * fps);
+    if (to === null) return null;
+    back.push({ time: at, value: b.value, ease: "hold" }, { time: to / fps, value: a.value, ease: "hold" });
+  }
+  const ahead = keys.at(-1)!.time >= d - 1e-9 ? keys.slice(0, -1) : keys;
+  const all = [...ahead, ...back, { time: 2 * d - keys[0]!.time, value: keys[0]!.value, ease: "hold" as const }];
+  // A hold repeating the held value adds nothing; dropping it keeps cadence-baked tracks from doubling their keys.
+  return all.filter((k, i) => !(i >= ahead.length && k.ease === "hold" && all[i - 1]!.ease === "hold" && JSON.stringify(k.value) === JSON.stringify(all[i - 1]!.value)));
+}
+
 export function exportLottie(source: AnimaDocument, animId?: string | null, warnings: string[] = []): Json {
-  const { doc, anim } = styled(source, source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null, warnings);
+  const picked = source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null;
+  unexported(source, picked, warnings);
+  const { doc, anim: forward } = styled(source, picked, warnings);
+  const anim = forward?.loop === "pingpong" ? pingpong(forward, doc.fps) : forward;
   const duration = anim?.duration ?? 1;
   const frames = Math.max(1, Math.round(duration * doc.fps));
   const ctx: Ctx = { anim, fps: doc.fps, frames, warnings };

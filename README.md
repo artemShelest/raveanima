@@ -17,7 +17,9 @@ An open-source, local-first alternative to Rive, with Lottie as a first-class ex
   player and every export; Lottie gets hold keys and recoloured shapes, but images there keep their colours.
   Seeded line boil redraws every outline with a small wobble that changes each held drawing (not in Lottie).
 - **Interact**: state machines with inputs, states, transitions and pointer listeners, played by the `<anima-player>` web component.
-- **Export**: Lottie JSON (lottie-web, iOS, Android, Flutter, Skottie), a self-contained interactive HTML page, MP4, GIF, WebM with alpha, MOV, SVG, PNG.
+- **Export**: Lottie JSON (lottie-web, iOS, Android, Flutter, Skottie; one clip per file with ping-pong baked in, checked
+  in Skottie, lottie-web and ThorVG, and a warning for what it cannot hold: other clips, state machines, play-once),
+  a self-contained interactive HTML page, MP4, GIF, WebM with alpha, MOV, SVG, PNG.
 - **For agents**: every action is a typed command with undo. Agents drive the open window live, or work headless without any window, through MCP or the CLI.
 
 Documents are plain JSON (`.anima`), easy to diff, review and generate.

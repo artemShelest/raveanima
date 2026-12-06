@@ -8852,8 +8852,48 @@ function keyed(node2, prop2, value) {
   }
   return copy;
 }
+function unexported(doc, anim, warnings) {
+  const others = doc.animations.filter((a) => a !== anim).map((a) => a.name);
+  if (others.length && !anim) warnings.push(`no clip exported (none active or named), only the rest pose; clips: ${others.join(", ")}`);
+  else if (others.length) warnings.push(`${others.length} other clip${others.length > 1 ? "s" : ""} not exported: ${others.join(", ")} (Lottie holds one clip)`);
+  for (const sm of doc.stateMachines) warnings.push(`state machine "${sm.name}" not exported`);
+  if (anim?.loop === "none") warnings.push(`"${anim.name}" plays once, but Lottie has no loop setting: players loop it unless told to play once`);
+}
+function pingpong(anim, fps) {
+  const d = anim.duration;
+  const op = Math.round(2 * d * fps);
+  const perFrame = (keys2) => Array.from({ length: op + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys2, f / fps <= d ? f / fps : 2 * d - f / fps), ease: "linear" }));
+  const keys = (k) => k.length < 2 ? k : (k.some((x) => x.time > d + 1e-9) ? null : mirrored(k, d, fps)) ?? perFrame(k);
+  return { ...anim, duration: 2 * d, tracks: anim.tracks.map((t) => ({ ...t, keys: keys(t.keys) })) };
+}
+var HOLD_LAG = 0.01;
+function holdSwitch(frame) {
+  const at = Math.abs(frame - Math.round(frame)) < 1e-6 ? Math.round(frame) : frame;
+  const next = Math.min(at + HOLD_LAG, Math.floor(at) + 1);
+  return r3(next) > r3(at) ? next : null;
+}
+function mirrored(keys, d, fps) {
+  const back = [];
+  for (let i = keys.length - 1; i > 0; i--) {
+    const [a, b] = [keys[i - 1], keys[i]];
+    const at = 2 * d - b.time;
+    if (a.ease !== "hold") {
+      back.push({ time: at, value: b.value, ease: reverseEase(a.ease) });
+      continue;
+    }
+    const to = holdSwitch(at * fps);
+    if (to === null) return null;
+    back.push({ time: at, value: b.value, ease: "hold" }, { time: to / fps, value: a.value, ease: "hold" });
+  }
+  const ahead = keys.at(-1).time >= d - 1e-9 ? keys.slice(0, -1) : keys;
+  const all = [...ahead, ...back, { time: 2 * d - keys[0].time, value: keys[0].value, ease: "hold" }];
+  return all.filter((k, i) => !(i >= ahead.length && k.ease === "hold" && all[i - 1].ease === "hold" && JSON.stringify(k.value) === JSON.stringify(all[i - 1].value)));
+}
 function exportLottie(source, animId, warnings = []) {
-  const { doc, anim } = styled(source, source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null, warnings);
+  const picked = source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null;
+  unexported(source, picked, warnings);
+  const { doc, anim: forward } = styled(source, picked, warnings);
+  const anim = forward?.loop === "pingpong" ? pingpong(forward, doc.fps) : forward;
   const duration3 = anim?.duration ?? 1;
   const frames = Math.max(1, Math.round(duration3 * doc.fps));
   const ctx = { anim, fps: doc.fps, frames, warnings };

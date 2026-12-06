@@ -14,9 +14,10 @@ import { chromium } from "playwright-core";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "out");
 const require = createRequire(import.meta.url);
-const { values: opts } = parseArgs({ options: { chrome: { type: "string", default: "/usr/bin/google-chrome" }, only: { type: "string" } } });
+const { values: opts } = parseArgs({ options: { chrome: { type: "string", default: "/usr/bin/google-chrome" }, only: { type: "string" }, players: { type: "string" } } });
+const runs = (player) => !opts.players || opts.players.split(",").includes(player);
 
-const scenes = JSON.parse(readFileSync(join(OUT, "scenes.json"), "utf8")).filter((id) => !opts.only || opts.only.split(",").includes(id));
+const scenes = opts.only ? opts.only.split(",") : JSON.parse(readFileSync(join(OUT, "scenes.json"), "utf8"));
 const manifestOf = (id) => JSON.parse(readFileSync(join(OUT, id, "manifest.json"), "utf8"));
 
 // The Lottie Animation Community schema (lottie-spec 1.0.x): errors and unknown-property warnings, counted by message.
@@ -180,7 +181,7 @@ async function stateMachineProbe(browser, base, id) {
 async function chromeRenders(browser, base, id) {
   const m = manifestOf(id);
   const errors = {};
-  for (const [name, player] of Object.entries(CHROME_PLAYERS)) {
+  for (const [name, player] of Object.entries(CHROME_PLAYERS).filter(([name]) => runs(name))) {
     const ctx = await browser.newContext({ viewport: { width: m.width, height: m.height }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     const logs = [];
@@ -216,7 +217,7 @@ async function main() {
     await packDotLottie(id);
     const errors = {};
     try {
-      await skottie(id);
+      if (runs("skottie")) await skottie(id);
     } catch (e) {
       errors.skottie = String(e);
     }
@@ -224,7 +225,7 @@ async function main() {
     run.players[id] = errors;
     console.log(id, Object.keys(errors).length ? errors : "ok");
   }
-  writeFileSync(join(OUT, "players.json"), JSON.stringify(run, null, 2));
+  if (!opts.players) writeFileSync(join(OUT, "players.json"), JSON.stringify(run, null, 2));
   await browser.close();
   server.close();
 }

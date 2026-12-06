@@ -259,6 +259,52 @@ describe("export", () => {
     expect(JSON.parse(JSON.stringify(l))).toBeTruthy();
   });
 
+  it.each([
+    { clips: ["Idle"], machine: false, loop: "loop", expected: [] },
+    { clips: ["Idle", "Alert", "Hoot"], machine: true, loop: "loop", expected: [/^2 other clips not exported: Alert, Hoot/, /^state machine "Owl" not exported/] },
+    { clips: ["Idle"], machine: false, loop: "none", expected: [/^"Idle" plays once/] },
+  ])("warns about what Lottie cannot hold: $clips.length clip(s), machine $machine, loop $loop", ({ clips, machine, loop, expected }) => {
+    const ed = createEditor();
+    ed.execute("node.add", { type: "rect" });
+    for (const name of clips) ed.execute("anim.new", { name, loop });
+    if (machine) ed.execute("sm.new", { name: "Owl" });
+    const warnings: string[] = [];
+    exportLottie(ed.doc, "Idle", warnings);
+    expect(warnings).toEqual(expected.map((re) => expect.stringMatching(re)));
+  });
+
+  it("bakes pingpong as the clip then its mirror: eases reversed, a reversed hold switching right after its start, keys past a cut end per frame", () => {
+    const ed = createEditor();
+    const id = ed.execute<{ id: string }>("node.add", { type: "rect" }).id;
+    ed.execute("anim.new", { duration: 1, loop: "pingpong" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.x", time: 0, value: 0, ease: "easeIn" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.x", time: 1, value: 100 });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time: 0, value: 0, ease: "hold" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time: 0.5, value: 90 });
+    ed.execute("anim.new", { name: "Cut", loop: "pingpong" });
+    for (const [time, value] of [[0, 0], [0.5, 100], [2, 200]]) ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time, value, ease: "hold" });
+    ed.execute("anim.update", { duration: 1.01 });
+    ed.execute("anim.new", { name: "Near", duration: 1.0083, loop: "pingpong" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time: 0, value: 0, ease: "hold" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time: 0.5, value: 90 });
+    type Key = { t: number; s: number[]; h?: number; o?: { x: number[] }; i?: { x: number[] } };
+    const lottie = (anim: string) => {
+      const l = exportLottie(ed.doc, anim) as { op: number; layers: { shapes: { it: { ty: string; p: { k: Key[] }; r: { k: Key[] } }[] }[] }[] };
+      return { op: l.op, tr: l.layers[0]!.shapes[0]!.it.find((i) => i.ty === "tr")! };
+    };
+    const { op, tr } = lottie("Animation");
+    expect(op).toBe(120);
+    expect(tr.p.k.map((k) => [k.t, k.s[0]])).toEqual([[0, 0], [60, 100], [120, 0]]);
+    expect([tr.p.k[1]!.o!.x[0], tr.p.k[1]!.i!.x[0]]).toEqual([0, 0.58]);
+    expect(tr.r.k.map((k) => [k.t, k.s[0], k.h])).toEqual([[0, 0, 1], [30, 90, undefined], [90, 90, 1], [90.01, 0, undefined]]);
+    const cut = lottie("Cut");
+    expect(cut.op).toBe(121);
+    expect(cut.tr.r.k.find((k) => k.t === 92)!.s[0]).toBe(0);
+    expect(Math.max(...cut.tr.r.k.map((k) => k.t))).toBeLessThanOrEqual(cut.op);
+    // The reflected hold boundary falls at frame 90.996: frame 91 must already show the value before it.
+    expect(lottie("Near").tr.r.k.filter((k) => k.t <= 91).at(-1)!.s[0]).toBe(0);
+  });
+
   it("writes SVG", () => {
     const ed = createEditor();
     ed.execute("node.add", { type: "star", props: { fill: "#FF3B2E" } });
