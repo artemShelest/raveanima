@@ -30527,6 +30527,15 @@ function walk(st, el, ctx, viaUse = false) {
       return null;
   }
 }
+function rootViewport(r, warn) {
+  const pct = (s) => s && s.includes("%") ? void 0 : s;
+  const vb = parseViewBox(r.attrs.viewBox, warn);
+  const w = parseLength(pct(r.attrs.width), 0);
+  const h = parseLength(pct(r.attrs.height), 0);
+  const width = w !== null && w > 0 ? w : vb ? vb[2] : 300;
+  const height = h !== null && h > 0 ? h : vb ? vb[3] : 150;
+  return { width, height, viewBox: vb ?? [0, 0, width, height] };
+}
 function parseSvg(svg) {
   const warnings = [];
   const seen = /* @__PURE__ */ new Set();
@@ -30553,13 +30562,7 @@ function parseSvg(svg) {
   const r = found.root;
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
-  const pct = (s) => s && s.includes("%") ? void 0 : s;
-  const vb = parseViewBox(r.attrs.viewBox, warn);
-  const w = parseLength(pct(r.attrs.width), 0);
-  const h = parseLength(pct(r.attrs.height), 0);
-  const width = w !== null && w > 0 ? w : vb ? vb[2] : 300;
-  const height = h !== null && h > 0 ? h : vb ? vb[3] : 150;
-  const viewBox = vb ?? [0, 0, width, height];
+  const { width, height, viewBox } = rootViewport(r, warn);
   const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set() };
   const d = declared(st, r);
   let nodes = [];
