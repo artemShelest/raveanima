@@ -8852,8 +8852,16 @@ function keyed(node2, prop2, value) {
   }
   return copy;
 }
+function unexported(doc, anim, warnings) {
+  const others = doc.animations.filter((a) => a !== anim).map((a) => a.name);
+  if (others.length) warnings.push(`${others.length} other clip${others.length > 1 ? "s" : ""} not exported: ${others.join(", ")} (Lottie holds one clip)`);
+  for (const sm of doc.stateMachines) warnings.push(`state machine "${sm.name}" not exported`);
+  if (anim?.loop === "none") warnings.push(`"${anim.name}" plays once, but Lottie has no loop setting: players loop it unless told to play once`);
+}
 function exportLottie(source, animId, warnings = []) {
-  const { doc, anim } = styled(source, source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null, warnings);
+  const picked = source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null;
+  unexported(source, picked, warnings);
+  const { doc, anim } = styled(source, picked, warnings);
   const duration3 = anim?.duration ?? 1;
   const frames = Math.max(1, Math.round(duration3 * doc.fps));
   const ctx = { anim, fps: doc.fps, frames, warnings };

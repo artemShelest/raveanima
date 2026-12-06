@@ -396,8 +396,17 @@ function keyed(node: AnimaNode, prop: string, value: unknown): AnimaNode {
   return copy;
 }
 
+function unexported(doc: AnimaDocument, anim: Animation | null, warnings: string[]): void {
+  const others = doc.animations.filter((a) => a !== anim).map((a) => a.name);
+  if (others.length) warnings.push(`${others.length} other clip${others.length > 1 ? "s" : ""} not exported: ${others.join(", ")} (Lottie holds one clip)`);
+  for (const sm of doc.stateMachines) warnings.push(`state machine "${sm.name}" not exported`);
+  if (anim?.loop === "none") warnings.push(`"${anim.name}" plays once, but Lottie has no loop setting: players loop it unless told to play once`);
+}
+
 export function exportLottie(source: AnimaDocument, animId?: string | null, warnings: string[] = []): Json {
-  const { doc, anim } = styled(source, source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null, warnings);
+  const picked = source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null;
+  unexported(source, picked, warnings);
+  const { doc, anim } = styled(source, picked, warnings);
   const duration = anim?.duration ?? 1;
   const frames = Math.max(1, Math.round(duration * doc.fps));
   const ctx: Ctx = { anim, fps: doc.fps, frames, warnings };

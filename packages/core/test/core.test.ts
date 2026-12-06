@@ -259,6 +259,20 @@ describe("export", () => {
     expect(JSON.parse(JSON.stringify(l))).toBeTruthy();
   });
 
+  it.each([
+    { clips: ["Idle"], machine: false, loop: "loop", expected: [] },
+    { clips: ["Idle", "Alert", "Hoot"], machine: true, loop: "loop", expected: [/^2 other clips not exported: Alert, Hoot/, /^state machine "Owl" not exported/] },
+    { clips: ["Idle"], machine: false, loop: "none", expected: [/^"Idle" plays once/] },
+  ])("warns about what Lottie cannot hold: $clips.length clip(s), machine $machine, loop $loop", ({ clips, machine, loop, expected }) => {
+    const ed = createEditor();
+    ed.execute("node.add", { type: "rect" });
+    for (const name of clips) ed.execute("anim.new", { name, loop });
+    if (machine) ed.execute("sm.new", { name: "Owl" });
+    const warnings: string[] = [];
+    exportLottie(ed.doc, "Idle", warnings);
+    expect(warnings).toEqual(expected.map((re) => expect.stringMatching(re)));
+  });
+
   it("writes SVG", () => {
     const ed = createEditor();
     ed.execute("node.add", { type: "star", props: { fill: "#FF3B2E" } });
