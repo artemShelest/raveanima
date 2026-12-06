@@ -67,6 +67,7 @@ describe("checkDocument", () => {
       },
       ["offPalette"],
     ],
+    ["a red artboard", "strokes", (ed) => [rect(ed, null), ed.execute("doc.setProps", { background: "#ff0000" })], ["background"]],
     ["a hidden off-palette node", "strokes", (ed) => [rect(ed, null), rect(ed, "#ff0000", null, { visible: false })], []],
     [
       "a key time written in milliseconds",

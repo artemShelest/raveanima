@@ -80,8 +80,9 @@ export type IssueKind =
   | "noShading"
   | "noAccent"
   | "toneConflict"
-  | "checkError";
-const PALETTE_KINDS: ReadonlySet<IssueKind> = new Set(["offPalette", "wrongRole", "paperFill", "defaultFill", "gradient", "effect", "alpha", "raster"]);
+  | "checkError"
+  | "background";
+const PALETTE_KINDS: ReadonlySet<IssueKind> = new Set(["offPalette", "wrongRole", "paperFill", "defaultFill", "gradient", "effect", "alpha", "raster", "background"]);
 
 export interface Issue {
   kind: IssueKind;
@@ -115,6 +116,7 @@ const SHAPES = new Set(["rect", "ellipse", "polygon", "star", "path"]);
 const colorsOf = (p: Paint): string[] => (p.type === "none" ? [] : p.type === "solid" ? [p.color] : p.stops.map((s) => s.color));
 const alphaOf = (c: string) => (isColor(c) ? parseColor(c).a : 1);
 const shows = (p: Paint) => colorsOf(p).some((c) => alphaOf(c) > 0);
+const isPaper = (c: string, rule: Rule) => classify(c, rule) === "paper" && alphaOf(c) >= 1;
 const isClosed = (n: AnimaNode) => n.type !== "path" || n.closed || n.subpaths.some((s) => s.closed);
 
 // Key times are model output (a reply in ms makes a 2000 s clip): the frame grid is strided down to this many.
@@ -177,6 +179,7 @@ interface FrameScan {
 function scanFrame(doc: AnimaDocument, mode: Mode, rule: Rule, label: string): FrameScan {
   const scan: FrameScan = { issues: [], paints: [], missing: [], openFills: [] };
   const add = (kind: IssueKind, node: string, detail: string) => scan.issues.push({ kind, node, detail: `${detail} (${label})` });
+  if (!isPaper(doc.background, rule)) scan.issues.push({ kind: "background", detail: `artboard ${doc.background} is not paper (${label})` });
   for (const { node: n, opacity } of drawn(doc)) {
     if (n.type === "image") add("raster", n.id, "image node");
     if (n.blur > 0 || n.shadow) add("effect", n.id, n.blur > 0 ? `blur ${n.blur}` : "shadow");
@@ -283,14 +286,18 @@ export interface SvgCheck {
 
 const SVG_RGB = /rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)/;
 
-/** Cross-check of the export at one time, as drawn in the document's tone; the artboard rect is skipped. */
+/** Cross-check of the export at one time, as drawn in the document's tone; the artboard rect must be paper. */
 export function checkSvg(svg: string, mode: Mode, rule: Rule): SvgCheck {
   const ok = allowed(mode);
-  const body = svg.replace(/<rect width="100%" height="100%" fill="[^"]*"\/>/, "");
+  const artboard = /<rect width="100%" height="100%" fill="(rgba?\([^"]+\))"\/>/.exec(svg);
+  const toHex = ([, r, g, b, a]: RegExpExecArray) => formatColor({ r: +r!, g: +g!, b: +b!, a: a === undefined ? 1 : +a });
+  const paper = !!artboard && isPaper(toHex(SVG_RGB.exec(artboard[1]!)!), rule);
+  const body = artboard ? svg.replace(artboard[0], "") : svg;
   const found = [...body.matchAll(/(?:fill|stroke|stop-color|flood-color)="(rgba?\([^"]+\))"/g)].map((m) => SVG_RGB.exec(m[1]!)!);
-  const unique = [...new Set(found.map(([, r, g, b, a]) => formatColor({ r: +r!, g: +g!, b: +b!, a: a === undefined ? 1 : +a })))];
+  const unique = [...new Set(found.map(toHex))];
   const colors = unique.map((color) => ({ color, cls: classify(color, rule) }));
   const flags = [
+    ...(paper ? [] : ["background"]),
     ...(/<(linear|radial)Gradient/.test(body) ? ["gradient"] : []),
     ...(/<filter id="[^"]*-fx"/.test(body) ? ["effect"] : []),
     ...(/<image /.test(body) ? ["raster"] : []),

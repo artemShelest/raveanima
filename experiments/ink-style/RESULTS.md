@@ -58,7 +58,9 @@ current checker and has none yet (selection: the case's subject, not the selecti
   passes only if both the authored and the rendered paints pass. So tone ink fails the exact rule (it draws
   `#000000` lines) and paints light fills white. `toneConflict` additionally fails a tone that removes the
   requested accent or shading.
-- Palette failures (`PALETTE_KINDS`) also include gradients, blur or shadow, alpha below 1 and images. Structure
+- Palette failures (`PALETTE_KINDS`) also include gradients, blur or shadow, alpha below 1, images, and an artboard
+  that is not paper as authored or as the tone renders it (`background`; it is excluded only from fill counts;
+  the SVG cross-check applies the same to its artboard rect). No saved document had one. Structure
   failures: a shape that draws neither fill nor stroke, no ink stroke, no neutral fill in shade modes, no accent
   fill in accent modes (accent strokes or shadows do not count), `toneConflict`.
 
