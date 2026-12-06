@@ -32,7 +32,7 @@ const key = (i: CheckIssue) => `${i.check}:${i.nodeId}`;
 function issuesIn(doc: AnimaDocument): CheckIssue[] {
   const ids = Object.keys(doc.nodes);
   const anim = activeAnimation(doc);
-  const frames = sampleTimes(anim).map((t) => evaluate(doc, t));
+  const frames = sceneSampleTimes(doc).map((t) => evaluate(doc, t));
   const pivoting = new Set(anim?.tracks.filter((t) => PIVOT_PROPS.has(t.prop) && varies(t.keys)).map((t) => t.nodeId));
   const camera = cameraGroup(doc)?.id;
   const uncut = camera ? frames.map((f) => withoutCamera(f, camera)) : frames;
@@ -63,7 +63,9 @@ function activeAnimation(doc: AnimaDocument): Animation | undefined {
   return doc.animations.find((a) => a.id === doc.activeAnimation);
 }
 
-function sampleTimes(anim: Animation | undefined): number[] {
+/** t = 0 and the active clip's quarters. */
+export function sceneSampleTimes(doc: AnimaDocument): number[] {
+  const anim = activeAnimation(doc);
   if (!anim || anim.duration <= 0) return [0];
   return Array.from({ length: TIME_SAMPLES + 1 }, (_, i) => (anim.duration * i) / TIME_SAMPLES);
 }

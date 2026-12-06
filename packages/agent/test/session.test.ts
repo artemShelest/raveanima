@@ -58,6 +58,8 @@ describe("runStep", () => {
   };
   const key = (nodeId: string, prop: string, time: number, value: unknown) => ({ command: "keyframe.set", ref: "", params: { nodeId, prop, time, value } });
   const slip = { content: "not json", latencyMs: 0 };
+  const robot = { command: "node.add", ref: "robot", params: { type: "group", props: { name: "Robot" } } };
+  const head = { command: "node.add", ref: "", params: { type: "rect", parent: "$robot", props: { name: "Head", width: 40, height: 40, transform: { x: 200, y: 150 }, fill: null, stroke: { paint: "#202020", width: 3 } } } };
   type Ids = ReturnType<typeof offStyleScene>["ids"];
 
   it.each<[string, InkStyle, number, (ids: Ids) => ReturnType<typeof reply>[], number, boolean, RegExp?]>([
@@ -67,6 +69,8 @@ describe("runStep", () => {
     ["the repair runs past a one-attempt budget", "strokes", 1, () => [eye("#202020"), eye(null)], 2, true],
     ["a slip on the repair attempt still gets a retry", "strokes", 1, () => [eye("#202020"), slip, eye(null)], 3, true],
     ["keys on another node leave the existing colour animation alone", "strokes", 1, (ids) => [reply(key(ids.box, "opacity", 0.7, 1), key(ids.box, "transform.x", 0.3, 50))], 1, true],
+    ["strokes applies the plan repaired after adding only an empty group", "strokes", 3, () => [reply(robot), reply(robot, head)], 2, true, /nothing the plan added is visible in the frame: the plan added \S+ "Robot" \(your ref "robot"\)/],
+    ["an edit deleting one of several nodes is applied at once", "strokes", 3, (ids) => [reply({ command: "node.delete", ref: "", params: { ids: [ids.box] } })], 1, true],
     ["recolouring the existing off-style Sun is the plan's issue", "strokes", 3, (ids) => Array(3).fill(reply({ command: "node.update", ref: "", params: { id: ids.sun, props: { fill: "#00ff00" } } })), 2, false, /"Sun": fill #00ff00/],
   ])("%s", async (_, inkStyle, attempts, script, calls, applied, repairNames) => {
     const { ed, ids } = offStyleScene();

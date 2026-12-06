@@ -77,9 +77,15 @@ alone. A document with a `style.set` tone other than color is refused before the
 repaints every colour. Before a plan is kept, `checkPaintRoles` (`packages/core/src/paint-roles.ts`) checks the
 scene as drawn; an issue the document did not already have at the same sample times (so existing artwork, even
 off-style, is never the plan's fault) rolls the plan back and is sent like a failed step, naming each node (id,
-name, the plan's ref), role, paint, frame and the paints allowed for that role (`paintIssuesMessage`), on the
-attempt's `paintIssues`. Once per step, that repair gets its own attempt and one retry, even past `--attempts`; a
-second paint failure ends the step with the scene unchanged. A paint check that throws is a `check` error, not a
+name, the plan's ref), role, paint, frame and the paints allowed for that role, on the attempt's `paintIssues`.
+The same check rejects a plan that adds nodes of which none draws a visible fill or stroke inside the artboard at
+the scene check times (t = 0 and the active clip's quarters): `empty` when nothing in the scene is visible, `unseen`
+otherwise (an empty group, a detail added to an off-frame part); and, drawing into a frame that showed nothing,
+`noInk` when nothing drawn has an ink stroke. A plan that adds no node (moves, edits, deletes) is never a gap. The
+shading and accent a mode allows are the model's choice and not required. These gaps (`inkGaps`, on the attempt's
+`inkGaps`) and the paint issues go in one message (`inkIssuesMessage`). Once per step, that repair gets its own
+attempt and one retry, even past `--attempts`; a second failure of either kind ends the step with the scene
+unchanged. A paint check that throws is a `check` error, not a
 paint failure. Nothing is ever recoloured automatically.
 
 ## Output
