@@ -1,7 +1,8 @@
 import type { AnimaDocument, Color, Editor, InkStyle, PaintIssue } from "@raveanima/core";
 import { issuesMessage, sceneIssues, type CheckIssue } from "./checks.js";
 import { correctionMessage, userMessage } from "./context.js";
-import { inkCheck, newPaintIssues, paintIssuesMessage, styleContract, type InkCheck } from "./ink-style.js";
+import { inkGaps, type InkGap } from "./ink-gaps.js";
+import { inkCheck, inkIssuesMessage, newPaintIssues, styleContract, type InkCheck } from "./ink-style.js";
 import type { ChatMessage, ChatResult, ModelOptions, OllamaClient } from "./ollama.js";
 import { applyPlan, parsePlan, PlanError, PLAN_FORMAT, type AppliedStep, type Plan } from "./plan.js";
 import { expandScope, scopeMessage, scopeViolations, type ScopeViolation } from "./scope.js";
@@ -16,7 +17,7 @@ export interface SessionConfig {
   options: ModelOptions;
   // Expanded to descendants when the step starts; every other existing node must stay untouched.
   scope?: string[];
-  // Not auto: the paint contract goes with the prompt; a plan adding paint issues gets one repair, then fails.
+  // Not auto: the paint contract goes with the prompt; a plan adding paint issues or ink gaps gets one repair, then fails.
   inkStyle?: InkStyle;
   accent?: Color;
   previewPng?: (doc: AnimaDocument, time: number) => Promise<string>;
@@ -45,6 +46,7 @@ export interface AttemptTrace {
   checksSkipped?: string;
   outOfScope?: ScopeViolation[];
   paintIssues?: PaintIssue[];
+  inkGaps?: InkGap[];
   error?: { stage: PlanError["stage"]; message: string; stepIndex?: number; command?: string };
 }
 
@@ -122,7 +124,7 @@ function echoed(reply: ChatResult): string {
 }
 
 // The last attempt keeps a plan that fails only the scene checks, so a step is not lost over a check. A scope
-// violation or a paint issue is never kept: those are the guarantees a selection and an ink style give the user.
+// violation, a paint issue or an ink gap is never kept: those are the guarantees a selection and an ink style give the user.
 type CheckMode = "off" | "reject" | "warn";
 
 function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[], ink?: InkCheck): Omit<AttemptTrace, "nearContextLimit"> {
@@ -136,7 +138,7 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     const cutOff = wasCutOff(reply) ? "The reply was cut off before the JSON ended; use fewer, simpler steps. " : "";
     return { ...base, applied: [], error: { stage: e.stage, message: cutOff + e.message } };
   }
-  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[] } = {};
+  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[]; inkGaps?: InkGap[] } = {};
   const accept = (before: AnimaDocument, applied: AppliedStep[]) => {
     if (scope) {
       const outOfScope = scopeViolations(before, ed.doc, scope);
@@ -147,15 +149,16 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     }
     if (ink) {
       let issues: PaintIssue[];
+      let gaps: InkGap[];
       try {
         issues = newPaintIssues(ink, before, ed.doc);
+        gaps = inkGaps(before, ed.doc);
       } catch (err) {
-        throw new PlanError("check", `The paint check could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
+        throw new PlanError("check", `The ink check could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
       }
-      if (issues.length) {
-        checked.paintIssues = issues;
-        throw new PlanError("style", paintIssuesMessage(issues, ink, applied));
-      }
+      if (issues.length) checked.paintIssues = issues;
+      if (gaps.length) checked.inkGaps = gaps;
+      if (issues.length || gaps.length) throw new PlanError("style", inkIssuesMessage(issues, gaps, ink, applied, ed.doc));
     }
     if (checks === "off") return;
     try {
