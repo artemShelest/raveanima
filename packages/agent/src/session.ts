@@ -17,9 +17,11 @@ export interface SessionConfig {
   options: ModelOptions;
   // Expanded to descendants when the step starts; every other existing node must stay untouched.
   scope?: string[];
-  // Not auto: the paint contract goes with the prompt; a plan adding paint issues or ink gaps gets one repair, then fails.
+  // Not auto: the paint contract goes with the prompt. Paint issues, and an addition that cannot draw on a blank
+  // scene, get one repair, then fail; any other ink gap gets the same repair, then is kept as an inkWarning.
   inkStyle?: InkStyle;
   accent?: Color;
+  strictInkGaps?: boolean;
   previewPng?: (doc: AnimaDocument, time: number) => Promise<string>;
 }
 
@@ -55,6 +57,7 @@ export interface StepOutcome {
   attempts: AttemptTrace[];
   applied?: AppliedStep[];
   checkWarnings?: CheckIssue[];
+  inkWarnings?: InkGap[];
   cancelled?: true;
 }
 
@@ -97,10 +100,12 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
     if (signal?.aborted) return cancelled();
     const nearContextLimit = (reply.promptTokens ?? 0) + (reply.evalTokens ?? 0) >= cfg.options.num_ctx * CONTEXT_MARGIN;
     const checks: CheckMode = !cfg.checks ? "off" : n < limit ? "reject" : "warn";
-    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope, ink), nearContextLimit };
+    const gaps: CheckMode = repaired && !cfg.strictInkGaps ? "warn" : "reject";
+    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope, ink && { ...ink, gaps }), nearContextLimit };
     attempts.push(attempt);
     onAttempt?.(attempt);
-    if (!attempt.error) return { context, attempts, applied: attempt.applied, ...(attempt.checks?.length ? { checkWarnings: attempt.checks } : {}) };
+    if (!attempt.error)
+      return { context, attempts, applied: attempt.applied, ...(attempt.checks?.length ? { checkWarnings: attempt.checks } : {}), ...(attempt.inkGaps?.length ? { inkWarnings: attempt.inkGaps } : {}) };
     if (attempt.error.stage === "style") {
       if (repaired) return { context, attempts };
       repaired = true;
@@ -123,11 +128,14 @@ function echoed(reply: ChatResult): string {
   return wasCutOff(reply) ? `(reply cut off after ${reply.evalTokens ?? "?"} tokens; omitted)` : reply.content;
 }
 
-// The last attempt keeps a plan that fails only the scene checks, so a step is not lost over a check. A scope
-// violation, a paint issue or an ink gap is never kept: those are the guarantees a selection and an ink style give the user.
+// The last attempt keeps a plan that fails only the scene checks, and the style repair one whose ink gaps are not
+// inkGapHard, so a step is not lost over a check. A scope violation, a paint issue or a first drawing that cannot draw
+// is never kept: those are the guarantees a selection and an ink style give the user.
 type CheckMode = "off" | "reject" | "warn";
 
-function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[], ink?: InkCheck): Omit<AttemptTrace, "nearContextLimit"> {
+const inkGapHard = (g: InkGap) => g.kind === "empty" && g.blankScene;
+
+function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[], ink?: InkCheck & { gaps: CheckMode }): Omit<AttemptTrace, "nearContextLimit"> {
   const { content: raw, ...meta } = reply;
   const base = { attempt, raw, ...meta };
   let plan: Plan;
@@ -158,7 +166,7 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
       }
       if (issues.length) checked.paintIssues = issues;
       if (gaps.length) checked.inkGaps = gaps;
-      if (issues.length || gaps.length) throw new PlanError("style", inkIssuesMessage(issues, gaps, ink, applied, ed.doc));
+      if (issues.length || gaps.some(inkGapHard) || (gaps.length && ink.gaps === "reject")) throw new PlanError("style", inkIssuesMessage(issues, gaps, ink, applied, ed.doc));
     }
     if (checks === "off") return;
     try {

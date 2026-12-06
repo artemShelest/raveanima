@@ -40,7 +40,8 @@ expanded to their descendants when the step starts; `scope.ts`) is named in the 
 reparents, restacks, edits or changes a track of any other existing node is rolled back and corrected; unlike a
 scene check it is never kept on the last attempt. New nodes are allowed anywhere. An optional `inkStyle`
 (`ink-style.ts`) sends the style's paint contract with the request and rolls back a plan that adds paint-role
-issues or leaves its new nodes invisible, with one repair and then a clear failure ([Ink style](../experiments/stage0/README.md#ink-style)).
+issues or a first drawing that cannot draw, with one repair and then a clear failure; new nodes estimated to be out
+of view get the same repair and are then kept with a warning ([Ink style](../experiments/stage0/README.md#ink-style)).
 
 `usvg-prep.ts`: `prepareUnlimitedSvg` turns decoded RGBA into the [Unlimited-SVG](UNLIMITED_SVG.md) model input
 (2048 x 2048, grey padded) and its `Prep`, byte-identical to `prepare` in

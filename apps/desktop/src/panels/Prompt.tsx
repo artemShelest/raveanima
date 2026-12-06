@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AttemptTrace, CheckIssue } from "@raveanima/agent";
+import type { AttemptTrace } from "@raveanima/agent";
 import { editor, getUi } from "../store";
 import { ATTEMPTS, ollama, RECOMMENDED_MODEL, sessionConfig, startPrompt, type PromptResult, type PromptRun } from "../prompt";
 import { Icon } from "../icons";
@@ -24,8 +24,6 @@ interface Finished {
 }
 
 const seconds = (ms: number) => `${Math.round(ms / 1000)} s`;
-
-const CHECK_LABEL: Record<CheckIssue["check"], string> = { "off-canvas": "off canvas", "pivot-outside": "pivot outside the part" };
 
 function readModel(): string | null {
   try {
@@ -217,7 +215,7 @@ export function PromptPanel() {
           {paints.length > 0 && <p className="prompt-msg err list">{paints.join("\n")}</p>}
           {warnings.length > 0 && (
             <p className="prompt-msg warn">
-              Kept with {warnings.length} check warning{warnings.length > 1 ? "s" : ""}: {warnings.map((w) => `${w.name} ${CHECK_LABEL[w.check]}`).join("; ")}
+              Kept with {warnings.length} check warning{warnings.length > 1 ? "s" : ""}: {warnings.join("; ")}
             </p>
           )}
         </div>
