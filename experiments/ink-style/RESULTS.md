@@ -317,7 +317,7 @@ sentences of [Composition A/B](#composition-ab).
 Provenance: every number in this section comes from one run of the full matrix at `e39e501` (system prompt 17 453
 chars; contracts 703 to 983 chars), started 2026-12-06 21:20 UTC, raw replies, plans and documents in the gitignored
 `out/gate-c`, scored with the `check.ts` of `3217dfa` (unchanged since); camera framing by [`framing.ts`](framing.ts)
-and composition by [`composition.ts`](composition.ts), both as of `9e2d496` (unchanged since), on the same documents.
+and composition by [`composition.ts`](composition.ts), both as of `9b7d3cc` (unchanged since), on the same documents.
 Model `gemma4:31b-it-q4_K_M` (digest `17ba34c…`), Ollama 0.40.10, `num_ctx` 16384, `num_predict` 8192, think off,
 vision on, 3 attempts, scene checks on; run 1 temperature 0 seed 42, runs 2 and 3 temperature 0.6 seeds 1 and 2.
 
@@ -357,19 +357,33 @@ recurring visual or identity failure). "Meets" in the count column is on the fir
 lenient of the three; first reply and after one repair are as defined there. No prompt was kept with a scene-check
 warning, so the count with and without warned plans is the same.
 
-A recurring visual failure here is one that recurs across the runs of a mode (2 or 3 of 3) and breaks what the
-prompt asked to be drawn. Composition counts: the walker's branch not behind the person, and lines showing through
-an unfilled object drawn in front of them (the bicycle, a figure). The walker is keyed walking past the tree (from x
-100 or 200 to 800 to 900, the tree at x 700, in every case), so it is judged over the clip, not at t = 0, where the
-two always stand apart. Art-quality remarks that the style allows are not counted in any row: the shade modes' large
-flat grey blocks, grey shading patches that run past a robot's outline, sparse strokes scenes, stick figures.
+A recurring visual failure here is one that breaks what the prompt asked to be drawn in 2 or 3 of a mode's 3 runs.
+That threshold is this report's, not the doc's (the doc says only "no recurring visual or identity failure"), and it
+decides two cells: the strokes-only walker branch (2 of 3, counted) against the strokes + accent walker issues (1
+of 3 each, not counted). Composition counts (the owner's ruling): the walker's branch not behind the person, and a
+line showing through an unfilled shape drawn in front of it (a bicycle wheel or frame, a figure's torso), whatever
+object the line belongs to. Both subjects are judged over the clip: the walker is keyed walking past the tree (from
+x 100 or 200 to 800 to 900, the tree at x 700, in every case), so at t = 0 the two always stand apart. Art-quality
+remarks that the style allows are not counted in any row: the shade modes' large flat grey blocks, grey shading
+patches that run past a robot's outline, sparse strokes scenes, stick figures.
 
 | Mode | First plan, with / without warned plans | Recovery | Recurring visual or identity failure | Verdict |
 |---|---|---|---|---|
-| Strokes only | 18/18 meets / 18/18 meets | - | walker: the branch is never behind the person in runs 2 and 3 (the figure passes in front of the trunk above a low branch) | fails on composition |
-| Strokes + accent | 18/18 meets / 18/18 meets | - | street: building outlines run through the unfilled wheels in 3 of 3 runs (also, not recurring: walker run 1 branch apart, run 2 trunk lines through an unfilled torso) | fails on composition |
-| Strokes + shades | 18/18 meets / 18/18 meets | - | none | passes |
-| Strokes + shades + accent | 18/18 meets / 18/18 meets | - | street: building edges and the street line run through the unfilled wheels in runs 2 and 3 | fails on composition |
+| Strokes only | 18/18 meets / 18/18 meets | - | walker: the branch never meets the person in runs 2 and 3 (the figure passes the trunk above a low branch); not recurring: street run 3 street line through the wheels | fails on composition |
+| Strokes + accent | 18/18 meets / 18/18 meets | - | street: building outlines and the street line through the unfilled wheels in 3 of 3 runs; not recurring: walker run 1 branch apart, run 2 trunk lines through the unfilled torso | fails on composition |
+| Strokes + shades | 18/18 meets / 18/18 meets (first reply 11/18) | - | none seen in 3 runs | meets the first-plan count with no recurring failure seen in 3 runs |
+| Strokes + shades + accent | 18/18 meets / 18/18 meets | - | street: lines through the unfilled wheels in runs 2 (building edges, ground) and 3 (the pavement's edge) | fails on composition |
+
+Strokes + shades is the thinnest of these verdicts. Its first reply is 11/18, the lowest with strokes + shades +
+accent. Its clean streets come from where the model put the bicycle (inside the filled ground block, below the
+buildings, in all 3 runs), not from the hidden-line sentence being followed: no street in the matrix ends a line at
+the bicycle. And a single run of 3 sits within the run-to-run variation measured here: with the same prompt, the
+strokes-only bicycle had lines through it in 3 of 3 runs at `d4004a9` and in 1 of 3 in arm A of [Composition
+A/B](#composition-ab). `composition.ts` flags its runs 1 and 2; neither is a crossing. In both the scene is the same
+layout: Building1's box ends at (260, 370), its bottom-right corner, which lies just inside the top-left corner of
+the bicycle frame's box (x 260 to 360, y 360 to 420); the frame's lines start right of and below it, so no line
+runs through the frame (checked on the full-size frames). Run 3 has no flag. The modes' order is not a finding: one
+run of 3 per mode cannot rank them.
 
 What the checks caught (all 36 cases):
 
@@ -381,33 +395,39 @@ What the checks caught (all 36 cases):
   kept with a warning. No reply uses `style.set`.
 - **Identity.** All 36 follow-ups keep every id, type and parent; none uses a fallback subject (`subjectNode`
   matched "Robot Head", "Person" or "Bicycle" in every case). 34 add a detail (one node in 33, two blush nodes on
-  one robot; robot a bolt or blush, walker a hat or button, street a bicycle part); 2 add nothing (walker strokes + accent run 3, strokes + shades + accent
-  run 2): their only step is `node.update` of the person's `transform.x` to 300, which a keyed x track overrides,
-  so the follow-up changes nothing on screen. No check sees this; 1 of 3 runs in each mode, so not recurring.
+  one robot; robot a bolt or blush, walker a hat or button, street a bicycle part); 2 add nothing (walker strokes +
+  accent run 3, strokes + shades + accent run 2): their only step is `node.update` of the person's `transform.x` to
+  300, which a keyed x track overrides, so the follow-up changes nothing on screen. No check sees this; 1 of 3 runs
+  in each mode, so not recurring.
 - **Camera framing** ([`framing.ts`](framing.ts), at t = 0 and the clip's quarters, camera applied; a node counts
-  when one drawn leaf under it shows in the artboard by the leaf rule of [`leaves.ts`](leaves.ts), never by a
+  when one drawn leaf under it shows in the artboard by `shownBox`, the leaf rule of `ink-gaps.ts`, never by a
   group's box): every follow-up document has an active animation, so each count is over 5 samples. Of the 35 added
   nodes, 34 are on the artboard at 5/5 samples and one at 3/5 (street strokes run 1: a pedal the pan carries out).
   The street bicycle is in frame at 5/5 samples in 11 street initials and 4/5 in one. Every street initial keys the
   camera's transform.x from 480 (the value `camera.setup` leaves): to 280 in 9, to 200 in 3.
-- **Composition** ([`composition.ts`](composition.ts), measures defined in [Composition A/B](#composition-ab)).
-  Walker, over the clip: the tree (with its branch) and the person overlap at some sample in 12 of 12, the person
-  on top in every one; the branch itself overlaps the person, person on top, in strokes 1 of 3, strokes + accent 2
-  of 3, both shade modes 3 of 3. Street, at t = 0: unfilled bicycle leaves with a building line in their box,
-  per run: strokes 1, 0, 0; strokes + accent 1, 1, 2; strokes + shades 1, 1, 0; strokes + shades + accent 0, 2, 2.
-  The box measure also counts a handlebar box touching a building's base and lines that a fill painted between
-  them already hides, so the verdict above rests on the sheet.
+- **Composition** ([`composition.ts`](composition.ts), over the clip at 25 samples; measures defined in
+  [Composition A/B](#composition-ab)). Walker: the branch's and the person's boxes meet, the person painted later,
+  in strokes 1 of 3 runs, strokes + accent 2 of 3, both shade modes 3 of 3; that is box overlap plus paint order,
+  not proof the branch is hidden. Lines through an unfilled shape of the person: strokes + accent run 2 only (the
+  trunk through the torso rect, 2 of 25 samples); stick-figure limbs are lines with no inside. Street, lines through
+  an unfilled wheel, frame or handlebar of the bicycle, by run (flags checked on the full-size frames):
+  - strokes: run 1 a building's base touches the handlebar box only, run 2 none, run 3 the street line through
+    both wheels and the frame;
+  - strokes + accent: runs 1 to 3 building outlines and the street line through a wheel;
+  - strokes + shades: runs 1 and 2 a box touch at the frame (above), run 3 none;
+  - strokes + shades + accent: run 1 none, run 2 the ground's edge and two buildings through the wheels and frame,
+    run 3 the pavement's edge through both wheels (the buildings' bases there lie under the pavement's fill).
 - **Visual** (`product-runs.jpg`: rows subject x run, columns the modes; robot and street at t = 0, walker at the
   sample where the person is nearest the tree).
   - Robot: drawn in 12 of 12, a rounded head with visor and antenna; accent on the visor and antenna tip, shading as
     two greys (in strokes + shades + accent runs 1 and 3 a grey patch runs past the head's outline).
-  - Walker: drawn in 12 of 12, the person passing in front of the tree. Strokes figures are stick figures, accent
-    figures a stick figure with an accent head or torso, shade figures clothed.
-  - Street: the bicycle is in frame at t = 0 in 12 of 12 and the shop sign in 12. Strokes only: the bicycle sits
-    below the buildings in all 3 (in run 1 its frame meets a building's base). Strokes + accent: the bicycle stands
-    in front of a building in all 3, whose outline shows through the wheels. Strokes + shades: the bicycle on the
-    grey street block, clear of building edges, in all 3. Strokes + shades + accent: clear in run 1, over a grey
-    building with its edges and the street line through the wheels in runs 2 and 3.
+  - Walker: drawn in 12 of 12, the person crossing the tree, painted over it. Strokes figures are stick figures,
+    accent figures a stick figure with an accent head or torso (in run 2 an unfilled torso rect, which shows the
+    trunk), shade figures clothed.
+  - Street: the bicycle is in frame at t = 0 in 12 of 12 and the shop sign in 12. Strokes only: below the
+    buildings in all 3, on the street line in run 3. Strokes + accent: in front of a building in all 3, whose
+    outline shows through the wheels. Strokes + shades: inside the grey ground block, clear of every edge, in all 3.
+    Strokes + shades + accent: clear in run 1, over a building or the pavement's edge in runs 2 and 3.
 - **Timings.** 107 model calls, median 6.6 s, max 21.2 s, 1 038 s in total; cases median 23 s, max 57 s; prompts
   5 132 to 8 193 tokens, none near the context limit.
 
@@ -415,11 +435,12 @@ What the checks caught (all 36 cases):
 
 Reading: every prompt is now kept on its first applicable plan, in every mode, so the count passes everywhere
 (gate-b at `d4004a9`: shade modes 15/18 on grey rain strokes, which the grey-role sentence removed). What fails is
-composition. The walker was a measuring error at t = 0; over the clip the person passes in front of the tree in
-12 of 12, and the branch is missed recurringly only in strokes only (2 of 3, drawn low on the trunk). Lines through an unfilled
-bicycle remain in the accent modes (strokes + accent 3 of 3, strokes + shades + accent 2 of 3): there the building
-lines run on through the unfilled wheels, so the hidden-line sentence is not followed; the clear streets place the
-bicycle away from the buildings instead. Strokes + shades passes the gate as defined.
+composition. The walker's "never behind" at `d4004a9` was read off t = 0 frames; over the clip the person crosses
+the tree and is painted over it in 12 of 12, and the branch misses the person recurringly only in strokes only (2
+of 3, drawn low on the trunk). Lines through an unfilled bicycle recur in the accent modes (strokes + accent 3 of 3,
+strokes + shades + accent 2 of 3): there the lines run on through the wheels, so the hidden-line sentence is not
+followed; the clear streets place the bicycle away from other lines instead. Strokes + shades meets the gate as
+defined here on one run of 3, by placement; a rerun may not repeat it.
 
 ## Composition A/B
 
@@ -451,36 +472,39 @@ npx tsx experiments/ink-style/composition.ts experiments/ink-style/out/compositi
 Runs 2 and 3 add `--temperature 0.6 --seed 1` and `--seed 2`. Raw replies, plans and documents are in the
 gitignored `out/composition-ab/<arm>/`.
 
-[`composition.ts`](composition.ts) measures, on each initial document with the camera applied: a far leaf crosses a
-near leaf when the far leaf's outline (its trimmed contours, each cubic sampled at 16 points, in artboard
-coordinates) enters the near leaf's shown box by the leaf rule of [`leaves.ts`](leaves.ts) (the rule of `ink-gaps.ts`
-that `framing.ts` also uses). Walker: at 25 even times over the clip, whether a leaf under any node named "branch"
-(and, separately, "tree") crosses a leaf of the selected person, and whether the person's leaf paints later (on
-top). Street: at t = 0, the bicycle leaves that paint later than a leaf under a node named "building" whose outline
-crosses them, counted by whether the bicycle leaf has a fill. Boxes, not shapes: a line through a wheel box's
-corner counts, and a fill painted between the two, which hides the line, does not stop it.
+[`composition.ts`](composition.ts) measures each initial document at 25 even times over the clip, camera applied. A
+far leaf crosses a near leaf when the far leaf's outline (its trimmed contours, each cubic sampled at 16 points, in
+artboard coordinates) enters the near leaf's shown box (`shownBox`, the leaf rule of `ink-gaps.ts`, which
+`framing.ts` also uses). Two measures:
+
+- **Branch and person** (walker): a leaf under a node named "branch" crosses a leaf of the selected person, and the
+  person's leaf paints later. That is box overlap plus paint order, not proof of occlusion.
+- **Lines through an unfilled shape** (both subjects): any leaf outside the selected subject crosses an unfilled
+  subject leaf that has an inside (a rect, ellipse, polygon or star, or a closed path of 3 or more points; a closed
+  two-point path is a line) and paints later, and no filled leaf painted between the two covers every piece of the
+  far outline inside the box. Boxes, not shapes: a line through a wheel box's corner counts, so every flag below
+  was checked on the full-size frames.
 
 | Cells | Measure | A | B |
 |---|---|---|---|
 | Walker, 12 cases | first reply / first plan / after one repair, of 24 prompts | 23 / 24 / 24 | 24 / 24 / 24 |
-| Walker | branch and person overlap at some sample, person on top | 9 of 12 | 8 of 12 |
-| Walker | tree and person overlap at some sample, person on top | 12 of 12 | 12 of 12 |
+| Walker | branch and person meet at some sample, person on top | 9 of 12 | 8 of 12 |
+| Walker | lines through an unfilled shape of the person | 0 of 12 | 1 of 12 (strokes + accent run 3: the trunk through the leg shapes) |
 | Street strokes, 3 cases | first reply / first plan / after one repair, of 6 prompts | 4 / 6 / 6 | 2 / 5 / 6 |
-| Street strokes | runs with an unfilled bicycle leaf crossed (leaves) | 1 of 3 (4: wheels, frame, handlebars) | 2 of 3 (2: handlebars only) |
+| Street strokes | lines through an unfilled wheel or the frame | 1 of 3 (run 2: buildings and the street line) | 1 of 3 (run 1: the curb line); run 3 a handlebar-box touch only |
 | Street shade modes, 6 cases | first reply / first plan / after one repair, of 12 prompts | 6 / 6 / 12 | 4 / 11 / 12 |
 | Street shade modes | initials rolled back by the paint check | 6 of 6 (grey rain in all 6, grey sign text too in 1) | 1 of 6 (grey rain) |
-| Street shade modes | runs with an unfilled bicycle leaf crossed (leaves) | 5 of 6 (12) | 3 of 6 (4) |
-| Street, all 9 | sheet: a building or street line visibly through a wheel or the frame | 5 of 9 (strokes 1, strokes + shades 2, strokes + shades + accent 2) | 3 of 9 (strokes 1, strokes + shades + accent 2) |
+| Street shade modes | lines through an unfilled wheel or the frame | 3 of 6 (strokes + shades run 3: the ground's edge; strokes + shades + accent runs 2 and 3: a building's edge, at 11 and 15 of 25 samples) | 2 of 6 (strokes + shades + accent runs 2 and 3: buildings, the road line); strokes + shades run 2 a handlebar-box touch only |
 
 - **Walker: no change.** Both arms add the tree first, place it at x 700 and the person at x 100 to 200, and key the
-  person walking past it; the person paints over the tree whenever they meet. What the gate-b review called a
-  recurring failure was read off t = 0 frames. The new rule does not change where the model puts things.
+  person walking past it; the person is painted over the tree whenever their boxes meet. What the `d4004a9` review
+  called a recurring failure was read off t = 0 frames. The new rule does not change where the model puts things.
 - **Grey rain: fixed.** The grey-role sentence takes the shade-mode street initials from 6 of 6 rolled back to 1 of
   6; first plan 6 of 12 to 11 of 12.
-- **Hidden lines: small.** Fewer bicycles over building lines in B (sheet 3 of 9 against 5 of 9), but where they
-  still cross, the building lines run on through the wheels (sheet) and no wheel is filled; B's clear cells place
-  the bicycle in the open or on the filled street. The same prompt as A drew the bicycle over building outlines in 3 of 3 strokes runs at gate-b and
-  in 1 of 3 here, so a difference of this size is within run-to-run variation.
+- **Hidden lines: no measurable change.** Lines through the bicycle in 3 of 9 street cells in B against 4 of 9 in
+  A. Where they cross, the lines run on through the wheels and no wheel is filled; B's clear cells place the bicycle
+  in the open or inside a filled ground block. The same prompt as A put lines through the strokes-only bicycle in 3
+  of 3 runs at `d4004a9` and in 1 of 3 here, so a difference of this size is within run-to-run variation.
 - **New in B**: street strokes run 2 follow-up added a part the scene checks found unseen, repaired once. A and
   gate-b share the system prompt byte for byte, yet their temperature-0 replies differ (street strokes run 1), so
   even run 1 does not repeat exactly.
@@ -491,14 +515,22 @@ corner counts, and a fill painted between the two, which hides the line, does no
 
 ![Composition A/B, arm B: same layout](composition-ab-b.jpg)
 
-The sheets (rows subject x mode, columns runs) show both arms' walkers crossing the tree, and more shade-mode
-bicycles over a grey building in A (4 of 6) than in B (2 of 6).
+The sheets (rows subject x mode, columns runs) show both arms' walkers crossing the tree. At this tile size a
+handlebar touching a building's base looks like a crossing; the counts above come from the full-size frames.
 
 Reading: B is kept as the prompt. It removes the grey-rain repair, which was all that kept the shade modes below the
 count, and resolves the four prompt follow-ups of the [Generator A/B](#generator-ab); it costs 274 characters of
 system prompt and 190 to 314 of contract. It does not fix composition: the walker did not need it, and the
 hidden-line sentence is not followed. Since B moved the count, the full matrix was re-run at the head; the current
 verdict is in [Product selector](#product-selector).
+
+For the next prompt change (not done here, since the gate was measured with this prompt):
+
+- `PLAN_EXAMPLE`'s body is now stroke-only, and auto (non-ink) mode was not measured with it: a request like "an
+  orange cat" may come out outlined. Restore a filled example in a neutral colour, or measure auto mode.
+- The contract's "or give the near object one of the fills above" may read, in the accent modes, as licence for more
+  accent regions than "a few selected regions".
+- "Rain" in the grey-role sentence names a benchmark subject; "hatching and texture lines" alone would be general.
 
 ## Generator A/B
 
