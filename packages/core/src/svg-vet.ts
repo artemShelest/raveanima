@@ -22,11 +22,10 @@ export const SVG_VET_LIMITS: SvgVetLimits = {
   minDash: 0.01,
 };
 
+/** Counts follow `<use>` references, as rendered. */
 export interface SvgVetStats {
   bytes: number;
   elements: number;
-  /** Elements after expanding every `<use>`. */
-  expanded: number;
   depth: number;
   paths: number;
   points: number;
@@ -45,7 +44,6 @@ const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 const SVG_NS = new Set(["http://www.w3.org/2000/svg", "http://www.w3.org/1999/xhtml"]);
 const ACTIVE = new Set(["script", "foreignobject", "iframe", "embed", "object", "handler", "listener", "animate", "animatemotion", "animatetransform", "animatecolor", "set"]);
 const RASTER = new Set(["image", "feimage"]);
-const SHAPE_POINTS: Record<string, number> = { rect: 4, circle: 4, ellipse: 4, line: 2 };
 const NO_NUMBERS = new Set(["id", "class"]);
 const NUM_G = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
 const URL_START = /url\(/gi;
@@ -55,12 +53,24 @@ const DASH_CSS = /stroke-dasharray\s*:\s*([^;}]*)/gi;
 
 class Abort extends Error {}
 
+interface Pt {
+  x: number;
+  y: number;
+}
+
+interface ElInfo {
+  at: string;
+  tag: string;
+  m: Matrix | null;
+  shape: { count: number; pts: Pt[] } | null;
+}
+
 const lowerLocal = (name: string) => name.slice(name.lastIndexOf(":") + 1).toLowerCase();
 
 /** Gate for untrusted SVG text (model or tracer output) before it is rendered or imported. */
 export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetResult {
   const lim = { ...SVG_VET_LIMITS, ...limits };
-  const stats: SvgVetStats = { bytes: new TextEncoder().encode(src).length, elements: 0, expanded: 0, depth: 0, paths: 0, points: 0 };
+  const stats: SvgVetStats = { bytes: new TextEncoder().encode(src).length, elements: 0, depth: 0, paths: 0, points: 0 };
   const errors = new Set<string>();
   const err: Err = (m) => errors.add(m);
   const done = (): SvgVetResult => {
@@ -78,13 +88,12 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
   if (doc.text.trim()) err("xml: text outside the root element");
 
   const ids = new Map<string, XmlEl>();
-  const stack = roots.map((el) => ({ el, depth: 1, ns: {} as Record<string, string>, m: IDENTITY }));
+  const info = new Map<XmlEl, ElInfo>();
+  const stack = roots.map((el) => ({ el, ns: {} as Record<string, string> }));
   while (stack.length) {
-    const { el, depth, ns: parentNs, m: parentM } = stack.pop()!;
-    stats.elements++;
-    stats.depth = Math.max(stats.depth, depth);
+    const { el, ns: parentNs } = stack.pop()!;
     const tag = lowerLocal(el.tag);
-    const at = el.attrs.id ? `<${el.tag} id="${el.attrs.id.slice(0, 40)}">` : `<${el.tag}> (element ${stats.elements})`;
+    const at = el.attrs.id ? `<${el.tag} id="${el.attrs.id.slice(0, 40)}">` : `<${el.tag}> (element ${info.size + 1})`;
     const decl = Object.entries(el.attrs).filter(([k]) => k.startsWith("xmlns:"));
     const ns = decl.length ? { ...parentNs, ...Object.fromEntries(decl.map(([k, v]) => [k.slice(6), v])) } : parentNs;
     const prefix = el.tag.includes(":") ? el.tag.slice(0, el.tag.indexOf(":")) : "";
@@ -95,69 +104,74 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
     if (RASTER.has(tag)) err(`raster: ${at} embeds a raster image`);
     if (tag === "style") checkCss(el.text, at, lim, err, true);
     for (const [name, value] of Object.entries(el.attrs)) checkAttr(name, value, at, lim, err);
-    let m = parentM;
-    if (el.attrs.transform) {
-      m = mulMatrix(parentM, parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)));
-      checkMatrix(m, at, lim, err);
-    }
-    if (tag === "path") {
-      stats.paths++;
-      const pts = parsePath(el.attrs.d ?? "", (t) => err(`path: ${at}: ${t}`)).flatMap((c) => c.points);
-      stats.points += pts.length;
-      if (pts.some((p) => !(Math.abs(p.x) <= lim.maxAbsCoord && Math.abs(p.y) <= lim.maxAbsCoord))) err(`number: ${at} d reaches a point outside ±${lim.maxAbsCoord}`);
-    } else if (tag === "polyline" || tag === "polygon") {
-      stats.paths++;
-      stats.points += Math.floor(((el.attrs.points ?? "").match(NUM_G)?.length ?? 0) / 2);
-    } else if (tag in SHAPE_POINTS) {
-      stats.paths++;
-      stats.points += SHAPE_POINTS[tag];
-    }
-    for (let i = el.children.length - 1; i >= 0; i--) stack.push({ el: el.children[i], depth: depth + 1, ns, m });
+    const m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
+    info.set(el, { at, tag, m, shape: shapeOf(el, tag, (t) => err(`path: ${at}: ${t}`)) });
+    for (let i = el.children.length - 1; i >= 0; i--) stack.push({ el: el.children[i], ns });
   }
 
-  if (stats.elements > lim.maxElements) err(`elements: ${stats.elements} exceeds ${lim.maxElements}`);
-  if (stats.depth > lim.maxDepth) err(`depth: nesting ${stats.depth} exceeds ${lim.maxDepth}`);
-  if (stats.paths > lim.maxPaths) err(`paths: ${stats.paths} exceeds ${lim.maxPaths}`);
-  if (stats.points > lim.maxPoints) err(`points: ${stats.points} exceeds ${lim.maxPoints}`);
-  stats.expanded = stats.elements;
-  if (roots.length === 1 && stats.elements <= lim.maxElements && stats.depth <= lim.maxDepth) {
-    try {
-      stats.expanded = expandedSize(roots[0], ids, lim);
-      if (stats.expanded > lim.maxElements) err(`elements: <use> expands the document past ${lim.maxElements} elements`);
-    } catch (e) {
-      if (!(e instanceof Abort)) throw e;
-      err(e.message);
-    }
+  try {
+    for (const r of roots) walkRendered(r, info, ids, lim, stats, err);
+  } catch (e) {
+    if (!(e instanceof Abort)) throw e;
+    err(e.message);
   }
   return done();
 }
 
-function expandedSize(root: XmlEl, ids: Map<string, XmlEl>, lim: SvgVetLimits): number {
-  const memo = new Map<XmlEl, { size: number; height: number }>();
-  const active = new Set<XmlEl>();
-  const visit = (el: XmlEl, depth: number): { size: number; height: number } => {
-    const known = memo.get(el);
-    if (depth + (known?.height ?? 0) > lim.maxDepth) throw new Abort(`depth: nesting through <use> exceeds ${lim.maxDepth}`);
-    if (known) return known;
-    if (active.has(el)) throw new Abort(`use: circular reference through <${el.tag}${el.attrs.id ? ` id="${el.attrs.id.slice(0, 40)}"` : ""}>`);
-    active.add(el);
-    const kids = [...el.children];
-    const href = (el.attrs.href ?? el.attrs["xlink:href"] ?? "").trim();
-    const ref = lowerLocal(el.tag) === "use" && href.startsWith("#") ? ids.get(href.slice(1)) : undefined;
-    if (ref) kids.push(ref);
-    let size = 1;
-    let height = 0;
-    for (const c of kids) {
-      const r = visit(c, depth + 1);
-      size = Math.min(size + r.size, lim.maxElements + 1);
-      height = Math.max(height, r.height + 1);
+const num = (s: string | undefined) => Number.parseFloat(s ?? "") || 0;
+
+function shapeOf(el: XmlEl, tag: string, warn: Err): ElInfo["shape"] {
+  const a = el.attrs;
+  switch (tag) {
+    case "path":
+      return { count: 0, pts: parsePath(a.d ?? "", warn).flatMap((c) => c.points) };
+    case "polyline":
+    case "polygon": {
+      const v = (a.points ?? "").match(NUM_G)?.map(Number) ?? [];
+      return { count: 0, pts: Array.from({ length: v.length >> 1 }, (_, i) => ({ x: v[2 * i], y: v[2 * i + 1] })) };
     }
-    active.delete(el);
-    const res = { size, height };
-    memo.set(el, res);
-    return res;
+    case "rect":
+      return { count: 4, pts: [{ x: num(a.x), y: num(a.y) }, { x: num(a.x) + num(a.width), y: num(a.y) + num(a.height) }] };
+    case "circle":
+    case "ellipse": {
+      const rx = num(a.rx ?? a.r);
+      const ry = num(a.ry ?? a.r);
+      return { count: 4, pts: [{ x: num(a.cx) - rx, y: num(a.cy) - ry }, { x: num(a.cx) + rx, y: num(a.cy) + ry }] };
+    }
+    case "line":
+      return { count: 2, pts: [{ x: num(a.x1), y: num(a.y1) }, { x: num(a.x2), y: num(a.y2) }] };
+  }
+  return null;
+}
+
+/** Visits the tree as rendered, re-entering `<use>` targets, and aborts as soon as a budget is exceeded. */
+function walkRendered(root: XmlEl, info: Map<XmlEl, ElInfo>, ids: Map<string, XmlEl>, lim: SvgVetLimits, stats: SvgVetStats, err: Err): void {
+  const using = new Set<XmlEl>();
+  const visit = (el: XmlEl, depth: number, parent: Matrix): void => {
+    if (++stats.elements > lim.maxElements) throw new Abort(`elements: more than ${lim.maxElements}, counting <use> expansion`);
+    if (depth > lim.maxDepth) throw new Abort(`depth: nesting deeper than ${lim.maxDepth}, counting <use> expansion`);
+    stats.depth = Math.max(stats.depth, depth);
+    const { at, tag, m: own, shape } = info.get(el)!;
+    let m = own ? mulMatrix(parent, own) : parent;
+    if (tag === "use") m = mulMatrix(m, [1, 0, 0, 1, num(el.attrs.x), num(el.attrs.y)]);
+    if (m !== parent) checkMatrix(m, at, lim, err);
+    if (shape) {
+      if (++stats.paths > lim.maxPaths) throw new Abort(`paths: more than ${lim.maxPaths}, counting <use> expansion`);
+      stats.points += shape.count || shape.pts.length;
+      if (stats.points > lim.maxPoints) throw new Abort(`points: more than ${lim.maxPoints}, counting <use> expansion`);
+      const outside = (p: Pt) => !(Math.abs(m[0] * p.x + m[2] * p.y + m[4]) <= lim.maxAbsCoord && Math.abs(m[1] * p.x + m[3] * p.y + m[5]) <= lim.maxAbsCoord);
+      if (shape.pts.some(outside)) err(`number: ${at} reaches a point outside ±${lim.maxAbsCoord}`);
+    }
+    for (const c of el.children) visit(c, depth + 1, m);
+    const href = (el.attrs.href ?? el.attrs["xlink:href"] ?? "").trim();
+    const ref = tag === "use" && href.startsWith("#") ? ids.get(href.slice(1)) : undefined;
+    if (!ref) return;
+    if (using.has(ref)) throw new Abort(`use: circular reference through ${info.get(ref)!.at}`);
+    using.add(ref);
+    visit(ref, depth + 1, m);
+    using.delete(ref);
   };
-  return visit(root, 1).size;
+  visit(root, 1, IDENTITY);
 }
 
 function checkAttr(name: string, value: string, at: string, lim: SvgVetLimits, err: Err): void {

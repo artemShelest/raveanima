@@ -13,7 +13,7 @@ describe("vetSvg", () => {
     );
     expect(r.errors).toEqual([]);
     expect(r.ok).toBe(true);
-    expect(r.stats).toMatchObject({ elements: 9, depth: 4, paths: 3, points: 10 });
+    expect(r.stats).toMatchObject({ elements: 11, depth: 4, paths: 3, points: 10 });
   });
 
   it.each([
@@ -21,6 +21,8 @@ describe("vetSvg", () => {
     ["doctype entity", `<!DOCTYPE svg [<!ENTITY x "y">]>${svg("&x;")}`, {}, "dtd:"],
     ["stylesheet PI", `<?xml-stylesheet href="http://x/a.css"?>${svg("")}`, {}, "external: <?xml-stylesheet"],
     ["truncated", `<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L1`, {}, "xml: Unclosed element"],
+    ["truncated end tag", svg(`<path d="M0 0 L1 1"/>`).slice(0, -1), {}, "xml: Unterminated closing tag"],
+    ["unterminated comment", `${svg(`<path d="M0 0 L1 1"/>`)}<!-- trunc`, {}, "xml: Unterminated comment"],
     ["mismatched tags", svg(`<g><path d="M0 0 L1 1"></g></path>`), {}, "xml: Mismatched"],
     ["non-svg root", `<html><svg/></html>`, {}, "xml: expected one <svg> root"],
     ["text after root", `${svg("")} Here is your cat!`, {}, "xml: text outside"],
@@ -36,16 +38,18 @@ describe("vetSvg", () => {
     ["NaN coordinate", svg(`<circle cx="NaN" cy="1" r="1"/>`), {}, "number: <circle> (element 2) cx contains a non-finite"],
     ["huge coordinate", svg(`<path d="M0 0 L1e9 0"/>`), {}, "number: <path> (element 2) d value 1e9"],
     ["malformed path", svg(`<path d="M0 0 L5"/>`), {}, "path: <path> (element 2): Malformed"],
-    ["too many elements", svg(`<g/><g/><g/>`), { maxElements: 3 }, "elements: 4 exceeds 3"],
-    ["too deep", svg(`<g><g><g/></g></g>`), { maxDepth: 3 }, "depth: nesting 4 exceeds 3"],
-    ["too many paths", svg(`<path d="M0 0 L1 1"/><path d="M0 0 L1 1"/>`), { maxPaths: 1 }, "paths: 2 exceeds 1"],
-    ["too many points", svg(`<path d="M0 0 L1 1 L2 2"/>`), { maxPoints: 2 }, "points: 3 exceeds 2"],
+    ["too many elements", svg(`<g/><g/><g/>`), { maxElements: 3 }, "elements: more than 3"],
+    ["too deep", svg(`<g><g><g/></g></g>`), { maxDepth: 3 }, "depth: nesting deeper than 3"],
+    ["too many paths", svg(`<path d="M0 0 L1 1"/><path d="M0 0 L1 1"/>`), { maxPaths: 1 }, "paths: more than 1"],
+    ["too many points", svg(`<path d="M0 0 L1 1 L2 2"/>`), { maxPoints: 2 }, "points: more than 2"],
     ["entity expansion bomb", `<!DOCTYPE svg [<!ENTITY a "${"A".repeat(200_000)}">]>${svg("&a;".repeat(3000))}`, {}, "dtd:"],
     ["unmatched closing tags", `<svg>${"<g>".repeat(150_000)}${"</x>".repeat(150_000)}`, {}, "xml: Unexpected closing tag </x>"],
-    ["<use> fan-out", svg(`<g id="g0"><path d="M0 0 L1 1"/></g>${[1, 2, 3, 4, 5].map((i) => `<g id="g${i}">${`<use href="#g${i - 1}"/>`.repeat(10)}</g>`).join("")}`), {}, "elements: <use> expands"],
+    ["<use> fan-out", svg(`<g id="g0"><path d="M0 0 L1 1"/></g>${[1, 2, 3, 4, 5].map((i) => `<g id="g${i}">${`<use href="#g${i - 1}"/>`.repeat(10)}</g>`).join("")}`), {}, "elements: more than 10000"],
     ["css escape", svg(`<rect style="fill:\\75 rl(http://x/p.svg)" width="1" height="1"/>`), {}, "css: <rect> (element 2) style contains a backslash"],
     ["unclosed url()", svg(`<rect fill="url(http://x/a" width="1" height="1"/>`), {}, "external: <rect> (element 2) fill url(http://x/a is not"],
-    ["accumulated relative coords", svg(`<path d="M0 0${" l1000 0".repeat(1001)}"/>`), {}, "number: <path> (element 2) d reaches a point outside"],
+    ["points through <use>", svg(`<path id="p" d="M0 0${" L1 1".repeat(100)}"/>${`<use href="#p"/>`.repeat(10)}`), { maxPoints: 500 }, "points: more than 500"],
+    ["scale through <use>", svg(`<path id="u0" d="M0 0 L100 100"/>${[1, 2, 3, 4, 5].map((i) => `<g id="u${i}"><use href="#u${i - 1}" transform="scale(100)"/></g>`).join("")}`), {}, "accumulated transform exceeds"],
+    ["accumulated relative coords", svg(`<path d="M0 0${" l1000 0".repeat(1001)}"/>`), {}, "number: <path> (element 2) reaches a point outside"],
   ])("rejects %s", (_name, src, limits, error) => {
     const r = vetSvg(src, limits);
     expect(r.ok).toBe(false);

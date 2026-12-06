@@ -66,6 +66,11 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
   const open = new Map<string, number>();
   const isWs = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\r";
   const n = src.length;
+  const find = (token: string, from: number, what: string) => {
+    const e = src.indexOf(token, from);
+    if (e < 0) warn(`Unterminated ${what}`);
+    return e;
+  };
   let i = 0;
   while (i < n) {
     const lt = src.indexOf("<", i);
@@ -75,18 +80,18 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
     }
     if (lt > i) top().text += decodeEntities(src.slice(i, lt), ents);
     if (src.startsWith("<!--", lt)) {
-      const e = src.indexOf("-->", lt + 4);
+      const e = find("-->", lt + 4, "comment");
       i = e < 0 ? n : e + 3;
       continue;
     }
     if (src.startsWith("<![CDATA[", lt)) {
-      const e = src.indexOf("]]>", lt + 9);
+      const e = find("]]>", lt + 9, "CDATA section");
       top().text += src.slice(lt + 9, e < 0 ? n : e);
       i = e < 0 ? n : e + 3;
       continue;
     }
     if (src.startsWith("<?", lt)) {
-      const e = src.indexOf("?>", lt + 2);
+      const e = find("?>", lt + 2, "processing instruction");
       i = e < 0 ? n : e + 2;
       continue;
     }
@@ -105,12 +110,13 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
         }
         j++;
       }
+      if (j >= n) warn("Unterminated declaration");
       for (const m of src.slice(lt, j).matchAll(/<!ENTITY\s+([^\s%]+)\s+(["'])([\s\S]*?)\2\s*>/g)) ents[m[1]] = m[3];
       i = j + 1;
       continue;
     }
     if (src[lt + 1] === "/") {
-      const e = src.indexOf(">", lt);
+      const e = find(">", lt, "closing tag");
       const name = src.slice(lt + 2, e < 0 ? n : e).trim();
       i = e < 0 ? n : e + 1;
       if (open.get(name)) {
@@ -131,17 +137,19 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
     const el: XmlEl = { tag: nm[0], attrs: {}, children: [], text: "", parent: top() };
     let j = NAME_RE.lastIndex;
     let selfClose = false;
+    let ended = false;
     while (j < n) {
       while (j < n && isWs(src[j])) j++;
       const c = src[j];
       if (c === ">") {
         j++;
+        ended = true;
         break;
       }
       if (c === "/") {
         j++;
         if (src[j] === ">") {
-          selfClose = true;
+          selfClose = ended = true;
           j++;
           break;
         }
@@ -161,7 +169,7 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
         while (j < n && isWs(src[j])) j++;
         const q = src[j];
         if (q === '"' || q === "'") {
-          const e = src.indexOf(q, j + 1);
+          const e = find(q, j + 1, "attribute value");
           value = src.slice(j + 1, e < 0 ? n : e);
           j = e < 0 ? n : e + 1;
         } else {
@@ -172,6 +180,7 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
       }
       el.attrs[an[0]] = decodeEntities(value, ents);
     }
+    if (!ended) warn(`Unterminated tag <${el.tag}>`);
     i = j;
     top().children.push(el);
     if (!selfClose) {
