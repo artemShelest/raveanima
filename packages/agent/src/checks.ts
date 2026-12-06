@@ -43,7 +43,7 @@ function issuesIn(doc: AnimaDocument): CheckIssue[] {
 }
 
 // A camera move may frame a part out for the whole shot (a held close-up); only the camera itself leaving counts.
-function withoutCamera(frame: AnimaDocument, camera: string): AnimaDocument {
+export function withoutCamera(frame: AnimaDocument, camera: string): AnimaDocument {
   const out = clone(frame);
   const t = out.nodes[camera]!.transform;
   out.nodes[camera]!.transform = { ...t, x: t.originX, y: t.originY, rotation: 0, scaleX: 1, scaleY: 1 };

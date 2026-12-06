@@ -78,15 +78,19 @@ repaints every colour. Before a plan is kept, `checkPaintRoles` (`packages/core/
 scene as drawn; an issue the document did not already have at the same sample times (so existing artwork, even
 off-style, is never the plan's fault) rolls the plan back and is sent like a failed step, naming each node (id,
 name, the plan's ref), role, paint, frame and the paints allowed for that role, on the attempt's `paintIssues`.
-The same check rejects a plan that adds nodes of which none draws a visible fill or stroke inside the artboard at
-the scene check times (t = 0 and the active clip's quarters): `empty` when nothing in the scene is visible, `unseen`
-otherwise (an empty group, a detail added to an off-frame part); and, drawing into a frame that showed nothing,
-`noInk` when nothing drawn has an ink stroke. A plan that adds no node (moves, edits, deletes) is never a gap. The
-shading and accent a mode allows are the model's choice and not required. These gaps (`inkGaps`, on the attempt's
-`inkGaps`) and the paint issues go in one message (`inkIssuesMessage`). Once per step, that repair gets its own
-attempt and one retry, even past `--attempts`; a second failure of either kind ends the step with the scene
-unchanged. A paint check that throws is a `check` error, not a
-paint failure. Nothing is ever recoloured automatically.
+The same check rejects a plan that adds nodes of which none draws a visible fill or stroke inside the artboard
+(`inkGaps`, `ink-gaps.ts`): `empty` when nothing in the scene is visible, `unseen` otherwise (an empty group, a detail
+added to an off-frame part). Visibility is sampled at the scene check times only, t = 0 and the active clip's
+quarters, so a node visible only between them counts as unseen; a trim window of zero length draws nothing, and an
+ancestor clip mask hides a node whose bounding box misses the mask's (boxes only, so a node inside the box but
+outside the mask's shape still counts as visible). A plan that adds no node (moves, edits, deletes) is never a gap.
+Whether the drawing has ink strokes, shading or accents is the model's choice and not required. The repair names,
+per parent the new nodes went under, why nothing shows: no paint, a hidden parent, a parent off the artboard (or
+carried off by the camera group's move) with a parent on it to use instead, or the artboard's span in the parent's
+local coordinates. Gaps (on the attempt's `inkGaps`) and paint issues go in one message (`inkIssuesMessage`). Once
+per step, that repair gets its own attempt and one retry, even past `--attempts`; a second failure of either kind
+ends the step with the scene unchanged. A check that throws is a `check` error, not a style failure. Nothing is
+ever recoloured automatically.
 
 ## Output
 

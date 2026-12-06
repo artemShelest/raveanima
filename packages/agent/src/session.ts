@@ -1,7 +1,8 @@
 import type { AnimaDocument, Color, Editor, InkStyle, PaintIssue } from "@raveanima/core";
 import { issuesMessage, sceneIssues, type CheckIssue } from "./checks.js";
 import { correctionMessage, userMessage } from "./context.js";
-import { inkCheck, inkGaps, inkIssuesMessage, newPaintIssues, styleContract, type InkCheck, type InkGap } from "./ink-style.js";
+import { inkGaps, type InkGap } from "./ink-gaps.js";
+import { inkCheck, inkIssuesMessage, newPaintIssues, styleContract, type InkCheck } from "./ink-style.js";
 import type { ChatMessage, ChatResult, ModelOptions, OllamaClient } from "./ollama.js";
 import { applyPlan, parsePlan, PlanError, PLAN_FORMAT, type AppliedStep, type Plan } from "./plan.js";
 import { expandScope, scopeMessage, scopeViolations, type ScopeViolation } from "./scope.js";
@@ -151,9 +152,9 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
       let gaps: InkGap[];
       try {
         issues = newPaintIssues(ink, before, ed.doc);
-        gaps = inkGaps(ink, before, ed.doc);
+        gaps = inkGaps(before, ed.doc);
       } catch (err) {
-        throw new PlanError("check", `The paint check could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
+        throw new PlanError("check", `The ink check could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
       }
       if (issues.length) checked.paintIssues = issues;
       if (gaps.length) checked.inkGaps = gaps;
