@@ -44,6 +44,7 @@ const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 const SVG_NS = new Set(["http://www.w3.org/2000/svg", "http://www.w3.org/1999/xhtml"]);
 const ACTIVE = new Set(["script", "foreignobject", "iframe", "embed", "object", "handler", "listener", "animate", "animatemotion", "animatetransform", "animatecolor", "set"]);
 const RASTER = new Set(["image", "feimage"]);
+const UNSUPPORTED = new Set(["pattern", "marker"]);
 const NO_NUMBERS = new Set(["id", "class"]);
 const NUM_G = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
 const URL_START = /url\(/gi;
@@ -102,6 +103,7 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
     if (el.attrs.id && !ids.has(el.attrs.id)) ids.set(el.attrs.id, el);
     if (ACTIVE.has(tag)) err(`active: ${at} is not allowed`);
     if (RASTER.has(tag)) err(`raster: ${at} embeds a raster image`);
+    if (UNSUPPORTED.has(tag) || (tag === "svg" && el.parent !== doc)) err(`unsupported: ${at} is not allowed`);
     if (tag === "style") checkCss(el.text, at, lim, err, true);
     for (const [name, value] of Object.entries(el.attrs)) checkAttr(name, value, at, lim, err);
     const m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
