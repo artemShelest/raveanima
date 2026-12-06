@@ -16,14 +16,14 @@ import {
   type SessionConfig,
   type StepOutcome,
 } from "@raveanima/agent";
-import { clone, createDocument, createEditor, type AnimaDocument, type Editor } from "@raveanima/core";
+import { clone, createDocument, createEditor, INK_STYLES, type AnimaDocument, type Editor } from "@raveanima/core";
 import { previewBase64, writeFinalEvidence, writeStepEvidence, type FinalEvidence } from "./evidence.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 
 const USAGE = `Usage: npx tsx experiments/stage0/run.ts --model <name> [--fixture path] [--out dir] [--vision] [--think]
   [--temperature 0] [--seed 42] [--num-ctx 16384] [--num-predict 8192] [--attempts 3]
-  [--ollama http://127.0.0.1:11434] [--steps 1,2] [--no-checks]`;
+  [--ollama http://127.0.0.1:11434] [--steps 1,2] [--no-checks] [--style auto] [--accent #c44b35]`;
 
 const Fixture = z.strictObject({
   name: z.string().min(1),
@@ -46,6 +46,8 @@ const Args = z.object({
   ollama: z.string().default("http://127.0.0.1:11434"),
   steps: z.string().optional(),
   "no-checks": z.boolean().default(false),
+  style: z.enum(INK_STYLES).default("auto"),
+  accent: z.string().optional(),
 });
 type Args = z.infer<typeof Args>;
 
@@ -69,6 +71,7 @@ function parseCli(argv: string[]): Args {
       model: { type: "string" }, fixture: { type: "string" }, out: { type: "string" }, vision: { type: "boolean" }, think: { type: "boolean" },
       temperature: { type: "string" }, seed: { type: "string" }, "num-ctx": { type: "string" }, "num-predict": { type: "string" },
       attempts: { type: "string" }, ollama: { type: "string" }, steps: { type: "string" }, "no-checks": { type: "boolean" },
+      style: { type: "string" }, accent: { type: "string" },
     },
   });
   const res = Args.safeParse(values);
@@ -162,6 +165,8 @@ async function main(): Promise<void> {
     checks: !args["no-checks"],
     options: { temperature: args.temperature, seed: args.seed, num_ctx: args["num-ctx"], num_predict: args["num-predict"] },
     previewPng: args.vision ? previewBase64 : undefined,
+    inkStyle: args.style,
+    accent: args.accent,
   };
   const trace = {
     startedAt: new Date().toISOString(),
@@ -169,7 +174,7 @@ async function main(): Promise<void> {
     fixture: relative(process.cwd(), resolve(args.fixture)),
     model: args.model,
     ollama: { url: client.base, version: ollamaVersion, capabilities },
-    options: { ...cfg.options, think: cfg.think, vision: args.vision, attempts: cfg.attempts, checks: cfg.checks },
+    options: { ...cfg.options, think: cfg.think, vision: args.vision, attempts: cfg.attempts, checks: cfg.checks, inkStyle: cfg.inkStyle, accent: cfg.accent },
     allowedCommands: ALLOWED_COMMANDS,
     systemPrompt: { file: "system-prompt.txt", chars: system.length },
     steps: [] as StepTrace[],
