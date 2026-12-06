@@ -1,0 +1,236 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { z } from "zod";
+import { OllamaClient, runStep, systemPrompt, type SessionConfig, type StepOutcome } from "@raveanima/agent";
+import { clone, createDocument, createEditor, exportLottie, exportSvg, walkNodes, type AnimaDocument, type Editor } from "@raveanima/core";
+import { previewBase64, writeStepEvidence } from "../stage0/evidence.js";
+import { checkDocument, checkSvg, identity, MODES, SWATCHES, type DocCheck, type IdentityCheck, type Mode, type Rule, type SvgCheck } from "./check.js";
+
+const HERE = fileURLToPath(new URL(".", import.meta.url));
+const ARTBOARD = { width: 960, height: 540, background: "#ffffff", fps: 24 };
+
+const STYLE: Record<Mode, string> = {
+  strokes: "Draw with dark ink strokes only on white paper; no filled regions, no color.",
+  "strokes-accent": "Draw with dark ink strokes, leaving most areas unfilled. Use muted terracotta as the only accent color; lighter and darker terracotta are allowed, no grayscale shading.",
+  "strokes-shades": "Draw with dark ink strokes and flat grayscale shading, no chromatic colors.",
+  "strokes-shades-accent": "Draw with dark ink strokes, flat grayscale shading, and selective muted terracotta accents (only this hue family).",
+};
+
+const SUBJECTS = {
+  robot: { prompt: "A small friendly robot head with a visor and antenna; move it right and back.", select: /robot|head/i },
+  walker: { prompt: "A person walking past a tree, with an arm overlapping the torso and a branch behind the person; animate the arm/leg motion.", select: /person|walker|man|woman|figure|character/i },
+  street: { prompt: "A rainy street with a foreground bicycle, distant buildings and a single shop sign; move the camera horizontally (simulate by moving scene groups if needed).", select: /bicycle|bike/i },
+} as const;
+type Subject = keyof typeof SUBJECTS;
+
+const FOLLOW_UP = "Move the selected object and add a small detail; preserve the established drawing style and existing object identities.";
+
+function palette(mode: Mode): string {
+  const m = MODES[mode];
+  return [`ink ${SWATCHES.ink[0]}`, ...(m.neutral ? [`neutral greys ${SWATCHES.neutral.join(" and ")}`] : []), ...(m.accent ? [`terracotta accents ${SWATCHES.accent.join(" and ")}`] : [])].join(", ");
+}
+
+function contract(mode: Mode): string {
+  const m = MODES[mode];
+  const fills =
+    m.neutral && m.accent ? `Fills: flat greys ${SWATCHES.neutral.join("/")} for shading and the accents ${SWATCHES.accent.join("/")} on a few selected regions.`
+    : m.neutral ? `Fills: flat greys ${SWATCHES.neutral.join("/")} for shading.`
+    : m.accent ? `Fills: only the accents ${SWATCHES.accent.join("/")}, on a few selected regions.`
+    : "Fills: none.";
+  return `Paint contract (mandatory): the only colours allowed anywhere (fills, strokes, keyframed colours) are ${palette(mode)}. Every stroke uses ink ${SWATCHES.ink[0]}. ${fills} Every other shape and every open path sets "fill": null. No other colours, no white fills, no gradients, no opacity below 1, no blur or shadow. Set the paints on the nodes themselves, not with style.set. Build editable vector nodes (groups, shapes, paths).`;
+}
+
+const repairPrompt = (mode: Mode) => `Fix the style: use only ${palette(mode)}; no other colours; unfilled shapes use fill none.`;
+
+const Args = z.object({
+  model: z.string({ error: "is required" }).min(1, "is required"),
+  out: z.string().default(join(HERE, "out", "smoke")),
+  subjects: z.string().default(Object.keys(SUBJECTS).join(",")),
+  modes: z.string().default(Object.keys(MODES).join(",")),
+  arms: z.string().default("1,2"),
+  temperature: z.coerce.number().min(0).default(0),
+  seed: z.coerce.number().int().default(42),
+  "num-ctx": z.coerce.number().int().positive().default(16384),
+  "num-predict": z.coerce.number().int().positive().default(8192),
+  attempts: z.coerce.number().int().min(1).default(3),
+  vision: z.boolean().default(false),
+  repair: z.boolean().default(false),
+  ollama: z.string().default("http://127.0.0.1:11434"),
+});
+type Args = z.infer<typeof Args>;
+
+function parseCli(argv: string[]): Args {
+  const str = { type: "string" } as const;
+  const { values } = parseArgs({
+    args: argv,
+    options: { model: str, out: str, subjects: str, modes: str, arms: str, temperature: str, seed: str, "num-ctx": str, "num-predict": str, attempts: str, ollama: str, vision: { type: "boolean" }, repair: { type: "boolean" } },
+  });
+  return Args.parse(values);
+}
+
+function pick<T extends string>(list: string, known: readonly T[], flag: string): T[] {
+  const ids = list.split(",").map((s) => s.trim());
+  const bad = ids.filter((id) => !known.includes(id as T));
+  if (bad.length) throw new Error(`--${flag}: unknown ${bad.join(", ")}; known: ${known.join(", ")}`);
+  return ids as T[];
+}
+
+interface StepRecord {
+  id: string;
+  prompt: string;
+  ok: boolean;
+  seconds: number;
+  outcome: StepOutcome;
+  native?: DocCheck;
+  svg?: SvgCheck;
+  lottieWarnings?: string[];
+  files: string[];
+}
+
+interface CaseRecord {
+  subject: Subject;
+  mode: Mode;
+  arm: 1 | 2;
+  rule: Rule;
+  temperature: number;
+  seed: number;
+  selected?: { id: string; name: string };
+  steps: StepRecord[];
+  identity?: IdentityCheck;
+  seconds: number;
+}
+
+async function step(client: OllamaClient, ed: Editor, cfg: SessionConfig, system: string, dir: string, id: string, prompt: string, mode: Mode, rule: Rule): Promise<StepRecord> {
+  process.stderr.write(`  ${id}\n`);
+  const started = performance.now();
+  const outcome = await runStep(client, ed, cfg, system, prompt, {
+    onAttempt: (a) => process.stderr.write(`    attempt ${a.attempt}: ${(a.latencyMs / 1000).toFixed(0)}s ${a.error ? `rejected (${a.error.stage}) ${a.error.message.slice(0, 160)}` : `applied ${a.applied.length}`}\n`),
+  });
+  const seconds = Math.round((performance.now() - started) / 100) / 10;
+  const ok = outcome.applied !== undefined;
+  if (!ok) return { id, prompt, ok, seconds, outcome, files: [] };
+  const files = await writeStepEvidence(dir, id, ed.doc);
+  const svg = exportSvg(ed.doc, 0);
+  writeFileSync(join(dir, `${id}.svg`), svg);
+  const lottieWarnings: string[] = [];
+  exportLottie(ed.doc, undefined, lottieWarnings);
+  return { id, prompt, ok, seconds, outcome, native: checkDocument(ed.doc, mode, rule), svg: checkSvg(svg, mode, rule), lottieWarnings, files: [...files, `${id}.svg`] };
+}
+
+function subjectNode(doc: AnimaDocument, re: RegExp): { id: string; name: string } | undefined {
+  const named: { id: string; name: string; group: boolean }[] = [];
+  walkNodes(doc, (n) => re.test(n.name) && named.push({ id: n.id, name: n.name, group: n.type === "group" }));
+  const hit = named.find((n) => n.group) ?? named[0];
+  if (hit) return { id: hit.id, name: hit.name };
+  const size = (id: string): number => {
+    const n = doc.nodes[id]!;
+    return n.type === "group" ? n.children.reduce((s, c) => s + size(c), 1) : 1;
+  };
+  const top = [...doc.root].sort((a, b) => size(b) - size(a))[0];
+  return top ? { id: top, name: doc.nodes[top]!.name } : undefined;
+}
+
+async function repair(client: OllamaClient, from: AnimaDocument, selection: string[], cfg: SessionConfig, system: string, dir: string, id: string, mode: Mode, rule: Rule): Promise<StepRecord> {
+  const ed = createEditor(clone(from));
+  ed.execute("select.set", { ids: selection });
+  return step(client, ed, cfg, system, dir, id, repairPrompt(mode), mode, rule);
+}
+
+async function runCase(client: OllamaClient, args: Args, dir: string, subject: Subject, mode: Mode, arm: 1 | 2): Promise<CaseRecord> {
+  const started = performance.now();
+  const rule: Rule = arm === 2 ? "exact" : "tolerant";
+  const ed = createEditor(createDocument({ name: `${subject}-${mode}`, ...ARTBOARD }));
+  const system = systemPrompt(ed);
+  const cfg: SessionConfig = {
+    model: args.model,
+    think: false,
+    attempts: args.attempts,
+    checks: true,
+    options: { temperature: args.temperature, seed: args.seed, num_ctx: args["num-ctx"], num_predict: args["num-predict"] },
+    previewPng: args.vision ? previewBase64 : undefined,
+  };
+  const suffix = arm === 2 ? `\n\n${contract(mode)}` : "";
+  const rec: CaseRecord = { subject, mode, arm, rule, temperature: args.temperature, seed: args.seed, steps: [], seconds: 0 };
+  const initial = await step(client, ed, cfg, system, dir, "initial", `${SUBJECTS[subject].prompt} ${STYLE[mode]}${suffix}`, mode, rule);
+  rec.steps.push(initial);
+  if (initial.ok) {
+    const first = clone(ed.doc);
+    if (args.repair && !initial.native!.pass) rec.steps.push(await repair(client, first, [...ed.state.selection], cfg, system, dir, "initial-repair", mode, rule));
+    rec.selected = subjectNode(ed.doc, SUBJECTS[subject].select);
+    ed.execute("select.set", { ids: rec.selected ? [rec.selected.id] : [] });
+    const follow = await step(client, ed, cfg, system, dir, "followup", `${FOLLOW_UP}${suffix}`, mode, rule);
+    rec.steps.push(follow);
+    if (follow.ok) {
+      rec.identity = identity(first, ed.doc);
+      if (args.repair && !follow.native!.pass) rec.steps.push(await repair(client, ed.doc, [...ed.state.selection], cfg, system, dir, "followup-repair", mode, rule));
+    }
+  }
+  rec.seconds = Math.round((performance.now() - started) / 1000);
+  return rec;
+}
+
+function gitCommit(): string | undefined {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { cwd: HERE, encoding: "utf8" }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+async function modelDigest(client: OllamaClient, model: string): Promise<string | undefined> {
+  const res = (await (await fetch(`${client.base}/api/tags`, { redirect: "error" })).json()) as { models: { name: string; digest: string }[] };
+  return res.models.find((m) => m.name === model)?.digest;
+}
+
+function verdict(s?: StepRecord): string {
+  if (!s) return "-";
+  if (!s.ok) return "rejected";
+  const v = s.native!.pass ? "pass" : [...new Set(s.native!.issues.map((i) => i.kind))].join("+");
+  return s.native!.tone === "color" ? v : `${v} (tone ${s.native!.tone})`;
+}
+
+function summarize(out: string): string {
+  const rows = readdirSync(out, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(out, d.name, "case.json")))
+    .map((d) => JSON.parse(readFileSync(join(out, d.name, "case.json"), "utf8")) as CaseRecord)
+    .map((c) => {
+      const by = (id: string) => c.steps.find((s) => s.id === id);
+      const id = c.identity ? (c.identity.pass ? "ids ok" : `ids: -${c.identity.removed.length} ~${c.identity.reparented.length}`) : "-";
+      return `| ${c.mode} | ${c.arm} | ${c.subject} | t${c.temperature}/s${c.seed} | ${verdict(by("initial"))} | ${verdict(by("initial-repair"))} | ${verdict(by("followup"))} | ${verdict(by("followup-repair"))} | ${id} | ${c.seconds} |`;
+    })
+    .sort();
+  return ["| mode | arm | subject | sampling | initial | repair | follow-up | repair | identity | s |", "|---|---|---|---|---|---|---|---|---|---|", ...rows].join("\n");
+}
+
+async function main(): Promise<void> {
+  const args = parseCli(process.argv.slice(2));
+  const subjects = pick(args.subjects, Object.keys(SUBJECTS) as Subject[], "subjects");
+  const modes = pick(args.modes, Object.keys(MODES) as Mode[], "modes");
+  const arms = pick(args.arms, ["1", "2"], "arms").map(Number) as (1 | 2)[];
+  const client = new OllamaClient(args.ollama);
+  const out = resolve(args.out);
+  mkdirSync(out, { recursive: true });
+  const system = systemPrompt(createEditor(createDocument(ARTBOARD)));
+  writeFileSync(join(out, "system-prompt.txt"), system);
+  const meta = { startedAt: new Date().toISOString(), commit: gitCommit(), model: args.model, digest: await modelDigest(client, args.model), ollama: await client.version(), args, systemPromptChars: system.length, artboard: ARTBOARD, contracts: Object.fromEntries(modes.map((m) => [m, contract(m)])) };
+  writeFileSync(join(out, `run-t${args.temperature}-s${args.seed}.json`), JSON.stringify(meta, null, 2) + "\n");
+  for (const subject of subjects)
+    for (const mode of modes)
+      for (const arm of arms) {
+        const dir = join(out, `${subject}-${mode}-a${arm}-t${args.temperature}-s${args.seed}`);
+        if (existsSync(join(dir, "case.json"))) continue;
+        mkdirSync(dir, { recursive: true });
+        process.stderr.write(`${subject} ${mode} arm ${arm}\n`);
+        const rec = await runCase(client, args, dir, subject, mode, arm);
+        writeFileSync(join(dir, "case.json"), JSON.stringify(rec, null, 2) + "\n");
+      }
+  process.stdout.write(summarize(out) + "\n");
+}
+
+main().catch((err: unknown) => {
+  process.stderr.write(`ink-style: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.exit(1);
+});
