@@ -4,7 +4,9 @@ Run on 2026-12-06 against the [Stage 4 exit gate](../../docs/PRODUCT_VISION.md#4
 and the [plan's acceptance list](PLAN.md#evidence-and-acceptance), with the hardened recognition of commit `10cb87e`
 and the harness of commit `376b6f8` ([`direct.ts`](direct.ts), [`accept.ts`](accept.ts), described in the
 [README](README.md#direct-reconstruction)). The direct reconstructions ran just before the merge of `10cb87e`, which
-changed no behaviour of the agent loop they use (it only exported two helpers).
+changed no behaviour of the agent loop they use (it only exported two helpers). Replaying B's and C's recorded
+replies after `5e7a379` (stacking against animated shapes; B and C have no animation) gives identical plans and
+documents.
 
 ## Environment
 
