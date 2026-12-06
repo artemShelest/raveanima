@@ -438,3 +438,188 @@ Reading: the selector holds the palette (every kept prompt is clean, every paint
 turns the empty robot into a named failure, but the empty robot plan is repeated verbatim in 5 of 7. What keeps
 every mode below the gate is scene structure the paint roles cannot see, the empty robot plan and street scenes whose
 camera move frames the subject out, not the paint contract.
+
+## Generator A/B
+
+The [product selector](#product-selector) failures are scene construction, not paint: robot initials that come
+back as one empty "Robot Head" group and are resent unchanged after the repair, and street follow-ups whose detail
+sits on a bicycle the camera keeps off-frame. This experiment changes the generator's prompt, not the checks. The
+system prompt's plan example was itself an empty plan: a Cat group and a Tail path with only a name, then a key
+with no animation, which fails at its third step ("no active animation") and draws nothing.
+
+Arms, all through the product path (`run.ts --arms p --vision`), same model, digest, Ollama 0.40.10 and options
+as [Product selector](#product-selector), sampling run 1 temperature 0 seed 42, runs 2 and 3 temperature 0.6 seeds
+1 and 2:
+
+| Arm | Source | System prompt | Change |
+|---|---|---|---|
+| A | `f3187d6` (flipbook) | 15 804 chars | none |
+| A + fresh | `f3187d6` with the diff `2acfb6d..ba860d1` applied, uncommitted (`dirty` in its run files) | 15 804 chars | diagnostic, robot only: C's repair on A's prompt |
+| B | `2acfb6d` | 16 576 chars | `PLAN_EXAMPLE` (below) replaces the example; rule: every new part drawn in the same plan, never an empty group or a placeholder |
+| C | `ba860d1`, `--fresh-repair` | 16 576 chars | B, and an `empty` repair restarts from the original request plus a one-line note of what the rolled-back plan added (`SessionConfig.freshEmptyRepair`), instead of echoing the failed plan |
+| D | `292ad9f` | 17 179 chars | street only: B, and `CAMERA_EXAMPLE`, a worked pan from the camera's current x that keeps its subject in shot ([Street camera](#street-camera)) |
+
+```json
+{"steps":[{"command":"node.add","ref":"cat","params":{"type":"group","props":{"name":"Cat","transform":{"x":480,"y":300}}}},
+ {"command":"node.add","ref":"","params":{"type":"ellipse","parent":"$cat","props":{"name":"Body","width":160,"height":90,"fill":"#F2A541","stroke":{"color":"#202020","width":4}}}},
+ {"command":"node.add","ref":"tail","params":{"type":"path","parent":"$cat","props":{"name":"Tail","transform":{"x":75,"y":0},"points":[{"x":0,"y":0},{"x":50,"y":-50}],"fill":null,"stroke":{"color":"#202020","width":4}}}},
+ {"command":"anim.new","ref":"","params":{"loop":"none","duration":6}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":0,"value":0}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":1,"value":-30}}]}
+```
+
+```sh
+npx tsx experiments/ink-style/run.ts --model gemma4:31b-it-q4_K_M --vision --arms p --subjects robot --out experiments/ink-style/out/generator-ab/B
+```
+
+Runs 2 and 3 add `--temperature 0.6 --seed 1` and `--seed 2`; arm C adds `--fresh-repair`; each arm ran from a
+checkout of its source. Raw replies, plans and documents are in the gitignored `out/generator-ab/<arm>/` (street cells in
+`out/generator-ab/street-<arm>/`).
+
+### Robot
+
+All 12 robot cases per arm: the 6 that failed in [Product selector](#product-selector) and the 6 controls. Per cell,
+the initial's attempts (`empty`: rolled back for the ink gap; `execute`, `check`: failed to apply or a scene check
+rolled it back; `(same plan)`: the reply repeats the rejected one verbatim), the follow-up's when it took more than
+one, and first reply / first plan / after one repair over the cell's two prompts (measures as in [Product
+selector](#product-selector); an unapplied initial fails both prompts).
+
+| mode | run | A | A + fresh | B | C |
+|---|---|---|---|---|---|
+| strokes | 1 | empty, empty (same plan): unapplied; follow-up not run; 0/0/0 | empty, kept; 1/1/2 | execute, check, kept (same plan) with off-canvas warning; 1/2/2 | execute, check, kept (same plan) with off-canvas warning; 1/2/2 |
+| strokes | 2 | empty, empty (same plan): unapplied; follow-up not run; 0/0/0 | empty, empty (same plan): unapplied; follow-up not run; 0/0/0 | execute, check, kept (same plan) with off-canvas warning; 1/2/2 | execute, check, kept (same plan) with off-canvas warning; 1/2/2 |
+| strokes | 3 | empty, kept; 1/1/2 | kept; 2/2/2 | execute, check, kept; 1/2/2 | execute, check, kept; 1/2/2 |
+| strokes-accent | 1 | empty, empty (same plan): unapplied; follow-up not run; 0/0/0 | empty, empty: unapplied; follow-up not run; 0/0/0 | kept; 2/2/2 | kept; 2/2/2 |
+| strokes-accent | 2 | kept; 2/2/2 | empty, empty: unapplied; follow-up not run; 0/0/0 | kept; 2/2/2 | kept; 2/2/2 |
+| strokes-accent | 3 | empty, kept; 1/1/2 | kept; 2/2/2 | kept; 2/2/2 | kept; 2/2/2 |
+| strokes-shades | 1 | kept; 2/2/2 | kept; 2/2/2 | kept; 2/2/2 | kept; 2/2/2 |
+| strokes-shades | 2 | kept; 2/2/2 | kept; follow-up style, kept; 1/1/2 | kept; 2/2/2 | kept; 2/2/2 |
+| strokes-shades | 3 | empty, kept; 1/1/2 | empty, kept; 1/1/2 | execute, kept; 1/2/2 | execute, kept; 1/2/2 |
+| strokes-shades-accent | 1 | empty, empty (same plan): unapplied; follow-up not run; 0/0/0 | empty, empty (same plan): unapplied; follow-up not run; 0/0/0 | kept; 2/2/2 | kept; 2/2/2 |
+| strokes-shades-accent | 2 | empty, empty (same plan): unapplied; follow-up not run; 0/0/0 | empty, empty: unapplied; follow-up not run; 0/0/0 | kept; 2/2/2 | kept; 2/2/2 |
+| strokes-shades-accent | 3 | kept; 2/2/2 | execute, kept; 1/2/2 | execute, kept; 1/2/2 | execute, kept; 1/2/2 |
+
+| Arm | First reply | First plan | After one repair | Empty plans (initials) | Unapplied initials | Rejected plan resent verbatim | Kept with check warning | Fallback subject |
+|---|---|---|---|---|---|---|---|---|
+| A | 11/24 | 11/24 | 14/24 | 13 (8) | 5 | 5 | 0 | 0 |
+| A + fresh | 10/24 | 11/24 | 14/24 | 12 (7) | 5 | 2 | 0 | 0 |
+| B | 19/24 | 24/24 | 24/24 | 0 (0) | 0 | 2 | 2 | 0 |
+| C | 19/24 | 24/24 | 24/24 | 0 (0) | 0 | 2 | 2 | 0 |
+
+- **A** reproduces the failure: every empty plan is a single `node.add` of the group "Robot Head" (43 to 58 tokens,
+  ended by stop), and each of the 5 failed repairs resends it verbatim. The cells differ from
+  [Product selector](#product-selector) (there strokes + accent failed in run 2, here in run 1, with 5 unapplied
+  in both), and A + fresh, with the same first request, has a different first reply in 8 of 12 initials, so a single
+  cell is not reproducible across runs here; B and C, with identical requests, have identical replies in all 12
+  cases.
+- **B** removes the empty plan: no `empty` gap in 12 initials, every initial and follow-up kept and passing
+  `checkDocument`. The other rejections were fixed on retry: 5 initials failed to apply once (3 strokes initials
+  added the antenna tip under the antenna path, 2 gave `cornerRadius` an object). In strokes runs 1 and 2 the retry
+  then built an "Antenna Group" at the root at y -50 and reparented it, so it stays off the artboard; the scene
+  check rejected it, the model resent the same plan, and the last attempt kept it with an off-canvas warning. Those
+  two robots have no antenna (contact sheet). No fallback subject.
+- **C** never ran its repair: under B no plan was empty, and its replies equal B's in all 12 cases.
+- **A + fresh** tests C's repair where it can fire, on A's prompt: of 7 empty initials, the fresh request drew the
+  robot in 2 and failed in 5; every failed one returned the same single empty "Robot Head" group again (2 verbatim,
+  3 differing only in the ref name or whitespace). On A, the echoed repair drew it in 3 of 8 and failed in 5, all
+  verbatim. The fresh request changes the wording of the resend, not the outcome.
+- **Timings** (model calls, each arm starting with the model unloaded): A 27 calls, median 3.8 s, max 10.7 s, 115 s;
+  A + fresh 28, 3.8 s, 10.4 s, 118 s; B 32, 6.5 s, 14.8 s, 199 s; C 32, 6.6 s, 14.6 s, 200 s. Cases: median 12 s
+  (A), 11 s (A + fresh), 12.5 s (B), 13 s (C), max 31 s (B, C). B's prompts are 4 833 to 6 143 tokens against
+  4 589 to 5 518 for A.
+
+![Robot initials at t = 0 per arm, centre 480x270 crop](generator-ab-robot.jpg)
+
+The sheet (`generator-ab-robot.jpg`, the centre half of each initial frame at t = 0; rows arm x run, columns the
+modes; grey tiles are initials left unapplied) shows B's and C's robots as complete heads with visor and antenna,
+except the two strokes heads without antenna; the accent is on the visor and antenna tip, shading as two greys.
+
+### Street camera
+
+B removes every empty robot plan, so the camera example ran as arm D on the 4 street cells whose follow-up detail
+was off-frame in [Product selector](#product-selector) (strokes run 1, strokes + shades runs 2 and 3, strokes +
+shades + accent run 1), against A and B on the same cells. D adds to the camera rule (17 179 chars in all):
+
+```json
+{"steps":[{"command":"camera.setup","ref":"cam","params":{}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$cam","prop":"transform.x","time":0,"value":480}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$cam","prop":"transform.x","time":6,"value":330}}]}
+```
+
+with the text: key the first value at the camera's current x/y and keep the requested subject in shot; lowering x
+by d moves everything d to the left on screen; the example is a car drawn at x 600..760 on a 960x540 artboard,
+panned right with the car in shot to the end (x 450..610 at 6 s). A test applies it and checks the car lands there.
+
+```sh
+npx tsx experiments/ink-style/run.ts --model gemma4:31b-it-q4_K_M --vision --arms p --subjects street --modes strokes --out experiments/ink-style/out/generator-ab/street-D
+npx tsx experiments/ink-style/framing.ts experiments/ink-style/out/generator-ab/street-D
+```
+
+The other cells add `--modes strokes-shades-accent`, or `--modes strokes-shades --temperature 0.6 --seed 1` (and
+`--seed 2`). [`framing.ts`](framing.ts) counts, at the 5 scene-check sample times (t = 0 and the clip's quarters),
+those at which the subject (the follow-up's selection, with its descendants) and the follow-up's added nodes have a
+drawn node whose box overlaps the artboard with the camera applied, without the camera exemption of the checks.
+
+| Arm | Cell | Initial | Follow-up | First reply / plan / repair | Camera x keys | Subject in frame | Added detail in frame |
+|---|---|---|---|---|---|---|---|
+| A | strokes, run 1 | execute, kept | execute, kept | 0/2/2 | 0 s 0, 6 s -400 | 0/5 (n8 "Bicycle") | 0/5 ("Basket") |
+| A | + shades + accent, run 1 | execute, execute, style, kept | kept | 1/1/2 | 0 s 480, 6 s 100 | 4/5 (n9 "Bicycle") | 5/5 ("Handlebars") |
+| A | + shades, run 2 | execute, execute, style, kept | kept | 1/1/2 | 0 s 0, 6 s -400 | 0/5 (n10 "Bicycle") | 0/5 ("Bicycle Seat") |
+| A | + shades, run 3 | execute, execute, style, kept | kept | 1/1/2 | 0 s 0, 6 s -300 | 5/5 (n1 "Camera", fallback) | 0/5 ("Window") |
+| B | strokes, run 1 | execute, kept | kept | 1/2/2 | 0 s 0, 6 s -400 | 0/5 (n9 "Bicycle") | 1/5 ("Basket") |
+| B | + shades + accent, run 1 | execute, style, kept | kept | 1/1/2 | 0 s 0, 6 s -300 | 0/5 (n10 "Bicycle") | 0/5 ("Handlebar") |
+| B | + shades, run 2 | execute, style, kept | kept | 1/1/2 | 0 s 480, 6 s 200 | 4/5 (n8 "Bicycle") | 5/5 ("Handlebars") |
+| B | + shades, run 3 | execute, style, kept | kept | 1/1/2 | 0 s 480, 6 s 200 | 5/5 (n9 "Bicycle") | 5/5 ("Handlebar") |
+| D | strokes, run 1 | check, kept | kept | 1/2/2 | 0 s 480, 6 s 200 | 5/5 (n13 "Bicycle") | 5/5 ("Pedal") |
+| D | + shades + accent, run 1 | execute, style, kept | kept | 1/1/2 | 0 s 480, 6 s 200 | 4/5 (n10 "Bicycle") | 5/5 ("Handlebar") |
+| D | + shades, run 2 | execute, style, check, kept | kept | 1/1/2 | 0 s 480, 6 s 280 | 5/5 (n10 "Bicycle") | 5/5 ("Bell") |
+| D | + shades, run 3 | execute, style, kept | kept | 1/1/2 | 0 s 480, 6 s 100 | 3/5 (n9 "Bicycle") | 5/5 ("Handlebars") |
+
+| Arm | Source | First reply | First plan | After one repair | Camera keyed from x 0 | Detail in frame at every sample | Fallback subject | Calls (median, max, total) |
+|---|---|---|---|---|---|---|---|---|
+| A | `f3187d6` | 3/8 | 5/8 | 8/8 | 3 of 4 | 1 of 4 | 1 | 19 (17.2 s, 26.9 s, 294 s) |
+| B | `2acfb6d` | 4/8 | 5/8 | 8/8 | 2 of 4 | 2 of 4 | 0 | 15 (16.1 s, 26.2 s, 221 s) |
+| D | `292ad9f` | 4/8 | 5/8 | 8/8 | 0 of 4 | 4 of 4 | 0 | 16 (16.8 s, 29.9 s, 246 s) |
+
+- **Cause.** Every off-frame cell in A and B keys the camera's transform.x from 0 (to -300 or -400), although
+  `camera.setup` leaves it at 480: the whole scene starts 480 px to the left, and a bicycle drawn at x 200 to 300
+  never enters the frame. The follow-up then adds its detail to that bicycle, and the camera exemption counts it as
+  shown.
+- **D** keys the camera from 480 in all 4 cells (to 100, 200 or 280); the detail the follow-up adds (a pedal,
+  handlebar, bell, handlebars) is in frame at all 5 samples in all 4, and the bicycle at 3 to 5 of 5 (the larger pans
+  carry it out at the end, after the detail is added). The camera's first key is fixed; how far it pans is still the
+  model's choice.
+- **Not changed by the example**: the shade-mode initials still draw grey rain strokes and need the paint repair (3
+  of 4 in every arm), and most initials still fail once on a string `fontWeight` (A 4, B 4, D 3) or a child added to
+  a rect (A 3); D's strokes run 1 and strokes + shades run 2 initials also fail the off-canvas check once (a shop sign,
+  a building), fixed on retry. In D's strokes run 1 the unfilled bicycle sits over a building, whose lines show
+  through the wheels; this experiment does not address overlap.
+- **Fallback subject**: A's strokes + shades run 3 initial left its bicycle as "Group 8", so the follow-up edited
+  the camera group (and added a window, off-frame). None in B or D.
+- Prompts: A 4 601 to 10 744 tokens, B 4 845 to 8 151, D 5 039 to 9 939.
+
+![Street follow-ups, 8 frames each over the clip, per arm](generator-ab-street.jpg)
+
+The sheet (`generator-ab-street.jpg`: each follow-up's even-spaced frames, rows the arms, columns the cells) shows
+A's and B's off-frame cells as empty or edge-only frames through the pan, and D's four streets in shot.
+
+### Reading
+
+- **B (the executable example and the complete-drawing rule) should be the default.** On the robot it turned 13
+  empty plans in 8 initials and 5 unapplied initials (A) into 0 and 0; first plan 24/24 against 11/24. Its cost is
+  772 characters of system prompt (about 240 tokens) and, here, slower cases (model time 199 s against 115 s,
+  because A's failures were short); its new failure is the two strokes robots without an antenna, kept with an
+  off-canvas warning after a resent plan.
+- **D (the worked camera pan) should be the default with B.** All 4 street cells that put the detail off-frame keep
+  it in frame at every sample, and none keys the camera from 0 (A 3 of 4, B 2 of 4). It costs 603 characters more.
+- **C (fresh corrective request) should not be the default.** Under B it never fires (no empty plan; replies equal
+  B's in 12 of 12 cases), and on A's prompt it changes the resent plan's wording, not the outcome (5 unapplied in
+  both). It stays an opt-in `SessionConfig.freshEmptyRepair` / `--fresh-repair`, off by default.
+- **Gate.** No gate cell is re-measured here; the [Product selector](#product-selector) verdict stands: all four
+  modes fail. Both defaults change the system prompt of every prompt, so every gate cell would need re-running at
+  the final head `292ad9f`: the 36 product cases (12 robot, 12 walker, 12 street; 72 prompts) over runs 1 to 3. None
+  of them has been measured at that head: the robot cells here ran at B (`2acfb6d`), 4 street cells at D, the
+  walker not at all.
+- Counts are single runs per cell. Identical requests gave a different first reply in 8 of 12 robot initials between
+  A and A + fresh (B and C matched in 12 of 12), so a single cell's outcome can change on a rerun; the shifts above
+  are across all cells of an arm.
