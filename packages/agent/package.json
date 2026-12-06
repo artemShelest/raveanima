@@ -11,6 +11,9 @@
     "@raveanima/core": "*",
     "zod": "^4.6.7"
   },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.0.11"
+  },
   "license": "MIT",
   "author": "Dias Zhumagaliyev <hello@dias.now> (https://dias.now)",
   "homepage": "https://github.com/vibecoderkz/raveanima",
