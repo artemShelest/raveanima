@@ -101,16 +101,16 @@ export class OllamaClient {
     this.base = url.origin;
   }
 
-  async version(): Promise<string> {
-    return VersionResponse.parse(await this.request("/api/version")).version;
+  async version(signal?: AbortSignal): Promise<string> {
+    return VersionResponse.parse(await this.request("/api/version", undefined, signal)).version;
   }
 
   async models(): Promise<string[]> {
     return (await this.tags()).map((m) => m.name);
   }
 
-  async tags(): Promise<ModelTag[]> {
-    return TagsResponse.parse(await this.request("/api/tags")).models.map(({ name, digest }) => ({ name, digest }));
+  async tags(signal?: AbortSignal): Promise<ModelTag[]> {
+    return TagsResponse.parse(await this.request("/api/tags", undefined, signal)).models.map(({ name, digest }) => ({ name, digest }));
   }
 
   async capabilities(model: string): Promise<string[]> {
@@ -155,9 +155,7 @@ export class OllamaClient {
       throw new Error(`Model "${model}" is not installed in Ollama at ${this.base}. Run "ollama list" to see installed models or "ollama pull ${model}".`);
     }
     if (res.status === 500 && PROJECTOR_LOAD_FAILED.test(text)) {
-      throw new ProjectorLoadError(
-        `Ollama at ${this.base} cannot load this model's image projector (${text.slice(0, 200)}). Unlimited-SVG needs the patched runtime: see docs/UNLIMITED_SVG.md.`,
-      );
+      throw new ProjectorLoadError(`Ollama at ${this.base} could not load this model's vision projector: ${text.slice(0, 200)}`);
     }
     if (!res.ok) throw new Error(`Ollama ${path} failed with HTTP ${res.status}: ${text.slice(0, 500)}`);
     return JSON.parse(text);

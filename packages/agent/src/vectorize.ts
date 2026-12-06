@@ -13,9 +13,9 @@ export interface UsvgModel {
 
 export const USVG_DEFAULT_MODEL = "hf.co/Pragmaticl/Unlimited-SVG-GGUF:Q8_0";
 
-export const USVG_MODELS: Readonly<Record<string, UsvgModel>> = {
-  [USVG_DEFAULT_MODEL]: { digest: "0a23981b32bedc7f47497bd835c8d6a5f0c6cc3d3a56d030aa2aa14783631a05", promptTokens: 1060 },
-};
+export const USVG_MODELS: Readonly<Record<string, Readonly<UsvgModel>>> = Object.freeze({
+  [USVG_DEFAULT_MODEL]: Object.freeze({ digest: "0a23981b32bedc7f47497bd835c8d6a5f0c6cc3d3a56d030aa2aa14783631a05", promptTokens: 1060 }),
+});
 
 // As OLLAMA_OPTIONS and the prompt in experiments/stage4/unlimited_svg.py.
 export const USVG_PROMPT = " SVG:";
@@ -23,8 +23,9 @@ export const USVG_OPTIONS: ModelOptions = { temperature: 0, num_ctx: 32768, num_
 
 const DOCS = "See docs/UNLIMITED_SVG.md.";
 const FALLBACK = "Nothing was imported; use direct reconstruction instead.";
+const MAX_DETAIL = 400;
 
-export type VectorRuntimeStatus = "ok" | "unreachable" | "unknown-model" | "missing" | "wrong-digest" | "unsupported" | "tiled" | "mismatch";
+export type VectorRuntimeStatus = "ok" | "unreachable" | "unknown-model" | "missing" | "wrong-digest" | "unsupported" | "failed" | "tiled" | "mismatch";
 
 export interface VectorRuntimeCheck {
   status: VectorRuntimeStatus;
@@ -47,6 +48,10 @@ export interface VectorizeResult {
   stats: Omit<GenerateResult, "response"> & { vet: SvgVetStats };
 }
 
+// Model and runtime text ends up in CLI, MCP and agent context: bound it.
+const clip = (s: string) => (s.length > MAX_DETAIL ? `${s.slice(0, MAX_DETAIL)}...` : s);
+const messageOf = (err: unknown) => clip(err instanceof Error ? err.message : String(err));
+
 function toBase64(bytes: Uint8Array): string {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -61,7 +66,12 @@ function probeImage(): RgbaImage {
 
 async function generate(client: VectorClient, model: string, image: RgbaImage, num_predict: number, { encodePng, signal }: VectorizeOptions) {
   const png = toBase64(await encodePng(image));
-  return client.generate({ model, prompt: USVG_PROMPT, images: [png], options: { ...USVG_OPTIONS, num_predict } }, signal);
+  try {
+    return await client.generate({ model, prompt: USVG_PROMPT, images: [png], options: { ...USVG_OPTIONS, num_predict } }, signal);
+  } catch (err) {
+    if (err instanceof ProjectorLoadError) throw new ProjectorLoadError(`${messageOf(err)} Unlimited-SVG needs the patched runtime. ${DOCS}`);
+    throw err;
+  }
 }
 
 function tokenStatus(got: number | undefined, want: number): "ok" | "tiled" | "mismatch" {
@@ -72,54 +82,69 @@ function tokenStatus(got: number | undefined, want: number): "ok" | "tiled" | "m
 const tokenMessage = (got: number | undefined, want: number) =>
   `The runtime fed the model ${got ?? "an unknown number of"} prompt tokens, not the single 2048 view's ${want}: it tiles the image or preprocesses it differently, so geometry would be wrong. Serve the patched runtime. ${DOCS}`;
 
-async function modelCheck(client: VectorClient, model: string): Promise<VectorRuntimeCheck & { expected?: UsvgModel }> {
+type ModelCheck = VectorRuntimeCheck & { expected?: UsvgModel };
+
+async function modelCheck(client: VectorClient, model: string, signal?: AbortSignal): Promise<ModelCheck> {
   const expected = Object.hasOwn(USVG_MODELS, model) ? USVG_MODELS[model] : undefined;
-  if (!expected) return { status: "unknown-model", message: `"${model}" is not a verified Unlimited-SVG model; verified: ${Object.keys(USVG_MODELS).join(", ")}. ${DOCS}` };
-  const tag = (await client.tags()).find((t) => t.name === model);
+  if (!expected) return { status: "unknown-model", message: `"${clip(model)}" is not a verified Unlimited-SVG model; verified: ${Object.keys(USVG_MODELS).join(", ")}. ${DOCS}` };
+  const tag = (await client.tags(signal)).find((t) => t.name === model);
   if (!tag) return { status: "missing", message: `"${model}" is not installed in this Ollama. Pull it into the patched runtime's store. ${DOCS}`, expected };
   if (tag.digest !== expected.digest) {
-    return { status: "wrong-digest", digest: tag.digest, expected, message: `"${model}" has digest ${tag.digest}, not the verified ${expected.digest}. ${DOCS}` };
+    const digest = clip(tag.digest);
+    return { status: "wrong-digest", digest, expected, message: `"${model}" has digest ${digest}, not the verified ${expected.digest}. ${DOCS}` };
   }
   return { status: "ok", digest: tag.digest, expected, message: "" };
 }
 
 export async function checkVectorRuntime(client: VectorClient, model: string, opts: VectorizeOptions): Promise<VectorRuntimeCheck> {
   let version: string;
+  let check: ModelCheck;
   try {
-    version = await client.version();
+    version = await client.version(opts.signal);
+    check = await modelCheck(client, model, opts.signal);
   } catch (err) {
-    return { status: "unreachable", message: err instanceof Error ? err.message : String(err) };
+    if (opts.signal?.aborted) throw err;
+    return { status: "unreachable", message: messageOf(err) };
   }
-  const { expected, ...check } = await modelCheck(client, model);
-  if (check.status !== "ok" || !expected) return { ...check, version };
+  const { expected, ...found } = check;
+  if (found.status !== "ok" || !expected) return { ...found, version };
   let res: GenerateResult;
   try {
     res = await generate(client, model, probeImage(), 1, opts);
   } catch (err) {
-    if (err instanceof ProjectorLoadError) return { ...check, version, status: "unsupported", message: err.message };
-    throw err;
+    if (opts.signal?.aborted) throw err;
+    return { ...found, version, status: err instanceof ProjectorLoadError ? "unsupported" : "failed", message: messageOf(err) };
   }
   const status = tokenStatus(res.promptTokens, expected.promptTokens);
   const message = status === "ok" ? `Single 2048 view (${res.promptTokens} prompt tokens).` : tokenMessage(res.promptTokens, expected.promptTokens);
-  return { ...check, version, status, message, promptTokens: res.promptTokens, expectedTokens: expected.promptTokens };
+  return { ...found, version, status, message, promptTokens: res.promptTokens, expectedTokens: expected.promptTokens };
 }
 
 function vetted(svg: string, what: string): SvgVetStats {
   const vet = vetSvg(svg);
-  if (!vet.ok) throw new Error(`The model's ${what} was rejected: ${vet.errors.join("; ")}. ${FALLBACK}`);
+  if (!vet.ok) throw new Error(`The model's ${what} was rejected: ${clip(vet.errors.join("; "))}.`);
   return vet.stats;
 }
 
-export async function vectorizeReference(client: VectorClient, model: string, rgba: RgbaImage, opts: VectorizeOptions): Promise<VectorizeResult> {
-  const { expected, ...check } = await modelCheck(client, model);
-  if (check.status !== "ok" || !expected) throw new Error(`${check.message} ${FALLBACK}`);
+async function vectorize(client: VectorClient, model: string, rgba: RgbaImage, opts: VectorizeOptions): Promise<VectorizeResult> {
+  const { expected, ...check } = await modelCheck(client, model, opts.signal);
+  if (check.status !== "ok" || !expected) throw new Error(check.message);
   const { image, prep } = prepareUnlimitedSvg(rgba);
   const { response, ...stats } = await generate(client, model, image, USVG_OPTIONS.num_predict, opts);
-  if (stats.doneReason === "length") throw new Error(`The model's SVG was cut off at ${USVG_OPTIONS.num_predict} tokens. ${FALLBACK}`);
-  if (stats.promptTokens !== expected.promptTokens) throw new Error(`${tokenMessage(stats.promptTokens, expected.promptTokens)} ${FALLBACK}`);
+  if (stats.doneReason === "length") throw new Error(`The model's SVG was cut off at ${USVG_OPTIONS.num_predict} tokens.`);
+  if (stats.promptTokens !== expected.promptTokens) throw new Error(tokenMessage(stats.promptTokens, expected.promptTokens));
   const raw = extractSvg(response);
-  if (!raw) throw new Error(`The model's reply has no complete <svg> element. ${FALLBACK}`);
+  if (!raw) throw new Error("The model's reply has no complete <svg> element.");
   vetted(raw, "SVG");
   const { svg, viewBox } = sanitizeSvg(raw, prep);
   return { svg, viewBox, prep, stats: { ...stats, vet: vetted(svg, "sanitized SVG") } };
+}
+
+export async function vectorizeReference(client: VectorClient, model: string, rgba: RgbaImage, opts: VectorizeOptions): Promise<VectorizeResult> {
+  try {
+    return await vectorize(client, model, rgba, opts);
+  } catch (err) {
+    if (opts.signal?.aborted) throw err;
+    throw new Error(`${messageOf(err)} ${FALLBACK}`, { cause: err });
+  }
 }
