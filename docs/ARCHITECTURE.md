@@ -16,6 +16,7 @@ so every surface drives the same document through the same validated commands.
 | `geometry.ts`, `props.ts`, `color.ts` | Path math, dotted property paths (`transform.x`), colour parsing. |
 | `render.ts` | Renderer over a Canvas2D subset, plus SVG export. |
 | `svg-import.ts`, `lottie.ts`, `embed.ts` | SVG import, Lottie export, self-contained HTML player page. |
+| `svg-sanitize.ts` | Model SVG output to importable SVG: `extractSvg` takes the first complete `<svg>` element, `sanitizeSvg` vets it, drops metadata and foreign namespaces, and crops the viewBox back to the source using the preprocessing record `Prep`. |
 | `guide.ts` | `GUIDE`, the primer agents read via `anima_guide` / `anima guide`, also part of the prompt agent's system prompt. |
 
 `PRODUCT_NAME` lives in `index.ts`.

@@ -94,7 +94,7 @@ EXIF orientation, so fixtures must be stored upright.
 | `input-2048.png` | Unlimited-SVG only: the padded image the model saw. |
 | `output.txt` | Unlimited-SVG only: the model's text, untouched. `output-warm.txt` if the warm Ollama answer differed. |
 | `raw.svg` | Tracer output, or the first complete `<svg>...</svg>` in `output.txt`. |
-| `sanitized.svg` | Vetted and re-serialized by [`sanitize.ts`](sanitize.ts), viewBox cropped back to the source. |
+| `sanitized.svg` | Vetted and re-serialized by [`svg-sanitize.ts`](../../packages/core/src/svg-sanitize.ts), viewBox cropped back to the source. |
 | `svg-render.png` | `sanitized.svg` rendered by resvg at the source size on white. |
 | `imported.anima`, `import-render.png` | `import.svg` into an artboard of the source size (fitted and centred), rendered by RaveAnima. |
 | `compare.png` | Reference, svg render, import render side by side. |
