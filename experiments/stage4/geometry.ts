@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -8,7 +8,7 @@ import { z } from "zod";
 import { createEditor, vetSvg, type GroupNode, type SvgVetResult } from "@raveanima/core";
 import { writeDocument } from "../../packages/headless/src/io.js";
 import { renderPng } from "../../packages/headless/src/render.js";
-import { identityPrep, sanitizeSvg, type Prep } from "./sanitize.js";
+import { identityPrep, Prep, sanitizeSvg } from "./sanitize.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const PYTHON = join(HERE, ".venv/bin/python");
@@ -50,13 +50,15 @@ const Args = z.object({
 });
 type Args = z.infer<typeof Args>;
 
-interface PipelineRun {
-  prep: Prep;
-  settings: Record<string, unknown>;
-  versions: Record<string, string>;
-  toolMs: number;
-  stats?: Record<string, unknown>;
-}
+const PipelineRun = z.object({
+  prep: Prep,
+  settings: z.record(z.string(), z.unknown()),
+  versions: z.record(z.string(), z.string()),
+  toolMs: z.number(),
+  stats: z.record(z.string(), z.unknown()).optional(),
+  complete: z.boolean().default(true),
+});
+type PipelineRun = z.infer<typeof PipelineRun>;
 
 type Pipeline = (args: Args, ref: Image, out: string) => PipelineRun;
 
@@ -71,13 +73,16 @@ const pipelines: Record<Args["pipeline"], Pipeline> = {
   vtracer: (args, ref, out) => {
     const settings = { ...VTRACER_DEFAULTS, ...args.vtracer };
     const r = python("trace", resolve(args.fixture), join(out, "raw.svg"), JSON.stringify(settings));
-    return { prep: identityPrep(ref.width, ref.height), settings, versions: { vtracer: String(r.vtracer) }, toolMs: Math.round(Number(r.ms)) };
+    return { prep: identityPrep(ref.width, ref.height), settings, versions: { vtracer: String(r.vtracer) }, toolMs: Math.round(Number(r.ms)), complete: true };
   },
   "unlimited-svg": (args, _ref, out) => {
     const model = args["usvg-model"];
     if (args.runtime === "transformers" && !model) throw new Error("--usvg-model (or USVG_MODEL) must name the model snapshot");
     const runtimeArgs = args.runtime === "transformers" ? [resolve(model!)] : [];
-    return runPython(args["usvg-python"], "unlimited_svg.py", [args.runtime, ...runtimeArgs, resolve(args.fixture), out]) as unknown as PipelineRun;
+    const r = runPython(args["usvg-python"], "unlimited_svg.py", [args.runtime, ...runtimeArgs, resolve(args.fixture), out]);
+    const res = PipelineRun.safeParse(r);
+    if (!res.success) throw new Error(`unlimited_svg.py returned an unexpected result: ${res.error.message}`);
+    return res.data;
   },
 };
 
@@ -138,6 +143,7 @@ async function main(): Promise<void> {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const name = args.pipeline === "unlimited-svg" ? `${args.pipeline}-${args.runtime}` : args.pipeline;
   const out = resolve(args.out ?? join(HERE, "out", `${name}-${basename(args.fixture, extname(args.fixture))}-${stamp}`));
+  if (existsSync(out) && readdirSync(out).length) throw new Error(`--out ${out} is not empty`);
   mkdirSync(out, { recursive: true });
   const file = (name: string) => join(out, name);
   const ref = await loadImage(readFileSync(args.fixture));
@@ -158,9 +164,9 @@ async function main(): Promise<void> {
   timingsMs.tool = run.toolMs;
   metrics.versions = run.versions;
   metrics.stats = run.stats;
-  if (!existsSync(file("raw.svg"))) {
+  if (!run.complete || !existsSync(file("raw.svg"))) {
     save();
-    throw new Error("no complete <svg> in the model output, see output.txt");
+    throw new Error("no complete, untruncated <svg> in the model output, see output.txt");
   }
 
   const raw = readFileSync(file("raw.svg"), "utf8");
