@@ -12,6 +12,7 @@ so every surface drives the same document through the same validated commands.
 | `commands.ts`, `commands-edit.ts`, `commands-sm.ts`, `commands-camera.ts` | Every command, with zod params. Registered together in `index.ts`. `camera.setup` keeps the scene in one top-level group marked by `doc.camera`; pan and zoom are that group's transform tracks. |
 | `animation.ts`, `easing.ts` | Keyframe evaluation and looping. `evaluate` gives motion values; `evaluateFrame` (and the state machine runtime) samples drawings at the `doc.style` cadence, with the camera group's tracks kept smooth. |
 | `style.ts`, `boil.ts`, `commands-style.ts` | `doc.style` (`style.set`): cadence, tone and line boil definitions. `toned` recolours an evaluated document and `boiled` redraws its outlines keyed by the drawing frame `applyDrawing` tags it with (in a WeakMap, off the document); `renderDocument` and `exportSvg` apply both, boil first, so hit-testing never sees them; `lottie.ts` the tone plus hold keys. The stored scene is never changed. |
+| `paint-roles.ts` | Ink drawing styles (`InkStyle`, [spec](INK_STYLE_EXPERIMENTS.md#conditional-ui-switch-if-prompt-only-is-unreliable)): finite swatches (`INK_SWATCHES`, accent and its derived darker variant from `inkPalette`) and `checkPaintRoles`, which checks every sampled frame as drawn (cadence holds, key midpoints, the tone) against each paint role. Query command `style.checkPaints`. |
 | `statemachine.ts` | State machine runtime. |
 | `geometry.ts`, `props.ts`, `color.ts` | Path math, dotted property paths (`transform.x`), colour parsing. |
 | `render.ts` | Renderer over a Canvas2D subset, plus SVG export. |
@@ -35,7 +36,9 @@ apply with rollback, scene checks (`checks.ts`) and correction retries in `sessi
 [experiments/stage0/README.md](../experiments/stage0/README.md), its CLI harness. An optional `scope` (node ids,
 expanded to their descendants when the step starts; `scope.ts`) is named in the request, and a plan that deletes,
 reparents, restacks, edits or changes a track of any other existing node is rolled back and corrected; unlike a
-scene check it is never kept on the last attempt. New nodes are allowed anywhere.
+scene check it is never kept on the last attempt. New nodes are allowed anywhere. An optional `inkStyle`
+(`ink-style.ts`) sends the style's paint contract with the request and rolls back a plan that adds paint-role
+issues, with one repair and then a clear failure ([Ink style](../experiments/stage0/README.md#ink-style)).
 
 `usvg-prep.ts`: `prepareUnlimitedSvg` turns decoded RGBA into the [Unlimited-SVG](UNLIMITED_SVG.md) model input
 (2048 x 2048, grey padded) and its `Prep`, byte-identical to `prepare` in

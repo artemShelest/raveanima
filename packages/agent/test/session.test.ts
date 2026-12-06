@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { runStep, type ChatClient, type SessionConfig } from "../src/index.js";
+import type { InkStyle } from "@raveanima/core";
+import { runStep, type ChatClient, type ChatRequest, type SessionConfig } from "../src/index.js";
 import { newEditor, rect, snapshot } from "./scene.js";
 
 const cfg: SessionConfig = { model: "m", think: false, attempts: 3, checks: true, options: { temperature: 0, seed: 1, num_ctx: 16384, num_predict: 512 } };
@@ -41,6 +42,28 @@ describe("runStep", () => {
     expect(outcome.attempts).toHaveLength(cfg.attempts);
     expect(outcome.attempts.at(-1)?.outOfScope?.map((v) => v.name)).toEqual([outside]);
     expect(snapshot(ed)).toEqual(before);
+  });
+
+  const eye = (fill: string | null) => reply({ command: "node.add", ref: "eye", params: { type: "rect", props: { name: "Eye", width: 20, height: 20, transform: { x: 200, y: 150 }, fill, stroke: { paint: "#202020", width: 3 } } } });
+
+  it.each<[string, InkStyle, ReturnType<typeof reply>[], number, boolean]>([
+    ["auto applies an ink fill unchecked", "auto", [eye("#202020")], 1, true],
+    ["strokes applies the repaired plan after one repair", "strokes", [eye("#202020"), eye(null)], 2, true],
+    ["strokes fails, scene unchanged, when the one repair is still off-style", "strokes", [eye("#202020"), eye("#707070"), eye(null)], 2, false],
+  ])("%s; an existing off-style node is not the plan's fault", async (_, inkStyle, replies, calls, applied) => {
+    const ed = newEditor();
+    ed.execute("node.add", { type: "rect", props: { name: "Sun" } });
+    const before = snapshot(ed);
+    const sent: ChatRequest[] = [];
+    const client: ChatClient = { chat: async (req) => (sent.push(req), replies.shift()!) };
+    const outcome = await runStep(client, ed, { ...cfg, inkStyle }, "sys", "draw an eye");
+    expect(sent).toHaveLength(calls);
+    expect(sent[0]!.messages[1]!.content.includes("Paint contract")).toBe(inkStyle !== "auto");
+    expect(outcome.applied !== undefined).toBe(applied);
+    if (calls > 1) expect(sent[1]!.messages.at(-1)!.content).toContain('"Eye" (your ref "eye"): fill #202020; a fill must be none');
+    if (applied) return;
+    expect(snapshot(ed)).toEqual(before);
+    expect(outcome.attempts.at(-1)!.paintIssues).toMatchObject([{ name: "Eye", role: "fill", paint: "#707070" }]);
   });
 
   it.each([

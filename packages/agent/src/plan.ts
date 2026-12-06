@@ -37,7 +37,7 @@ export const PLAN_FORMAT = {
 
 export class PlanError extends Error {
   constructor(
-    readonly stage: "parse" | "validate" | "execute" | "check" | "scope",
+    readonly stage: "parse" | "validate" | "execute" | "check" | "scope" | "style",
     message: string,
     readonly stepIndex?: number,
     readonly command?: string,
@@ -121,13 +121,13 @@ function runSteps(ed: Editor, plan: Plan, historyKey: string, applied: AppliedSt
 }
 
 // `accept` runs after every step succeeded; a PlanError it throws rolls the plan back like a failed step.
-export function applyPlan(ed: Editor, plan: Plan, historyKey: string, accept?: (before: AnimaDocument) => void): { applied: AppliedStep[]; error?: PlanError } {
+export function applyPlan(ed: Editor, plan: Plan, historyKey: string, accept?: (before: AnimaDocument, applied: AppliedStep[]) => void): { applied: AppliedStep[]; error?: PlanError } {
   const before = { doc: clone(ed.doc), selection: [...ed.state.selection], history: ed.history() };
   const applied: AppliedStep[] = [];
   try {
     ed.atomic(() => {
       runSteps(ed, plan, historyKey, applied);
-      accept?.(before.doc);
+      accept?.(before.doc, applied);
     });
     return { applied };
   } catch (err) {

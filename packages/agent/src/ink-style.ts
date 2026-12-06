@@ -1,0 +1,66 @@
+import { checkPaintRoles, INK_MODES, inkPalette, paintIssueKey, roleSwatches, type AnimaDocument, type Color, type InkMode, type InkPalette, type InkStyle, type PaintIssue } from "@raveanima/core";
+import type { AppliedStep } from "./plan.js";
+
+export interface InkCheck {
+  mode: InkMode;
+  palette: InkPalette;
+  accent: Color;
+  /** Issues the document had before the step: existing artwork is the user's, never the plan's fault. */
+  baseline: ReadonlySet<string>;
+}
+
+export function inkCheck(doc: AnimaDocument, style: InkStyle | undefined, accent?: Color): InkCheck | undefined {
+  if (!style || style === "auto") return undefined;
+  const palette = inkPalette(accent);
+  const baseline = new Set(checkPaintRoles(doc, style, { accent: palette.accent[0] }).issues.map(paintIssueKey));
+  return { mode: style, palette, accent: palette.accent[0]!, baseline };
+}
+
+/** The explicit contract of Experiment B's arm 2, plus roles (ink never fills) and existing paints left alone. */
+export function styleContract(mode: InkMode, palette: InkPalette): string {
+  const m = INK_MODES[mode];
+  const ink = palette.ink[0];
+  const colours = [`ink ${ink}`, ...(m.neutral ? [`neutral greys ${palette.neutral.join(" and ")}`] : []), ...(m.accent ? [`accents ${palette.accent.join(" and ")}`] : [])].join(", ");
+  const greys = palette.neutral.join("/");
+  const accents = palette.accent.join("/");
+  const fills =
+    m.neutral && m.accent ? `Fills: flat greys ${greys} for shading and the accents ${accents} on a few selected regions.`
+    : m.neutral ? `Fills: flat greys ${greys} for shading.`
+    : m.accent ? `Fills: only the accents ${accents}, on a few selected regions.`
+    : "Fills: none.";
+  return (
+    `Paint contract (mandatory): the only colours allowed anywhere (fills, strokes, keyframed colours) are ${colours}. ` +
+    `Every stroke and text uses ink ${ink}; ink is never a fill. ${fills} Every other shape and every open path sets "fill": null. ` +
+    "No other colours, no white fills, no gradients, no opacity below 1, no blur or shadow. Set the paints on the nodes themselves, not with style.set. " +
+    "Build editable vector nodes (groups, shapes, paths). Do not repaint existing nodes the request does not mention."
+  );
+}
+
+export function newPaintIssues(ink: InkCheck, doc: AnimaDocument): PaintIssue[] {
+  return checkPaintRoles(doc, ink.mode, { accent: ink.accent }).issues.filter((i) => !ink.baseline.has(paintIssueKey(i)));
+}
+
+function allowedText(i: PaintIssue, ink: InkCheck): string {
+  const swatches = roleSwatches(ink.mode, i.role, ink.palette);
+  if (i.role === "background") return `the artboard must draw as paper ${swatches.join("")}`;
+  if (i.role === "effect") return "no blur or shadow is allowed";
+  if (i.role === "opacity") return "opacity must be 1";
+  if (i.role === "image") return "images are not allowed";
+  const opaque = i.kind === "gradient" ? "one flat colour, " : i.kind === "alpha" ? "opaque, " : "";
+  if (!swatches.length) return `a ${i.role} must be none ("${i.role}": null)`;
+  const options = i.role === "text" ? swatches : [...swatches, "none"];
+  return `a ${i.role} must be ${opaque}${options.length > 1 ? `${options.slice(0, -1).join(", ")} or ${options.at(-1)}` : options[0]}`;
+}
+
+const NAMES_THE_ROLE = new Set<PaintIssue["role"]>(["fill", "stroke", "text", "background"]);
+
+export function paintIssuesMessage(issues: PaintIssue[], ink: InkCheck, applied: AppliedStep[]): string {
+  const refs = new Map(applied.flatMap((s) => (s.id && s.ref ? [[s.id, s.ref] as const] : [])));
+  const line = (i: PaintIssue) => {
+    const who = i.nodeId ? `${i.nodeId} ${JSON.stringify(i.name)}${refs.has(i.nodeId) ? ` (your ref "${refs.get(i.nodeId)}")` : ""}` : "artboard";
+    const at = i.at === "t=0" ? "" : ` at ${i.at}`;
+    return `- ${who}: ${NAMES_THE_ROLE.has(i.role) ? `${i.role} ` : ""}${i.paint}${at}; ${allowedText(i, ink)}`;
+  };
+  const toned = issues.some((i) => i.at.includes("rendered in tone")) ? "\nA style.set tone repaints every colour; do not set one." : "";
+  return `The plan ran, but it breaks the ${ink.mode} paint contract:\n${issues.map(line).join("\n")}${toned}\nFix these paints in the steps that set them and keep everything else.`;
+}

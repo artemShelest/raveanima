@@ -1,6 +1,7 @@
-import type { AnimaDocument, Editor } from "@raveanima/core";
+import type { AnimaDocument, Color, Editor, InkStyle, PaintIssue } from "@raveanima/core";
 import { issuesMessage, sceneIssues, type CheckIssue } from "./checks.js";
 import { correctionMessage, userMessage } from "./context.js";
+import { inkCheck, newPaintIssues, paintIssuesMessage, styleContract, type InkCheck } from "./ink-style.js";
 import type { ChatMessage, ChatResult, ModelOptions, OllamaClient } from "./ollama.js";
 import { applyPlan, parsePlan, PlanError, PLAN_FORMAT, type AppliedStep, type Plan } from "./plan.js";
 import { expandScope, scopeMessage, scopeViolations, type ScopeViolation } from "./scope.js";
@@ -15,6 +16,9 @@ export interface SessionConfig {
   options: ModelOptions;
   // Expanded to descendants when the step starts; every other existing node must stay untouched.
   scope?: string[];
+  // Not auto: the paint contract goes with the prompt; a plan adding paint issues gets one repair, then fails.
+  inkStyle?: InkStyle;
+  accent?: Color;
   previewPng?: (doc: AnimaDocument, time: number) => Promise<string>;
 }
 
@@ -40,6 +44,7 @@ export interface AttemptTrace {
   checks?: CheckIssue[];
   checksSkipped?: string;
   outOfScope?: ScopeViolation[];
+  paintIssues?: PaintIssue[];
   error?: { stage: PlanError["stage"]; message: string; stepIndex?: number; command?: string };
 }
 
@@ -67,7 +72,8 @@ const CONTEXT_MARGIN = 0.95;
 export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig, system: string, prompt: string, { signal, onAttempt }: StepHooks = {}): Promise<StepOutcome> {
   const expanded = cfg.scope?.length ? expandScope(ed.doc, cfg.scope) : [];
   const scope = expanded.length ? expanded : undefined;
-  const context = userMessage(ed, prompt, scope);
+  const ink = inkCheck(ed.doc, cfg.inkStyle, cfg.accent);
+  const context = userMessage(ed, prompt, scope, ink && styleContract(ink.mode, ink.palette));
   const images = cfg.previewPng ? [await cfg.previewPng(ed.doc, ed.state.time)] : undefined;
   let messages: ChatMessage[] = [
     { role: "system", content: system },
@@ -75,7 +81,9 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
   ];
   const attempts: AttemptTrace[] = [];
   const cancelled = (): StepOutcome => ({ context, attempts, cancelled: true });
-  for (let n = 1; n <= cfg.attempts; n++) {
+  let limit = cfg.attempts;
+  let repaired = false;
+  for (let n = 1; n <= limit; n++) {
     if (signal?.aborted) return cancelled();
     let reply: ChatResult;
     try {
@@ -86,11 +94,16 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
     }
     if (signal?.aborted) return cancelled();
     const nearContextLimit = (reply.promptTokens ?? 0) + (reply.evalTokens ?? 0) >= cfg.options.num_ctx * CONTEXT_MARGIN;
-    const checks: CheckMode = !cfg.checks ? "off" : n < cfg.attempts ? "reject" : "warn";
-    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope), nearContextLimit };
+    const checks: CheckMode = !cfg.checks ? "off" : n < limit ? "reject" : "warn";
+    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope, ink), nearContextLimit };
     attempts.push(attempt);
     onAttempt?.(attempt);
     if (!attempt.error) return { context, attempts, applied: attempt.applied, ...(attempt.checks?.length ? { checkWarnings: attempt.checks } : {}) };
+    if (attempt.error.stage === "style") {
+      if (repaired) return { context, attempts };
+      repaired = true;
+      limit = Math.max(limit, n + 1);
+    }
     messages = [...messages, { role: "assistant", content: echoed(reply) }, { role: "user", content: correctionMessage(attempt.error.message) }];
   }
   return { context, attempts };
@@ -109,10 +122,10 @@ function echoed(reply: ChatResult): string {
 }
 
 // The last attempt keeps a plan that fails only the scene checks, so a step is not lost over a check. A scope
-// violation is never kept: that is the guarantee a selection gives the user.
+// violation or a paint issue is never kept: those are the guarantees a selection and an ink style give the user.
 type CheckMode = "off" | "reject" | "warn";
 
-function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[]): Omit<AttemptTrace, "nearContextLimit"> {
+function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[], ink?: InkCheck): Omit<AttemptTrace, "nearContextLimit"> {
   const { content: raw, ...meta } = reply;
   const base = { attempt, raw, ...meta };
   let plan: Plan;
@@ -123,13 +136,25 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     const cutOff = wasCutOff(reply) ? "The reply was cut off before the JSON ended; use fewer, simpler steps. " : "";
     return { ...base, applied: [], error: { stage: e.stage, message: cutOff + e.message } };
   }
-  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[] } = {};
-  const accept = (before: AnimaDocument) => {
+  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[] } = {};
+  const accept = (before: AnimaDocument, applied: AppliedStep[]) => {
     if (scope) {
       const outOfScope = scopeViolations(before, ed.doc, scope);
       if (outOfScope.length) {
         checked.outOfScope = outOfScope;
         throw new PlanError("scope", scopeMessage(outOfScope, before, scope));
+      }
+    }
+    if (ink) {
+      let issues: PaintIssue[];
+      try {
+        issues = newPaintIssues(ink, ed.doc);
+      } catch (err) {
+        throw new PlanError("style", `The paint check could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      if (issues.length) {
+        checked.paintIssues = issues;
+        throw new PlanError("style", paintIssuesMessage(issues, ink, applied));
       }
     }
     if (checks === "off") return;
@@ -141,7 +166,7 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     }
     if (checked.checks.length && checks === "reject") throw new PlanError("check", issuesMessage(checked.checks, ed.doc));
   };
-  const { applied, error } = applyPlan(ed, plan, historyKey, checks === "off" && !scope ? undefined : accept);
+  const { applied, error } = applyPlan(ed, plan, historyKey, checks === "off" && !scope && !ink ? undefined : accept);
   if (!error) return { ...base, plan, applied, ...checked };
   return { ...base, plan, applied, ...checked, error: { stage: error.stage, message: error.message, stepIndex: error.stepIndex, command: error.command } };
 }
