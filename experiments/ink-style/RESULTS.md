@@ -315,7 +315,7 @@ and options as above; sampling as in the first runs (run 1 temperature 0, seed 4
 seeds 1 and 2). Source of every number in this section: robot and street cases ran on `9baa7eb`, walker cases on
 `d497344` (the commits differ only in the ink gaps and their message; the walker's kept documents have no gap under
 either), all scored with the `check.ts` of `3217dfa`. At both commits every ink gap was a hard failure after one
-repair; between `9baa7eb` and the final check (`06f9a8b`) `packages/` changes only in `ink-gaps.ts` and `session.ts`, so the system
+repair; between `9baa7eb` and the final check (`4917d1f`) the package sources change only in `ink-gaps.ts` and `session.ts`, so the system
 prompt (15 804 chars) and the prompts (4 589 to 9 715 tokens) are unchanged, and [Under the final
 check](#under-the-final-check) says what it changes.
 
@@ -410,7 +410,9 @@ The final check makes `unseen` an estimate kept with a warning after its repair,
 paint issues hard, and counts a node the camera group frames out as shown ([Ink style](../stage0/README.md#ink-style)).
 `run.ts --replay` feeds each prompt's saved replies, rejected ones included, to the current `runStep` from the scene
 the prompt started from and lists every prompt whose outcome changes, marking those that would need a reply the run
-does not have. On the after-fixes arm 1 and 2 traces (no ink check) all 72 prompts replay to their recorded outcome.
+does not have. On the traces of [After agent fixes](#after-agent-fixes) (arms 1 and 2, no ink check, gitignored
+`out/after-fixes`), `run.ts --model - --replay --out experiments/ink-style/out/after-fixes` at `698e426` replays all 72
+prompts to their recorded outcome.
 
 These runs' raw replies cannot be replayed: they were in the gitignored `out/product` of a worktree since removed,
 and only the per-case summary rows survive. From the plans described above:
