@@ -4,7 +4,7 @@ import { apply, drawnNodes, evaluateFrame, nodeContours, paintShows, trimContour
 import { readDocument } from "../../packages/headless/src/io.js";
 import { canDraw, shownBox, subtree, type Leaf } from "./leaves.js";
 
-// Usage: npx tsx experiments/ink-style/composition.ts <out dir>. Judges each initial frame at t = 0, camera applied.
+// Usage: npx tsx experiments/ink-style/composition.ts <out dir>. Judges each initial document, camera applied.
 // A far leaf "crosses" a near leaf when the far leaf's outline (its trimmed contours, each cubic sampled at
 // SAMPLES points in artboard coords) enters the near leaf's shown box by the leaf rule of leaves.ts. Boxes, not
 // shapes: a line through a wheel box's corner counts though it misses the wheel.
@@ -73,14 +73,24 @@ function pairs(frame: AnimaDocument, far: Drawn[], near: Drawn[]) {
   });
 }
 
-function overlap(frame: AnimaDocument, back: ReadonlySet<string>, front: ReadonlySet<string>, labels: [string, string]): string {
-  if (!back.size) return `no ${labels[0]}`;
+// Over the clip, at WALK_SAMPLES even times: the walker crosses the tree mid-shot, not at t = 0.
+const WALK_SAMPLES = 25;
+
+function overlap(doc: AnimaDocument, back: RegExp, front: ReadonlySet<string>, labels: [string, string]): string {
+  const duration = doc.animations.find((a) => a.id === doc.activeAnimation)?.duration ?? 0;
+  const times = duration > 0 ? Array.from({ length: WALK_SAMPLES }, (_, i) => (duration * i) / (WALK_SAMPLES - 1)) : [0];
+  const found = times.map((t) => {
+    const frame = evaluateFrame(doc, t);
+    return pairs(frame, leaves(frame, named(frame, back)), leaves(frame, front));
+  });
+  if (!named(doc, back).size) return `no ${labels[0]}`;
   if (!front.size) return `no ${labels[1]}`;
-  const found = pairs(frame, leaves(frame, back), leaves(frame, front));
-  if (!found.length) return "apart";
-  const frontOnTop = found.filter((p) => p.near.order > p.far.order).length;
-  const on = frontOnTop === found.length ? `${labels[1]} on top` : frontOnTop === 0 ? `${labels[0]} on top` : "mixed";
-  return `overlap, ${on}`;
+  const hits = found.filter((f) => f.length);
+  if (!hits.length) return `apart at ${times.length}/${times.length}`;
+  const all = hits.flat();
+  const frontOnTop = all.filter((p) => p.near.order > p.far.order).length;
+  const on = frontOnTop === all.length ? `${labels[1]} on top` : frontOnTop === 0 ? `${labels[0]} on top` : "mixed";
+  return `overlap at ${hits.length}/${times.length}, ${on}`;
 }
 
 const filled = (n: Leaf) => n.type !== "text" && n.type !== "image" && n.type !== "path" ? paintShows(n.fill) : n.type === "path" && (n.closed || n.subpaths.some((s) => s.closed)) && paintShows(n.fill);
@@ -101,10 +111,10 @@ for (const name of readdirSync(out).sort()) {
   const dir = join(out, name);
   if (!existsSync(join(dir, "case.json")) || !existsSync(join(dir, "initial.anima"))) continue;
   const c = JSON.parse(readFileSync(join(dir, "case.json"), "utf8")) as { subject: string; selected?: { id: string } };
-  const frame = evaluateFrame(readDocument(join(dir, "initial.anima")), 0);
-  const subject = c.selected ? subtree(frame, c.selected.id) : new Set<string>();
-  if (c.subject === "walker") rows.push(`| ${name} | ${overlap(frame, named(frame, /branch/i), subject, ["branch", "person"])} |`);
-  else if (c.subject === "street") rows.push(`| ${name} | ${hiddenLines(frame, subject)} |`);
+  const doc = readDocument(join(dir, "initial.anima"));
+  const subject = c.selected ? subtree(doc, c.selected.id) : new Set<string>();
+  if (c.subject === "walker") rows.push(`| ${name} | ${overlap(doc, /branch/i, subject, ["branch", "person"])} | ${overlap(doc, /tree/i, subject, ["tree", "person"])} |`);
+  else if (c.subject === "street") rows.push(`| ${name} | ${hiddenLines(evaluateFrame(doc, 0), subject)} | |`);
 }
-const head = ["| case | walker: branch vs person; street: bicycle leaves painted over a building line that enters their box |", "|---|---|"];
+const head = ["| case | walker: branch vs person over the clip; street: bicycle leaves at t = 0 painted over a building line that enters their box | walker: tree (with its branch) vs person |", "|---|---|---|"];
 process.stdout.write([...head, ...rows].join("\n") + "\n");
