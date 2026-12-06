@@ -46,12 +46,15 @@ function pickModel(names: string[], saved: string | null): string | undefined {
   return names.includes(RECOMMENDED_MODEL) ? RECOMMENDED_MODEL : names[0];
 }
 
+const REJECTED_GAP = { empty: "the plan drew nothing visible", unseen: "nothing the plan added shows in the frame" } as const;
+
 function resultText({ result, ms, ink }: Finished): { text: string; error?: boolean } {
   switch (result.kind) {
     case "applied":
       return { text: `Applied ${result.commands} commands in ${seconds(ms)}. Undo reverts the whole prompt.` };
     case "rejected":
       if (result.paintIssues?.length) return { text: `Not applied after ${result.attempts} attempts: the plan kept painting outside ${INK_STYLE_LABELS[ink.style]}. Scene unchanged.`, error: true };
+      if (result.inkGap) return { text: `Not applied after ${result.attempts} attempts: ${REJECTED_GAP[result.inkGap]}. Scene unchanged.`, error: true };
       if (result.outOfScope)
         return { text: `Not applied after ${result.attempts} attempts: the model kept changing layers outside the selection (${result.outOfScope.map((v) => v.name).join(", ")}). Scene unchanged.`, error: true };
       return { text: `Rejected after ${result.attempts} attempts, scene unchanged: ${result.reason}`, error: true };

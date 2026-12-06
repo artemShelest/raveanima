@@ -88,6 +88,7 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
   const cancelled = (): StepOutcome => ({ context, attempts, cancelled: true });
   let limit = cfg.attempts;
   let repaired = false;
+  let gapNamed = false;
   for (let n = 1; n <= limit; n++) {
     if (signal?.aborted) return cancelled();
     let reply: ChatResult;
@@ -100,15 +101,17 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
     if (signal?.aborted) return cancelled();
     const nearContextLimit = (reply.promptTokens ?? 0) + (reply.evalTokens ?? 0) >= cfg.options.num_ctx * CONTEXT_MARGIN;
     const checks: CheckMode = !cfg.checks ? "off" : n < limit ? "reject" : "warn";
-    const gaps: CheckMode = repaired && !cfg.strictInkGaps ? "warn" : "reject";
+    const gaps: CheckMode = gapNamed && !cfg.strictInkGaps ? "warn" : "reject";
     const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope, ink && { ...ink, gaps }), nearContextLimit };
     attempts.push(attempt);
     onAttempt?.(attempt);
     if (!attempt.error)
       return { context, attempts, applied: attempt.applied, ...(attempt.checks?.length ? { checkWarnings: attempt.checks } : {}), ...(attempt.inkGaps?.length ? { inkWarnings: attempt.inkGaps } : {}) };
     if (attempt.error.stage === "style") {
-      if (repaired) return { context, attempts };
+      const namesGap = !!attempt.inkGaps?.length && !gapNamed;
+      if (repaired && !namesGap) return { context, attempts };
       repaired = true;
+      if (namesGap) gapNamed = true;
       limit = Math.max(limit, n + 2);
     }
     messages = [...messages, { role: "assistant", content: echoed(reply) }, { role: "user", content: correctionMessage(attempt.error.message) }];
@@ -128,9 +131,7 @@ function echoed(reply: ChatResult): string {
   return wasCutOff(reply) ? `(reply cut off after ${reply.evalTokens ?? "?"} tokens; omitted)` : reply.content;
 }
 
-// The last attempt keeps a plan that fails only the scene checks, and the style repair one whose ink gaps are not
-// inkGapHard, so a step is not lost over a check. A scope violation, a paint issue or a first drawing that cannot draw
-// is never kept: those are the guarantees a selection and an ink style give the user.
+// What is kept with a warning and what rolls back: experiments/stage0/README.md#apply-and-retry and #ink-style.
 type CheckMode = "off" | "reject" | "warn";
 
 const inkGapHard = (g: InkGap) => g.kind === "empty" && g.blankScene;

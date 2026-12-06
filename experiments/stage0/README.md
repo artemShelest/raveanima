@@ -98,15 +98,16 @@ outside its shape, or covered by another node (occlusion), counts as shown; blur
 ignored. The check is a heuristic for the repair, not a renderer.
 
 An `empty` addition on a scene that drew nothing before (`blankScene`, the first drawing) rolls the plan back; so do
-paint issues. Any other gap rolls the first plan back for the repair and is kept after it, on the step's
-`inkWarnings`, like a scene check on the last attempt. `SessionConfig.strictInkGaps` (the ink-style harness's
+paint issues. Any other gap rolls the plan back until the model has had one message naming a gap, and is kept
+after that, on the step's `inkWarnings`, like a scene check on the last attempt. `SessionConfig.strictInkGaps` (the ink-style harness's
 `--strict-ink-gaps`) treats every gap as a rollback. The repair names, per parent the new nodes went under, what is
 known: why they draw nothing, that they or their parent are hidden, that a clip mask box cuts them, or that they lie
 outside the artboard with their world box at t = 0. It keeps the parent: under a parent that is itself off the
 artboard it says so, and under one on it, it gives the artboard's span in the parent's local coordinates (all four
 corners; omitted for a singular matrix). It never suggests moving them to another group or changing the camera.
 Gaps and paint issues go in one message (`inkIssuesMessage`). Once per step, that repair gets its own attempt and one
-retry, even past `--attempts`; a second failure that is not kept ends the step with the scene unchanged. A check that
+retry, even past `--attempts`; a second failure that is not kept ends the step with the scene unchanged, except that
+a first gap after a paint-only repair still gets its own named repair. A check that
 throws is a `check` error, not a style failure. Nothing is ever recoloured automatically.
 
 ## Output
