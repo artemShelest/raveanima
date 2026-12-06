@@ -8,8 +8,8 @@ runtime. The default path stays stock Ollama
 
 Opt-in and experimental (owner, 2026-12-06). It exists as the Stage 4 harness
 ([experiments/stage4/README.md](../experiments/stage4/README.md)), as the vectorize pipeline and runtime self-test in
-`packages/agent` ([ARCHITECTURE](ARCHITECTURE.md#packagesagent-browser-safe-no-node-apis)), and as the CLI command and
-MCP tools below. Planned, in a later PR: a desktop toggle.
+`packages/agent` ([ARCHITECTURE](ARCHITECTURE.md#packagesagent-browser-safe-no-node-apis)), as the CLI command and
+MCP tools below, and as the desktop's Vectorize action ([Desktop](#desktop)).
 
 ## Setup
 
@@ -47,6 +47,25 @@ premultiplies, which changes semi-transparent colours but not their flattening o
 pairs identical). One deviation: Skia converts images tagged with a non-sRGB ICC profile (any format) or a PNG `gAMA`
 to sRGB, Pillow passes raw values, so the model sees such an image's colours as displayed (a wide-gamut profile on the
 cat: mean 7 levels apart). An untagged image and a PNG with an sRGB profile matched exactly.
+
+## Desktop
+
+The Prompt panel's settings button (sliders icon) holds the switch "Vectorize images" (off by default), the port
+(`127.0.0.1:11435` or `:11434`, the two the CSP allows), the verified model and "Check runtime", which runs the
+self-test and names its status in plain words; the settings live in `localStorage` (`anima.vectorize`). When on, an
+image layer embedded as base64 PNG, JPEG or WebP shows Vectorize in the inspector, with the limits, self-test, vetting
+and no fallback of [CLI and MCP](#cli-and-mcp). Cancel, or any scene edit while the run waits, applies nothing.
+
+Placement is the image's box, so the image and its groups must not be rotated, skewed or flipped. One undo step hides
+the image, renames it `<name> reference` and puts the `import.svg` group on its box, directly above it in the same
+parent (scaled vertically if the box is stretched). The image itself is the reference, unlike the CLI's bounded
+model's view: it is already in the document, at full quality, so nothing is added.
+
+The webview decodes with `createImageBitmap` (EXIF orientation, ICC to sRGB, as Skia; an `<img>` where the options
+are rejected), prepares the 2048 input in a module worker and encodes it with the canvas PNG encoder. In Chromium 157
+the cat's model input is RGB-identical to the headless one; on the patched runtime one desktop run returned a CLI
+run's geometry exactly, later runs differed by two nodes (render vs `cat.png` on white: 1.78 / 1.03 %, CLI
+1.79 / 1.05 %). WebKitGTK, Tauri's Linux webview, is not measured.
 
 ## Planned behaviour
 

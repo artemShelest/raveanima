@@ -276,3 +276,5 @@ select.sel:hover { border-color: var(--line2); }
 .prompt-msg.busy { color: var(--ink); font-variant-numeric: tabular-nums; }
 .prompt-msg.err { color: var(--accent); }
 .prompt-msg.warn { color: #b45309; }
+.h button.on { background: var(--bg2); color: var(--ink); }
+.usvg { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }

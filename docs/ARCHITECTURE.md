@@ -47,8 +47,10 @@ premultiplying decoder (Skia) changes semi-transparent colours, but not their fl
 model sees. `alphaFlatten` is set only when some pixel is not opaque. It enforces the input size limits.
 
 `vectorize.ts`: `vectorizeReference` runs the [Unlimited-SVG behaviour](UNLIMITED_SVG.md#planned-behaviour) from RGBA
-to a vetted, cropped and sanitized SVG and never touches an editor; `checkVectorRuntime` is the self-test. The caller
-injects the PNG encoder and places the result with `import.svg`.
+to a vetted, cropped and sanitized SVG and never touches an editor; `checkVectorRuntime` is the self-test and
+`requireVectorRuntime` throws unless it passes. The caller injects the PNG encoder (and optionally where
+`prepareUnlimitedSvg` runs) and places the result with `import.svg`. `usvg-input.ts` checks the byte, format and size
+limits from the image header, before decoding.
 
 ## `packages/player`
 
@@ -60,7 +62,11 @@ injects the PNG encoder and places the result with `import.svg`.
 - `src/canvas/Canvas.tsx`: tools, selection, handles, pen. `src/panels/*`: inspector, layers, timeline, state machine.
 - `src/platform.ts`: Tauri IPC and the bridge listener.
 - `src/prompt.ts`, `src/panels/Prompt.tsx`: the Prompt panel drives `@raveanima/agent` `runStep` on the live editor
-  and stops a run whose scene changed while the model was answering. The webview calls Ollama directly, so the CSP
-  `connect-src` in `src-tauri/tauri.conf.json` allows `http://127.0.0.1:11434` only.
+  and stops a run whose scene changed while the model was answering (`src/sceneGuard.ts`). The webview calls Ollama
+  directly, so the CSP `connect-src` in `src-tauri/tauri.conf.json` allows `http://127.0.0.1:11434` and, for the
+  patched [Unlimited-SVG](UNLIMITED_SVG.md#desktop) runtime, `http://127.0.0.1:11435` only.
+- `src/vectorize.ts`, `src/usvg-image.ts`, `src/usvg.worker.ts`, `src/panels/Vectorize.tsx`: the desktop
+  [Unlimited-SVG](UNLIMITED_SVG.md#desktop) path; the browser decoder and PNG encoder stand in for the headless Skia
+  ones, and `prepareUnlimitedSvg` runs in a module worker.
 - Rust `src-tauri/src/main.rs`: file IO, `video_start` / `video_frame` / `video_finish` piping frames to ffmpeg, and
   the agent bridge HTTP server on `127.0.0.1:47900`.
