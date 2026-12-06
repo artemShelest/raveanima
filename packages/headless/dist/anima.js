@@ -9777,8 +9777,7 @@ function interactions(doc, sm, inputs, layers, warn) {
       warn(`${what} not exported: dotLottie interactions target top-level layers only`);
       continue;
     }
-    const count = layers.filter((name) => name === node2.name).length;
-    if (!node2.visible || !count) {
+    if (!layers.nodes.has(node2.id)) {
       warn(`${what} not exported: the node is not exported as a layer`);
       continue;
     }
@@ -9787,7 +9786,11 @@ function interactions(doc, sm, inputs, layers, warn) {
       warn(`${what} not exported: no dotLottie action to ${l.action} the ${inputs.get(l.input)?.type ?? "missing"} input "${l.input}"`);
       continue;
     }
+    const count = layers.names.filter((name) => name === node2.name).length;
     if (count > 1) warn(`${count} layers are named "${node2.name}": dotlottie-web takes its pointer events from one of them only`);
+    const covering = coveredBy(doc, node2.id, layers.nodes);
+    if (covering.length)
+      warn(`"${node2.name}" is under layers whose boxes overlap it at rest (${covering.join(", ")}): dotlottie-web hit-tests layer boxes and gives it pointer events through them, RaveAnima only on its topmost shape`);
     const key = `${EVENTS[l.event]}\0${node2.name}`;
     const entry = out.get(key) ?? { type: EVENTS[l.event], layerName: node2.name, actions: [] };
     entry.actions.push(act);
@@ -9814,6 +9817,11 @@ function uniqueNames(states, warn) {
   );
   if (renamed.length) warn(`states renamed to unique names: ${renamed.join(", ")}`);
   return names;
+}
+function coveredBy(doc, id, exported) {
+  const box = nodeBounds(doc, id);
+  const overlaps = (b) => !!box && !!b && b.x < box.x + box.width && box.x < b.x + b.width && b.y < box.y + box.height && box.y < b.y + b.height;
+  return doc.root.slice(doc.root.indexOf(id) + 1).flatMap((above) => exported.has(above) && overlaps(nodeBounds(doc, above)) ? [`"${doc.nodes[above].name}"`] : []);
 }
 function fresh(name, taken) {
   let out = name;
@@ -9848,10 +9856,14 @@ function exportDotLottie(doc, warnings = []) {
     }
     return { ...asset, u: "/i/", p: name, e: 0 };
   };
-  let layers = [];
+  let layers = { nodes: /* @__PURE__ */ new Set(), names: [] };
   clips.forEach((anim, i2) => {
     const lottie = exportLottieClip(doc, anim, found);
-    if (!i2) layers = lottie.layers.map((l) => String(l.nm));
+    if (!i2)
+      layers = {
+        nodes: new Set(lottie.layers.flatMap((l) => doc.root[doc.root.length - l.ind] ?? [])),
+        names: lottie.layers.map((l) => String(l.nm))
+      };
     files[`a/${ids[i2]}.json`] = strToU8(JSON.stringify({ ...lottie, assets: lottie.assets.map(shared) }));
   });
   const clipOf = (animation) => {

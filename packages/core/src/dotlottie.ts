@@ -1,5 +1,5 @@
 import { strToU8, zipSync, type Zippable } from "fflate";
-import { dotLottieStateMachine, type DotLottieClip } from "./dotlottie-sm.js";
+import { dotLottieStateMachine, type DotLottieClip, type DotLottieLayers } from "./dotlottie-sm.js";
 import { exportLottieClip } from "./lottie.js";
 import type { AnimaDocument, Animation } from "./types.js";
 
@@ -34,10 +34,15 @@ export function exportDotLottie(doc: AnimaDocument, warnings: string[] = []): Ui
     }
     return { ...asset, u: "/i/", p: name, e: 0 };
   };
-  let layers: string[] = [];
+  let layers: DotLottieLayers = { nodes: new Set(), names: [] };
   clips.forEach((anim, i) => {
     const lottie = exportLottieClip(doc, anim, found);
-    if (!i) layers = (lottie.layers as Json[]).map((l) => String(l.nm));
+    // exportLottieClip numbers a top-level node's layer ind = root.length - its root index.
+    if (!i)
+      layers = {
+        nodes: new Set((lottie.layers as Json[]).flatMap((l) => doc.root[doc.root.length - (l.ind as number)] ?? [])),
+        names: (lottie.layers as Json[]).map((l) => String(l.nm)),
+      };
     files[`a/${ids[i]}.json`] = strToU8(JSON.stringify({ ...lottie, assets: (lottie.assets as Json[]).map(shared) }));
   });
 

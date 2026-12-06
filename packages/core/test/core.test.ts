@@ -315,6 +315,7 @@ describe("export", () => {
     const owl = ed.execute<{ id: string }>("node.add", { type: "rect", props: { name: "Owl" } }).id;
     const branch = ed.execute<{ id: string }>("node.add", { type: "group", props: { name: "Branch" } }).id;
     const leaf = ed.execute<{ id: string }>("node.add", { type: "rect", parent: branch, props: { name: "Leaf" } }).id;
+    const hidden = ed.execute<{ id: string }>("node.add", { type: "rect", props: { name: "Owl", visible: false } }).id;
     const [idle, alert, hoot] = (["loop", "none", "none"] as const).map((loop, i) => ed.execute<{ id: string }>("anim.new", { name: ["Idle", "Alert", "Hoot"][i], loop, duration: 0.5 }).id);
     const sm = ed.execute<{ id: string }>("sm.new", { name: "Owl", idleAnimation: "Idle" }).id;
     ed.execute("sm.addInput", { name: "hover", type: "bool" });
@@ -336,6 +337,7 @@ describe("export", () => {
     ed.execute("sm.addListener", { nodeId: owl, event: "click", input: "hoot" });
     ed.execute("sm.addListener", { nodeId: owl, event: "click", input: "level", action: "set", value: 3 });
     ed.execute("sm.addListener", { nodeId: leaf, event: "down", input: "hover", action: "toggle" });
+    ed.execute("sm.addListener", { nodeId: hidden, event: "up", input: "hoot" });
     const warnings: string[] = [];
     const { json } = unzipDotLottie(exportDotLottie(ed.doc, warnings));
 
@@ -378,7 +380,9 @@ describe("export", () => {
       expect.stringMatching(/^state machine "Owl": transition Idle → Hoot not exported: exitTime 0.5 on a loop clip/),
       expect.stringMatching(/^state machine "Owl": transition Alert → Idle not exported: no dotLottie guard for "hover > 1"/),
       'state machine "Owl": crossfades play as cuts (dotLottie players switch animations at once): Idle → Alert 0.25 s',
+      expect.stringMatching(/^state machine "Owl": "Owl" is under layers whose boxes overlap it at rest \("Branch"\): dotlottie-web/),
       expect.stringMatching(/^state machine "Owl": down listener on "Leaf" not exported: dotLottie interactions target top-level layers only/),
+      expect.stringMatching(/^state machine "Owl": up listener on "Owl" not exported: the node is not exported as a layer/),
       expect.stringMatching(/^state machine "Owl" is s\d+: dotlottie-web runs it only when the page passes stateMachineId/),
     ]);
   });
@@ -398,6 +402,26 @@ describe("export", () => {
     expect(json("manifest.json")).toMatchObject({ animations: files.map((id) => ({ id })), initial: { animation: files[0] } });
     expect(files.map((f) => json(`a/${f}.json`).nm)).toEqual(ids.map((name) => `${ed.doc.name} - ${name}`));
     expect(warnings).toEqual([expect.stringMatching(/^animation ids renamed to name dotLottie files/)]);
+  });
+
+  it("names state machine files safely and starts none that is not exported", () => {
+    const ed = createEditor();
+    ed.execute("anim.new", { name: "Idle" });
+    ed.execute("sm.new", { name: "Empty" });
+    ed.execute("sm.new", { name: "Main", idleAnimation: "Idle" });
+    ed.doc.stateMachines[0]!.states = [];
+    ed.doc.stateMachines[1]!.id = "main sm";
+    const warnings: string[] = [];
+    const { json } = unzipDotLottie(exportDotLottie(ed.doc, warnings));
+    const manifest = json("manifest.json");
+    expect(manifest).toMatchObject({ stateMachines: [{ id: "sm-1", name: "Main" }] });
+    expect(manifest.initial).toEqual({ animation: ed.doc.animations[0]!.id });
+    expect(json("s/sm-1.json")).toMatchObject({ initial: "Idle" });
+    expect(warnings).toEqual([
+      'state machine "Empty": has no states, not exported',
+      'state machine ids renamed to name dotLottie files: "main sm" as sm-1',
+      expect.stringMatching(/^state machine "Main" is sm-1: dotlottie-web runs it only when/),
+    ]);
   });
 
   it("bakes pingpong as the clip then its mirror: eases reversed, a reversed hold switching right after its start, keys past a cut end per frame", () => {

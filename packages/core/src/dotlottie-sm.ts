@@ -1,3 +1,4 @@
+import { nodeBounds, type Bounds } from "./geometry.js";
 import type { Animation, AnimaDocument, SmCondition, SmInput, SmListener, SmState, SmTransition, StateMachine } from "./types.js";
 
 // dotLottie v2 state machines (https://dotlottie.io/spec/2.0/#state-machine-format). What dotlottie-web does with
@@ -11,14 +12,17 @@ export interface DotLottieClip {
   loop: Animation["loop"] | null;
 }
 
+/** Top-level nodes written as Lottie layers, and every layer's name (the exporter's Background included). */
+export interface DotLottieLayers {
+  nodes: Set<string>;
+  names: string[];
+}
+
 const EVENTS: Record<SmListener["event"], string> = { click: "Click", down: "PointerDown", up: "PointerUp", enter: "PointerEnter", leave: "PointerExit" };
 const COMPARE: Partial<Record<SmCondition["op"], string>> = { "==": "Equal", "!=": "NotEqual", ">": "GreaterThan", "<": "LessThan", ">=": "GreaterThanOrEqual", "<=": "LessThanOrEqual" };
 
-/**
- * The machine as dotLottie JSON, or null when it has no states. `layers` are the exported Lottie layer names:
- * interactions can target only those. Everything not carried is warned.
- */
-export function dotLottieStateMachine(doc: AnimaDocument, sm: StateMachine, clipOf: (animation: string | null) => DotLottieClip, layers: string[], warnings: string[]): Json | null {
+/** The machine as dotLottie JSON, or null when it has no states. Everything not carried is warned. */
+export function dotLottieStateMachine(doc: AnimaDocument, sm: StateMachine, clipOf: (animation: string | null) => DotLottieClip, layers: DotLottieLayers, warnings: string[]): Json | null {
   const warn = (msg: string) => warnings.push(`state machine "${sm.name}": ${msg}`);
   if (!sm.states.length) {
     warn("has no states, not exported");
@@ -107,7 +111,7 @@ function guard(c: SmCondition, input: SmInput | undefined): Json | null {
 }
 
 // Listeners sharing an event and a layer become one interaction, so their actions apply together as in the runtime.
-function interactions(doc: AnimaDocument, sm: StateMachine, inputs: Map<string, SmInput>, layers: string[], warn: (msg: string) => void): Json[] {
+function interactions(doc: AnimaDocument, sm: StateMachine, inputs: Map<string, SmInput>, layers: DotLottieLayers, warn: (msg: string) => void): Json[] {
   const out = new Map<string, { type: string; layerName: string; actions: Json[] }>();
   for (const l of sm.listeners) {
     const node = doc.nodes[l.nodeId];
@@ -120,8 +124,7 @@ function interactions(doc: AnimaDocument, sm: StateMachine, inputs: Map<string, 
       warn(`${what} not exported: dotLottie interactions target top-level layers only`);
       continue;
     }
-    const count = layers.filter((name) => name === node.name).length;
-    if (!node.visible || !count) {
+    if (!layers.nodes.has(node.id)) {
       warn(`${what} not exported: the node is not exported as a layer`);
       continue;
     }
@@ -130,7 +133,11 @@ function interactions(doc: AnimaDocument, sm: StateMachine, inputs: Map<string, 
       warn(`${what} not exported: no dotLottie action to ${l.action} the ${inputs.get(l.input)?.type ?? "missing"} input "${l.input}"`);
       continue;
     }
+    const count = layers.names.filter((name) => name === node.name).length;
     if (count > 1) warn(`${count} layers are named "${node.name}": dotlottie-web takes its pointer events from one of them only`);
+    const covering = coveredBy(doc, node.id, layers.nodes);
+    if (covering.length)
+      warn(`"${node.name}" is under layers whose boxes overlap it at rest (${covering.join(", ")}): dotlottie-web hit-tests layer boxes and gives it pointer events through them, RaveAnima only on its topmost shape`);
     const key = `${EVENTS[l.event]}\u0000${node.name}`;
     const entry = out.get(key) ?? { type: EVENTS[l.event], layerName: node.name, actions: [] };
     entry.actions.push(act);
@@ -147,7 +154,6 @@ function action(l: SmListener, input: SmInput | undefined): Json | null {
   return input.type === "bool" ? { type: "SetBoolean", inputName: l.input, value: Boolean(l.value) } : { type: "SetNumeric", inputName: l.input, value: Number(l.value ?? 0) };
 }
 
-// dotLottie names states; RaveAnima only needs unique ids.
 function uniqueNames(states: SmState[], warn: (msg: string) => void): Map<string, string> {
   const taken = new Set<string>();
   const renamed: string[] = [];
@@ -160,6 +166,13 @@ function uniqueNames(states: SmState[], warn: (msg: string) => void): Map<string
   );
   if (renamed.length) warn(`states renamed to unique names: ${renamed.join(", ")}`);
   return names;
+}
+
+// dotlottie-web sends a pointer event to every layer whose bounding box holds the point.
+function coveredBy(doc: AnimaDocument, id: string, exported: Set<string>): string[] {
+  const box = nodeBounds(doc, id);
+  const overlaps = (b: Bounds | null) => !!box && !!b && b.x < box.x + box.width && box.x < b.x + b.width && b.y < box.y + box.height && box.y < b.y + b.height;
+  return doc.root.slice(doc.root.indexOf(id) + 1).flatMap((above) => (exported.has(above) && overlaps(nodeBounds(doc, above)) ? [`"${doc.nodes[above]!.name}"`] : []));
 }
 
 function fresh(name: string, taken: Set<string>): string {
