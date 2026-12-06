@@ -8,7 +8,8 @@ Desktop 2D vector design and animation editor that AI agents can drive. Clean-ro
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md): agent-first API, UI style, `anima` internal names, attribution.
 - [docs/PRODUCT_VISION.md](docs/PRODUCT_VISION.md): AI vector cartoon direction, staged experiments.
 - Harnesses: [Stage 0](experiments/stage0/README.md) Ollama baseline, [SVG specialists](experiments/svg-specialists/README.md)
-  probe (negative), [Stage 4](experiments/stage4/README.md) vetting, tracing, recognition, reconstruction, motion.
+  probe (negative), [Stage 4](experiments/stage4/README.md) reference to motion,
+  [Stage 6](experiments/stage6/README.md) delivery formats.
 - Gate runs: [Stage 4](experiments/stage4/ACCEPTANCE.md) references, [Stage 3](experiments/stage3/ACCEPTANCE.md)
   styles, [Stage 2](experiments/stage2/ACCEPTANCE.md) camera group, [Stage 1](experiments/stage1/ACCEPTANCE.md)
   exit gate, scoped prompts.

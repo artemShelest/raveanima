@@ -1,0 +1,113 @@
+{
+  "chrome": "157.0.8103.78",
+  "players": {
+    "cat-camera": {},
+    "cat-twos-boil": {},
+    "cat-ink-twos-boil": {},
+    "cat-walk-traced": {},
+    "cat-walk-threes": {},
+    "street-ink": {},
+    "owl-interactive": {}
+  },
+  "lottieSpec": {
+    "cat-camera": {
+      "errors": 0,
+      "warnings": 11,
+      "counts": {
+        "warning: Animation has unknown property 'ddd'": 1,
+        "warning: Shape Layer has unknown property 'bm'": 2,
+        "warning: Shape Layer has unknown property 'ddd'": 2,
+        "warning: Shape Layer has unknown property 'sr'": 2,
+        "warning: Shape Layer has unknown property 'st'": 2,
+        "warning: Animation has unknown property 'meta'": 1,
+        "warning: Animation has unknown property 'v'": 1
+      }
+    },
+    "cat-twos-boil": {
+      "errors": 0,
+      "warnings": 11,
+      "counts": {
+        "warning: Animation has unknown property 'ddd'": 1,
+        "warning: Shape Layer has unknown property 'bm'": 2,
+        "warning: Shape Layer has unknown property 'ddd'": 2,
+        "warning: Shape Layer has unknown property 'sr'": 2,
+        "warning: Shape Layer has unknown property 'st'": 2,
+        "warning: Animation has unknown property 'meta'": 1,
+        "warning: Animation has unknown property 'v'": 1
+      }
+    },
+    "cat-ink-twos-boil": {
+      "errors": 0,
+      "warnings": 11,
+      "counts": {
+        "warning: Animation has unknown property 'ddd'": 1,
+        "warning: Shape Layer has unknown property 'bm'": 2,
+        "warning: Shape Layer has unknown property 'ddd'": 2,
+        "warning: Shape Layer has unknown property 'sr'": 2,
+        "warning: Shape Layer has unknown property 'st'": 2,
+        "warning: Animation has unknown property 'meta'": 1,
+        "warning: Animation has unknown property 'v'": 1
+      }
+    },
+    "cat-walk-traced": {
+      "errors": 0,
+      "warnings": 11,
+      "counts": {
+        "warning: Animation has unknown property 'ddd'": 1,
+        "warning: Shape Layer has unknown property 'bm'": 2,
+        "warning: Shape Layer has unknown property 'ddd'": 2,
+        "warning: Shape Layer has unknown property 'sr'": 2,
+        "warning: Shape Layer has unknown property 'st'": 2,
+        "warning: Animation has unknown property 'meta'": 1,
+        "warning: Animation has unknown property 'v'": 1
+      }
+    },
+    "cat-walk-threes": {
+      "errors": 0,
+      "warnings": 11,
+      "counts": {
+        "warning: Animation has unknown property 'ddd'": 1,
+        "warning: Shape Layer has unknown property 'bm'": 2,
+        "warning: Shape Layer has unknown property 'ddd'": 2,
+        "warning: Shape Layer has unknown property 'sr'": 2,
+        "warning: Shape Layer has unknown property 'st'": 2,
+        "warning: Animation has unknown property 'meta'": 1,
+        "warning: Animation has unknown property 'v'": 1
+      }
+    },
+    "street-ink": {
+      "errors": 0,
+      "warnings": 11,
+      "counts": {
+        "warning: Animation has unknown property 'ddd'": 1,
+        "warning: Shape Layer has unknown property 'bm'": 2,
+        "warning: Shape Layer has unknown property 'ddd'": 2,
+        "warning: Shape Layer has unknown property 'sr'": 2,
+        "warning: Shape Layer has unknown property 'st'": 2,
+        "warning: Animation has unknown property 'meta'": 1,
+        "warning: Animation has unknown property 'v'": 1
+      }
+    },
+    "owl-interactive": {
+      "errors": 0,
+      "warnings": 167,
+      "counts": {
+        "warning: Animation has unknown property 'ddd'": 1,
+        "warning: Shape Layer has unknown property 'bm'": 41,
+        "warning: Shape Layer has unknown property 'ddd'": 41,
+        "warning: Shape Layer has unknown property 'sr'": 41,
+        "warning: Shape Layer has unknown property 'st'": 41,
+        "warning: Animation has unknown property 'meta'": 1,
+        "warning: Animation has unknown property 'v'": 1
+      }
+    }
+  },
+  "stateMachine": {
+    "owl-interactive": {
+      "initial": "Idle",
+      "hover": "Alert",
+      "click": "Hoot",
+      "leave": "Idle"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "raveanima-stage6-formats",
+  "private": true,
+  "type": "module",
+  "description": "Stage 6 format harness: independent Lottie, dotLottie and SVG players. Not a workspace package.",
+  "license": "MIT",
+  "devDependencies": {
+    "@dotlottie/dotlottie-js": "1.10.0",
+    "@lottie-animation-community/lottie-specs": "0.3.2",
+    "@lottiefiles/dotlottie-web": "0.83.2",
+    "ajv": "8.20.0",
+    "canvaskit-wasm": "0.42.0",
+    "lottie-web": "5.13.0",
+    "playwright-core": "1.65.2"
+  }
+}

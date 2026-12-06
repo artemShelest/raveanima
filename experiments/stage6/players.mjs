@@ -1,0 +1,237 @@
+// Stage 6, step 2: pack dotLottie and render every export at the sampled frames with independent players.
+// Plain JS on purpose: its dependencies live in this directory's own node_modules, which the root typecheck
+// (experiments/**/*.ts) must not need. Run after export.ts:
+//   npm ci --prefix experiments/stage6 && node experiments/stage6/players.mjs [--chrome /usr/bin/google-chrome]
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { dirname, extname, join, normalize, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { DotLottie } from "@dotlottie/dotlottie-js";
+import { chromium } from "playwright-core";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const OUT = join(HERE, "out");
+const require = createRequire(import.meta.url);
+const { values: opts } = parseArgs({ options: { chrome: { type: "string", default: "/usr/bin/google-chrome" }, only: { type: "string" } } });
+
+const scenes = JSON.parse(readFileSync(join(OUT, "scenes.json"), "utf8")).filter((id) => !opts.only || opts.only.split(",").includes(id));
+const manifestOf = (id) => JSON.parse(readFileSync(join(OUT, id, "manifest.json"), "utf8"));
+
+// The Lottie Animation Community schema (lottie-spec 1.0.x): errors and unknown-property warnings, counted by message.
+function validateLottie(id) {
+  const { Ajv2020 } = require("ajv/dist/2020");
+  const { LottieValidator, get_schema_path } = require("@lottie-animation-community/lottie-specs/src/validator-node.js");
+  const validator = new LottieValidator(Ajv2020, JSON.parse(readFileSync(get_schema_path(), "utf8")));
+  const issues = validator.validate(JSON.parse(readFileSync(join(OUT, id, "lottie.json"), "utf8")));
+  const counts = {};
+  for (const e of issues) counts[`${e.type}: ${e.message}`] = (counts[`${e.type}: ${e.message}`] ?? 0) + 1;
+  return { errors: issues.filter((e) => e.type === "error").length, warnings: issues.filter((e) => e.type !== "error").length, counts };
+}
+
+async function packDotLottie(id) {
+  const m = manifestOf(id);
+  const d = new DotLottie();
+  d.addAnimation({ id: "main", data: JSON.parse(readFileSync(join(OUT, id, "lottie.json"), "utf8")) });
+  await d.build();
+  writeFileSync(join(OUT, id, "anim.lottie"), Buffer.from(await d.toArrayBuffer()));
+  const extra = m.animationIds.filter((a) => a !== m.activeAnimation);
+  if (!extra.length) return;
+  const all = new DotLottie();
+  for (const a of m.animationIds) all.addAnimation({ id: a, data: JSON.parse(readFileSync(join(OUT, id, `lottie-${a}.json`), "utf8")) });
+  await all.build();
+  writeFileSync(join(OUT, id, "all.lottie"), Buffer.from(await all.toArrayBuffer()));
+}
+
+async function skottie(id) {
+  const CK = await require("canvaskit-wasm/bin/full/canvaskit.js")();
+  const m = manifestOf(id);
+  const anim = CK.MakeManagedAnimation(readFileSync(join(OUT, id, "lottie.json"), "utf8"));
+  if (!anim) throw new Error(`${id}: Skottie refused the Lottie file`);
+  const surface = CK.MakeSurface(m.width, m.height);
+  const canvas = surface.getCanvas();
+  mkdirSync(join(OUT, id, "skottie"), { recursive: true });
+  for (const f of m.samples) {
+    canvas.clear(CK.WHITE);
+    anim.seekFrame(f);
+    anim.render(canvas, CK.LTRBRect(0, 0, m.width, m.height));
+    surface.flush();
+    const img = surface.makeImageSnapshot();
+    writeFileSync(join(OUT, id, "skottie", `f${f}.png`), img.encodeToBytes());
+    img.delete();
+  }
+  surface.delete();
+  anim.delete();
+}
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".lottie": "application/zip" };
+
+function page(kind, id) {
+  const m = manifestOf(id);
+  const size = `width:${m.width}px;height:${m.height}px`;
+  const head = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}</style></head><body>`;
+  if (kind === "lottie-web")
+    return `${head}<div id="c" style="${size}"></div><script src="/node_modules/lottie-web/build/player/lottie.min.js"></script><script>
+window.anim = lottie.loadAnimation({ container: document.getElementById("c"), renderer: "svg", loop: false, autoplay: false, path: "/out/${id}/lottie.json" });
+anim.addEventListener("DOMLoaded", () => (window.ready = true));
+window.seek = async (f) => { anim.goToAndStop(f, true); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); };
+</script></body></html>`;
+  return `${head}<canvas id="c" width="${m.width}" height="${m.height}" style="${size}"></canvas><script type="module">
+import { DotLottie } from "/node_modules/@lottiefiles/dotlottie-web/dist/index.js";
+DotLottie.setWasmUrl("/node_modules/@lottiefiles/dotlottie-web/dist/dotlottie-player.wasm");
+const p = new DotLottie({ canvas: document.getElementById("c"), src: "/out/${id}/anim.lottie", autoplay: false, loop: false, renderConfig: { devicePixelRatio: 1, autoResize: false } });
+p.addEventListener("load", () => (window.ready = true));
+p.addEventListener("loadError", (e) => (window.failed = String(e.error)));
+window.seek = async (f) => { p.setFrame(f); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); };
+</script></body></html>`;
+}
+
+function serve() {
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    const view = url.pathname.match(/^\/view\/(lottie-web|dotlottie)\/([\w-]+)$/);
+    if (view) {
+      res.writeHead(200, { "content-type": "text/html" });
+      return res.end(page(view[1], view[2]));
+    }
+    const file = normalize(join(HERE, decodeURIComponent(url.pathname)));
+    if (!file.startsWith(HERE + sep) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404);
+      return res.end();
+    }
+    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
+    createReadStream(file).pipe(res);
+  });
+  return new Promise((r) => server.listen(0, "127.0.0.1", () => r(server)));
+}
+
+// Each player: open, wait until loaded, then seek(f) and screenshot the artboard.
+const CHROME_PLAYERS = {
+  "lottie-web": {
+    url: (id) => `/view/lottie-web/${id}`,
+    ready: "window.ready === true",
+    seek: (page, f) => page.evaluate((f) => window.seek(f), f),
+  },
+  dotlottie: {
+    url: (id) => `/view/dotlottie/${id}`,
+    ready: "window.ready === true || !!window.failed",
+    seek: (page, f) => page.evaluate((f) => window.seek(f), f),
+  },
+  "smil-flipbook": {
+    url: (id) => `/out/${id}/flipbook.svg`,
+    ready: "!!document.documentElement && typeof document.documentElement.pauseAnimations === 'function'",
+    // Mid-frame, off the discrete boundaries.
+    seek: (page, f, fps) =>
+      page.evaluate(
+        async ([t]) => {
+          const svg = document.documentElement;
+          svg.pauseAnimations();
+          svg.setCurrentTime(t);
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        },
+        [(f + 0.5) / fps],
+      ),
+  },
+  "html-embed": {
+    url: (id) => `/out/${id}/embed.html`,
+    ready: "!!document.querySelector('anima-player')?.doc",
+    // <anima-player> has no public seek: set its runtime fields (TypeScript-private only) on a paused player.
+    seek: (page, f, fps) =>
+      page.evaluate(
+        async ([t]) => {
+          const el = document.querySelector("anima-player");
+          // A state machine drives the player instead of the clock; compare the active animation instead.
+          if (el.machine) el.setAttribute("state-machine", "none");
+          el.setAttribute("paused", "");
+          el.time = t;
+          el.dirty = true;
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+        },
+        [f / fps],
+      ),
+  },
+};
+
+// Real pointer events on the HTML embed's running state machine: the state after hovering the artboard's centre,
+// clicking it, and leaving and waiting out the clip.
+async function stateMachineProbe(browser, base, id) {
+  const m = manifestOf(id);
+  if (!m.stateMachines) return null;
+  const ctx = await browser.newContext({ viewport: { width: m.width, height: m.height }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/out/${id}/embed.html`);
+  await page.waitForFunction("!!document.querySelector('anima-player')?.machine");
+  const state = () => page.evaluate(() => document.querySelector("anima-player").state);
+  const settle = (ms) => page.waitForTimeout(ms);
+  const steps = { initial: await state() };
+  await page.mouse.move(m.width / 2, m.height / 2);
+  await settle(500);
+  steps.hover = await state();
+  await page.mouse.down();
+  await page.mouse.up();
+  await settle(200);
+  steps.click = await state();
+  await page.mouse.move(1, 1);
+  await settle(2000);
+  steps.leave = await state();
+  await ctx.close();
+  return steps;
+}
+
+async function chromeRenders(browser, base, id) {
+  const m = manifestOf(id);
+  const errors = {};
+  for (const [name, player] of Object.entries(CHROME_PLAYERS)) {
+    const ctx = await browser.newContext({ viewport: { width: m.width, height: m.height }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    const logs = [];
+    page.on("pageerror", (e) => logs.push(String(e)));
+    try {
+      await page.goto(base + player.url(id), { timeout: 180000 });
+      await page.waitForFunction(player.ready, null, { timeout: 180000 });
+      const failed = await page.evaluate(() => window.failed ?? null);
+      if (failed) throw new Error(failed);
+      mkdirSync(join(OUT, id, name), { recursive: true });
+      for (const f of m.samples) {
+        await player.seek(page, f, m.fps);
+        await page.screenshot({ path: join(OUT, id, name, `f${f}.png`), clip: { x: 0, y: 0, width: m.width, height: m.height } });
+      }
+    } catch (e) {
+      errors[name] = String(e).split("\n")[0];
+    }
+    if (logs.length) errors[`${name} page errors`] = logs.slice(0, 3);
+    await ctx.close();
+  }
+  return errors;
+}
+
+async function main() {
+  const server = await serve();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch({ executablePath: opts.chrome, args: ["--disable-gpu"] });
+  const run = { chrome: browser.version(), players: {}, lottieSpec: {}, stateMachine: {} };
+  for (const id of scenes) {
+    run.lottieSpec[id] = validateLottie(id);
+    const sm = await stateMachineProbe(browser, base, id);
+    if (sm) run.stateMachine[id] = sm;
+    await packDotLottie(id);
+    const errors = {};
+    try {
+      await skottie(id);
+    } catch (e) {
+      errors.skottie = String(e);
+    }
+    Object.assign(errors, await chromeRenders(browser, base, id));
+    run.players[id] = errors;
+    console.log(id, Object.keys(errors).length ? errors : "ok");
+  }
+  writeFileSync(join(OUT, "players.json"), JSON.stringify(run, null, 2));
+  await browser.close();
+  server.close();
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
