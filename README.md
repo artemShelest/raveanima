@@ -48,9 +48,14 @@ applied prompt is one undo step; editing the scene while the model is answering 
 selected, a prompt may change only those layers and their contents (it may still add new ones); a plan that changes
 anything else is not applied.
 
-Ink drawing styles (strokes only, strokes + accent, strokes + shades, strokes + shades + accent) are a prompt
-loop option: the model gets a paint contract, and a plan that paints outside it gets one repair or is not applied.
-For now they are set from the [Stage 0 CLI](experiments/stage0/README.md#ink-style) (`--style`, `--accent`); any
+Ink drawing styles (strokes only, strokes + accent, strokes + shades, strokes + shades + accent) are a prompt loop
+option: the model gets a paint contract, and a plan that paints outside it gets one repair or is not applied, listing
+the paints that broke it. Pick one in the panel's Style select under the model (Style: auto, the default, adds
+nothing); the accent modes add an accent colour swatch. The choice is remembered per file path on this machine and
+carries to later prompts: an unsaved document passes its choice to the file it is saved as, and a file opened without
+one (moved, renamed or never styled) is Auto. Check lists the scene's paints that are off the style; nothing is ever
+recoloured. A Mono or Ink tone repaints every colour, so with one set the panel offers Set tone to colour (one undo
+step) before a run. The [Stage 0 CLI](experiments/stage0/README.md#ink-style) takes `--style` and `--accent`; any
 agent can check a document with `npx raveanima run file.anima style.checkPaints '{"mode":"strokes"}'`.
 
 Reference-to-SVG with Unlimited-SVG is an opt-in, experimental path on a patched Ollama runtime: the panel's settings
