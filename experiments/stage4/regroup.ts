@@ -79,7 +79,7 @@ export interface Translation {
 
 type Step = Plan["steps"][number];
 
-const RECOGNITION_COMMANDS = ["node.update", "node.group", "node.reparent", "node.setPivot"] as const;
+const RECOGNITION_COMMANDS = ["node.update", "node.group", "node.reparent", "node.setPivot", "node.delete"] as const;
 
 export const step = (command: (typeof RECOGNITION_COMMANDS)[number], params: Record<string, unknown>, ref?: string): Step => ({ command, ref, params });
 
@@ -301,7 +301,31 @@ export function translate(doc: AnimaDocument, mapping: Mapping, leaves: LeafInfo
     steps.push(pivot.step);
     parts_.push({ ...result, pivot: { world: part.pivot, local: pivot.local } });
   }
-  return { plan: { steps }, parts: parts_, rejections };
+  const deletes = emptiedGroups(doc, trial.ed.doc).map((id) => step("node.delete", { ids: [id] }));
+  deletes.forEach((s) => run(trial, s));
+  return { plan: { steps: [...steps, ...deletes] }, parts: parts_, rejections };
+}
+
+const animated = (doc: AnimaDocument, id: string) => doc.animations.some((a) => a.tracks.some((t) => t.nodeId === id));
+
+// Groups that had children before and hold no shape after regrouping; the topmost of a nested run only, since
+// node.delete takes the descendants with it. A group with tracks stays.
+function emptiedGroups(before: AnimaDocument, after: AnimaDocument): string[] {
+  const empty = (id: string) => {
+    const b = before.nodes[id];
+    return b?.type === "group" && b.children.length > 0 && !!after.nodes[id] && !leavesUnder(after, id).length && !animated(before, id);
+  };
+  return Object.keys(after.nodes).filter((id) => empty(id) && !(after.nodes[id]!.parent && empty(after.nodes[id]!.parent!)));
+}
+
+// A deleted node must be a group the plan emptied: it had children, none of its shapes went with it (a deleted
+// shape is reported on its own), and no track named it.
+function deletionProblem(before: AnimaDocument, id: string): string | undefined {
+  const n = before.nodes[id]!;
+  if (n.type !== "group") return `${id} "${n.name}" was deleted and is not a group`;
+  if (!n.children.length) return `${id} "${n.name}" was deleted but was already empty`;
+  if (animated(before, id)) return `${id} "${n.name}" was deleted but has tracks`;
+  return undefined;
 }
 
 export interface Validation {
@@ -310,8 +334,7 @@ export interface Validation {
   render: PixelDiff;
   unchangedOnReject?: boolean;
   undo?: { steps: number; undoRestores: boolean; redoRestores: boolean };
-  // Imported groups whose nodes all moved into parts; left in place because only the four commands are allowed.
-  emptiedGroups?: string[];
+  deletedGroups?: string[];
 }
 
 const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) <= MATRIX_EPS * Math.max(1, Math.abs(v)));
@@ -332,7 +355,10 @@ function unrelatedChanges(before: AnimaDocument, after: AnimaDocument, plan: Pla
   const d = diffScenes(before, after);
   const problems: string[] = [];
   d.doc.filter((p) => p !== "seq" && p !== "root").forEach((p) => problems.push(`document ${p} changed`));
-  d.nodes.removed.forEach((n) => problems.push(`${n.id} was deleted`));
+  d.nodes.removed.forEach((n) => {
+    const problem = deletionProblem(before, n.id);
+    if (problem) problems.push(problem);
+  });
   d.nodes.added.filter((n) => after.nodes[n.id]!.type !== "group").forEach((n) => problems.push(`${n.id} was added and is not a group`));
   for (const c of d.nodes.changed) {
     const bad = c.props.filter((p) => !(touched.has(c.id) && ALLOWED_REFERENCED.test(p)) && !(p === "children" && before.nodes[c.id]!.type === "group"));
@@ -348,8 +374,8 @@ function unrelatedChanges(before: AnimaDocument, after: AnimaDocument, plan: Pla
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-// Stacking of overlapping leaves, world transforms, the render and unrelated nodes are checked inside the atomic apply, so any
-// failure rolls the whole plan back. An accepted plan must be exactly one undo step.
+// Stacking of overlapping leaves, world transforms, the render, deletions and unrelated nodes are checked inside
+// the atomic apply, so any failure rolls the whole plan back. An accepted plan must be exactly one undo step.
 export function applyRecognition(ed: Editor, plan: Plan, overlaps: Set<string>): Validation {
   const foreign = plan.steps.find((s) => !(RECOGNITION_COMMANDS as readonly string[]).includes(s.command));
   if (foreign) throw new Error(`recognition plans use only ${RECOGNITION_COMMANDS.join(", ")}; got ${foreign.command}`);
@@ -360,6 +386,8 @@ export function applyRecognition(ed: Editor, plan: Plan, overlaps: Set<string>):
   let render: PixelDiff = { differing: 0, maxChannel: 0 };
   const accept = (before: AnimaDocument) => {
     const after = ed.doc;
+    const lost = order.filter((id) => !after.nodes[id]);
+    if (lost.length) throw new PlanError("check", `shapes deleted: ${lost.join(", ")}; only groups the plan empties may be deleted`);
     const restack = restacked(overlaps, after);
     if (restack) throw new PlanError("check", restack);
     const moved = order.filter((id) => !near(worldMatrix(before, id), worldMatrix(after, id)));
@@ -372,11 +400,11 @@ export function applyRecognition(ed: Editor, plan: Plan, overlaps: Set<string>):
   const { error } = applyPlan(ed, plan, `recognize-${Math.random().toString(36).slice(2)}`, accept);
   if (error) return { ok: false, error: `${error.stage}: ${error.message}`, render, unchangedOnReject: same(ed.doc, beforeDoc) && same(ed.history(), beforeHistory) };
   const afterDoc = clone(ed.doc);
-  const emptiedGroups = Object.values(beforeDoc.nodes).filter((n) => n.type === "group" && n.children.length && !(afterDoc.nodes[n.id] as typeof n).children.length).map((n) => `${n.id} "${n.name}"`);
+  const deletedGroups = Object.values(beforeDoc.nodes).filter((n) => !afterDoc.nodes[n.id]).map((n) => `${n.id} "${n.name}"`);
   const steps = ed.history().undo.length - beforeHistory.undo.length;
   ed.undo();
   const undoRestores = same(ed.doc, beforeDoc);
   ed.redo();
-  return { ok: true, render, undo: { steps, undoRestores, redoRestores: same(ed.doc, afterDoc) }, emptiedGroups };
+  return { ok: true, render, undo: { steps, undoRestores, redoRestores: same(ed.doc, afterDoc) }, deletedGroups };
 }
 

@@ -166,15 +166,16 @@ at `127.0.0.1:11434` only.
   Ollama `format` schema.
 - **Mapping, not plan**: the model returns parts (name, member labels, parent part, pivot in document coordinates,
   note) and flags (`fused`, `missing`, `occluded`, `split`, `other`). [`regroup.ts`](regroup.ts) turns that into a
-  typed plan of `node.update`, `node.group`, `node.reparent` and `node.setPivot` only. The model's job stays at
-  what it can see; the code does what it would get wrong: local pivot coordinates, reusing an imported group that
-  already holds exactly a part's nodes (rename, or reparent child parts into it), refs to new groups.
+  typed plan of `node.update`, `node.group`, `node.reparent` and `node.setPivot`, plus `node.delete` for imported
+  groups the plan empties. The model's job stays at what it can see; the code does what it would get wrong: local
+  pivot coordinates, reusing an imported group that already holds exactly a part's nodes (rename, or reparent child
+  parts into it), refs to new groups.
 - **Checks**: unknown or repeated labels and names, and parent cycles, drop the part. Each part is tried on a
   scratch copy and rejected if two overlapping nodes would swap front and back, or the render changes; its members
   go to its parent part. A pivot farther outside the part's bounds than the scene-check margin of `packages/agent`
   is dropped. The plan is then applied once through `applyPlan` (one undo step, verified rollback) whose accept
   hook rechecks stacking, every leaf's world matrix, the render (no pixel off by more than 8) and that no other node,
-  property or track changed. Each run also applies a plan grouping the first and last node and expects a
+  property or track changed; a deleted node must be a group that had children, lost no shape and has no tracks. Each run also applies a plan grouping the first and last node and expects a
   rejection that leaves document and history unchanged.
 - **Stacking is checked on overlapping pairs only**: vtracer's stacked order puts disjoint fills between a part's
   members (the head fill below the legs), so a strict draw-order rule would reject every head in A with no visible
@@ -201,8 +202,8 @@ legs, far legs.
 | A vtracer | gemma4 | 12.0 s | 11 of 12 | 7/8 proposed; the fused outline mapped as `whiskers` in the head | joints, one ear pivot dropped | head rejected (it would lift the outline over body and legs), applied, 0 px | tail fill swings, its outline stays; no head part |
 | A vtracer | qwen3.8 think | 45.5 s | 11 | 7/8; outline put in `body`, whiskers have no node | joints | applied, 0 px | tail and head fills move, outlines stay behind |
 | A vtracer | qwen3.8 | 9.7 s | 1 | 0/8: everything in `cat` | n/a | applied, 0 px | no tail or head |
-| B Unlimited-SVG | gemma4 | 9.3 s | 12 | 8/8 | tail, legs, head at joints; both ear pivots inside the head, dropped | applied, 0 px | clean, 0 px outside |
-| B Unlimited-SVG | qwen3.8 think | 35.5 s | 9 | 8/8, legs as near and far pairs | joints; ears at the pair's centre | applied, 0 px | clean, 0 px outside |
+| B Unlimited-SVG | gemma4 | 9.3 s | 12 | 8/8 | tail, legs, head at joints; both ear pivots inside the head, dropped | applied, 0 px; 4 emptied groups deleted | clean, 0 px outside |
+| B Unlimited-SVG | qwen3.8 think | 35.5 s | 9 | 8/8, legs as near and far pairs | joints; ears at the pair's centre | applied, 0 px; 1 emptied group deleted | clean, 0 px outside |
 | B Unlimited-SVG | qwen3.8 | 43.8 s (38.4 load) | 1 | 0/8 | n/a | applied, 0 px | no tail or head |
 | C editor | gemma4 | 8.9 s | 12 | 8/8 | tail, head at joints; legs, eye, nose at their bounds' top-left corner | applied, 0 px | clean, 0 px outside |
 | C editor | qwen3.8 think | 44.4 s | 13 | 8/8, inner ear a child of the near ear | joints: leg tops, ear bases; inner-ear pivot dropped | applied, 0 px | clean, 0 px outside |
@@ -229,9 +230,10 @@ undo and redo restore exactly, and both saved documents reloaded identical in do
 - **Names** are free text: `leg_back_far`, `far-legs`, `back_leg_left` (qwen3.8 on C, for the far hind leg). The
   smoke test finds parts by `tail` and `head` in the name; a consumer needing stable roles would need a fixed
   vocabulary in the schema.
-- **Imported groups are reused, and some are emptied.** On B the parts mostly matched the importer's groups, which
-  were kept or renamed, and child parts were reparented into the existing `head` group. Where the model split or
-  regrouped an imported group (gemma4 made each leg and ear its own part; both models split `mouth` into nose and
-  whiskers), the old group is left empty (`emptiedGroups` in `validation.json`: four for gemma4, one for qwen3.8):
-  `node.delete` is outside the allowed commands.
-- Replaying each saved reply with `--mapping` gives the same plan.
+- **Imported groups are reused or emptied.** On B the parts mostly matched the importer's groups, which were kept
+  or renamed, and child parts were reparented into the existing `head` group. Where the model split or regrouped an
+  imported group (gemma4 made each leg and ear its own part; both models split `mouth` into nose and whiskers), the
+  plan ends by deleting the emptied group in the same undo step (`deletedGroups` in `validation.json`: `far-legs`,
+  `ears`, `mouth` and `near-legs` for gemma4, `mouth` for qwen3.8).
+- Replaying a saved reply with `--mapping` reproduces its plan; the B group deletions come from such replays of the
+  recorded replies.
