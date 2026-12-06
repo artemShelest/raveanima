@@ -437,9 +437,12 @@ function parseSelector(s: string): Omit<CssRule, "order" | "decls"> | null {
   return parts.length ? { parts, combs, spec } : null;
 }
 
-export const stripCssComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, "");
+const stripCssComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
-export function parseCss(css: string, rules: CssRule[], warn: (m: string) => void): void {
+export const CSS_MAX_NESTING = 4;
+export const CSS_TOO_DEEP = `CSS blocks nested more than ${CSS_MAX_NESTING} deep were ignored`;
+
+export function parseCss(css: string, rules: CssRule[], warn: (m: string) => void, depth = 1): void {
   css = stripCssComments(css);
   const n = css.length;
   let i = 0;
@@ -463,7 +466,9 @@ export function parseCss(css: string, rules: CssRule[], warn: (m: string) => voi
     const body = css.slice(brace + 1, depth ? j : j - 1);
     i = j;
     if (prelude.startsWith("@")) {
-      if (/^@media\b/i.test(prelude)) parseCss(body, rules, warn);
+      if (!/^@media\b/i.test(prelude)) continue;
+      if (depth >= CSS_MAX_NESTING) warn(CSS_TOO_DEEP);
+      else parseCss(body, rules, warn, depth + 1);
       continue;
     }
     const decls = parseDecls(body);
@@ -956,6 +961,7 @@ interface State {
   vh: number;
   useStack: Set<XmlEl>;
   declared: Map<XmlEl, Record<string, string>>;
+  gradients: Map<XmlEl, GradientDef>;
 }
 
 const diag = (st: State) => Math.sqrt((st.vw * st.vw + st.vh * st.vh) / 2);
@@ -1000,8 +1006,16 @@ function computeStyle(st: State, parent: Style, d: Record<string, string>): Styl
   return s;
 }
 
-function readStops(st: State, el: XmlEl, opacity: number): GradientStop[] {
-  const out: GradientStop[] = [];
+interface GradientDef {
+  kind: string;
+  stops: { offset: number; rgba: RGBA; alpha: number }[];
+  userSpace: boolean;
+  gt: Matrix;
+  coords: number[];
+}
+
+function parseStops(st: State, el: XmlEl): GradientDef["stops"] {
+  const out: GradientDef["stops"] = [];
   let last = 0;
   for (const s of el.children) {
     if (localName(s.tag) !== "stop") continue;
@@ -1016,12 +1030,15 @@ function readStops(st: State, el: XmlEl, opacity: number): GradientStop[] {
       st.warn(`Invalid stop-color "${cs}"; using black`);
       c = [0, 0, 0, 1];
     }
-    out.push({ offset: off, color: hex(c, parseOpacity(d["stop-opacity"], 1) * opacity) });
+    out.push({ offset: off, rgba: c, alpha: parseOpacity(d["stop-opacity"], 1) });
   }
   return out;
 }
 
-function gradientPaint(st: State, el: XmlEl, opacity: number, bbox: () => Box | null, m: Matrix): Paint {
+/** Everything about a gradient that does not depend on the painted element; cached per gradient. */
+function gradientDef(st: State, el: XmlEl): GradientDef {
+  const known = st.gradients.get(el);
+  if (known) return known;
   const chain: XmlEl[] = [];
   for (let g: XmlEl | undefined = el; g && !chain.includes(g) && chain.length < 16; ) {
     chain.push(g);
@@ -1035,12 +1052,32 @@ function gradientPaint(st: State, el: XmlEl, opacity: number, bbox: () => Box | 
     return undefined;
   };
   const stopsEl = chain.find((g) => g.children.some((c) => localName(c.tag) === "stop"));
-  const stops = stopsEl ? readStops(st, stopsEl, opacity) : [];
+  const userSpace = attr("gradientUnits")?.trim() === "userSpaceOnUse";
+  const gt = attr("gradientTransform");
+  const coord = (k: string, def: string, ref: number): number => {
+    const r = userSpace ? ref : 1;
+    return parseLength(attr(k, true), r) ?? parseLength(def, r)!;
+  };
+  let coords: number[];
+  if (kind === "linearGradient") coords = [coord("x1", "0%", st.vw), coord("y1", "0%", st.vh), coord("x2", "100%", st.vw), coord("y2", "0%", st.vh)];
+  else {
+    coords = [coord("cx", "50%", st.vw), coord("cy", "50%", st.vh), coord("r", "50%", diag(st))];
+    if ((attr("fx", true) !== undefined && coord("fx", "50%", st.vw) !== coords[0]) || (attr("fy", true) !== undefined && coord("fy", "50%", st.vh) !== coords[1])) {
+      st.warn("Radial gradient focal point (fx/fy) is not supported and was ignored");
+    }
+  }
+  const def: GradientDef = { kind, stops: stopsEl ? parseStops(st, stopsEl) : [], userSpace, gt: gt ? parseTransform(gt, st.warn) : IDENTITY, coords };
+  st.gradients.set(el, def);
+  return def;
+}
+
+function gradientPaint(st: State, el: XmlEl, opacity: number, bbox: () => Box | null, m: Matrix): Paint {
+  const g = gradientDef(st, el);
+  const stops: GradientStop[] = g.stops.map((s) => ({ offset: s.offset, color: hex(s.rgba, s.alpha * opacity) }));
   if (!stops.length) return NONE;
   if (stops.length === 1) return { type: "solid", color: stops[0].color };
-  const userSpace = attr("gradientUnits")?.trim() === "userSpaceOnUse";
   let base = IDENTITY;
-  if (!userSpace) {
+  if (!g.userSpace) {
     const b = bbox();
     if (!b || b.w <= 0 || b.h <= 0) {
       st.warn("objectBoundingBox gradient on a zero-width/height element; using its first stop");
@@ -1048,27 +1085,13 @@ function gradientPaint(st: State, el: XmlEl, opacity: number, bbox: () => Box | 
     }
     base = [b.w, 0, 0, b.h, b.x, b.y];
   }
-  const gt = attr("gradientTransform");
-  const M = mul(m, mul(base, gt ? parseTransform(gt, st.warn) : IDENTITY));
-  const coord = (k: string, def: string, ref: number): number => {
-    const r = userSpace ? ref : 1;
-    return parseLength(attr(k, true), r) ?? parseLength(def, r)!;
-  };
-  if (kind === "linearGradient") {
-    const from = apply(M, coord("x1", "0%", st.vw), coord("y1", "0%", st.vh));
-    const to = apply(M, coord("x2", "100%", st.vw), coord("y2", "0%", st.vh));
-    return { type: "linear", from, to, stops };
-  }
-  const cx = coord("cx", "50%", st.vw);
-  const cy = coord("cy", "50%", st.vh);
-  const r = coord("r", "50%", diag(st));
-  if ((attr("fx", true) !== undefined && coord("fx", "50%", st.vw) !== cx) || (attr("fy", true) !== undefined && coord("fy", "50%", st.vh) !== cy)) {
-    st.warn("Radial gradient focal point (fx/fy) is not supported and was ignored");
-  }
+  const M = mul(m, mul(base, g.gt));
+  const c = g.coords;
+  if (g.kind === "linearGradient") return { type: "linear", from: apply(M, c[0], c[1]), to: apply(M, c[2], c[3]), stops };
   const ax = Math.hypot(M[0], M[1]);
   const ay = Math.hypot(M[2], M[3]);
   if (Math.abs(ax - ay) > 1e-6 * Math.max(ax, ay)) st.warn("Non-uniformly scaled radial gradient approximated by a circle");
-  return { type: "radial", center: apply(M, cx, cy), radius: r * Math.sqrt(Math.abs(det(M))), stops };
+  return { type: "radial", center: apply(M, c[0], c[1]), radius: c[2] * Math.sqrt(Math.abs(det(M))), stops };
 }
 
 function resolvePaint(st: State, raw: string, opacity: number, color: string, bbox: () => Box | null, m: Matrix): Paint {
@@ -1155,7 +1178,7 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
 
 /** `tag` is passed separately so callers can match more loosely than the importer does. */
 export function elementContours(el: XmlEl, tag: string, vw: number, vh: number, warn: (m: string) => void): SvgContour[] {
-  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set(), declared: new Map() }, el, tag);
+  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set(), declared: new Map(), gradients: new Map() }, el, tag);
 }
 
 function pathNode(st: State, name: string, opacity: number, style: Style, local: SvgContour[], m: Matrix): SvgNode | null {
@@ -1296,7 +1319,7 @@ export function parseSvg(svg: string): SvgImport {
 
   const { width, height, viewBox } = rootViewport(r, warn);
 
-  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set(), declared: new Map() };
+  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set(), declared: new Map(), gradients: new Map() };
   const d = declared(st, r);
   let nodes: SvgNode[] = [];
   if (d.display !== "none") {

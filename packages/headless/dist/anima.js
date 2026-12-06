@@ -29799,7 +29799,9 @@ function parseSelector(s) {
   return parts.length ? { parts, combs, spec } : null;
 }
 var stripCssComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
-function parseCss(css, rules, warn) {
+var CSS_MAX_NESTING = 4;
+var CSS_TOO_DEEP = `CSS blocks nested more than ${CSS_MAX_NESTING} deep were ignored`;
+function parseCss(css, rules, warn, depth = 1) {
   css = stripCssComments(css);
   const n = css.length;
   let i = 0;
@@ -29812,17 +29814,19 @@ function parseCss(css, rules, warn) {
       if (semi < 0) break;
       prelude = prelude.slice(semi + 1).trim();
     }
-    let depth = 1;
+    let depth2 = 1;
     let j = brace + 1;
-    while (j < n && depth > 0) {
-      if (css[j] === "{") depth++;
-      else if (css[j] === "}") depth--;
+    while (j < n && depth2 > 0) {
+      if (css[j] === "{") depth2++;
+      else if (css[j] === "}") depth2--;
       j++;
     }
-    const body = css.slice(brace + 1, depth ? j : j - 1);
+    const body = css.slice(brace + 1, depth2 ? j : j - 1);
     i = j;
     if (prelude.startsWith("@")) {
-      if (/^@media\b/i.test(prelude)) parseCss(body, rules, warn);
+      if (!/^@media\b/i.test(prelude)) continue;
+      if (depth2 >= CSS_MAX_NESTING) warn(CSS_TOO_DEEP);
+      else parseCss(body, rules, warn, depth2 + 1);
       continue;
     }
     const decls = parseDecls(body);
@@ -30293,7 +30297,7 @@ function computeStyle(st, parent, d) {
   if (v = get("visibility")) s.hidden = v === "hidden" || v === "collapse";
   return s;
 }
-function readStops(st, el, opacity) {
+function parseStops(st, el) {
   const out = [];
   let last = 0;
   for (const s of el.children) {
@@ -30309,11 +30313,13 @@ function readStops(st, el, opacity) {
       st.warn(`Invalid stop-color "${cs}"; using black`);
       c = [0, 0, 0, 1];
     }
-    out.push({ offset: off, color: hex3(c, parseOpacity(d["stop-opacity"], 1) * opacity) });
+    out.push({ offset: off, rgba: c, alpha: parseOpacity(d["stop-opacity"], 1) });
   }
   return out;
 }
-function gradientPaint(st, el, opacity, bbox, m) {
+function gradientDef(st, el) {
+  const known = st.gradients.get(el);
+  if (known) return known;
   const chain = [];
   for (let g = el; g && !chain.includes(g) && chain.length < 16; ) {
     chain.push(g);
@@ -30327,12 +30333,31 @@ function gradientPaint(st, el, opacity, bbox, m) {
     return void 0;
   };
   const stopsEl = chain.find((g) => g.children.some((c) => localName(c.tag) === "stop"));
-  const stops = stopsEl ? readStops(st, stopsEl, opacity) : [];
+  const userSpace = attr("gradientUnits")?.trim() === "userSpaceOnUse";
+  const gt = attr("gradientTransform");
+  const coord = (k, def2, ref) => {
+    const r = userSpace ? ref : 1;
+    return parseLength(attr(k, true), r) ?? parseLength(def2, r);
+  };
+  let coords;
+  if (kind === "linearGradient") coords = [coord("x1", "0%", st.vw), coord("y1", "0%", st.vh), coord("x2", "100%", st.vw), coord("y2", "0%", st.vh)];
+  else {
+    coords = [coord("cx", "50%", st.vw), coord("cy", "50%", st.vh), coord("r", "50%", diag(st))];
+    if (attr("fx", true) !== void 0 && coord("fx", "50%", st.vw) !== coords[0] || attr("fy", true) !== void 0 && coord("fy", "50%", st.vh) !== coords[1]) {
+      st.warn("Radial gradient focal point (fx/fy) is not supported and was ignored");
+    }
+  }
+  const def = { kind, stops: stopsEl ? parseStops(st, stopsEl) : [], userSpace, gt: gt ? parseTransform(gt, st.warn) : IDENTITY2, coords };
+  st.gradients.set(el, def);
+  return def;
+}
+function gradientPaint(st, el, opacity, bbox, m) {
+  const g = gradientDef(st, el);
+  const stops = g.stops.map((s) => ({ offset: s.offset, color: hex3(s.rgba, s.alpha * opacity) }));
   if (!stops.length) return NONE2;
   if (stops.length === 1) return { type: "solid", color: stops[0].color };
-  const userSpace = attr("gradientUnits")?.trim() === "userSpaceOnUse";
   let base = IDENTITY2;
-  if (!userSpace) {
+  if (!g.userSpace) {
     const b = bbox();
     if (!b || b.w <= 0 || b.h <= 0) {
       st.warn("objectBoundingBox gradient on a zero-width/height element; using its first stop");
@@ -30340,27 +30365,13 @@ function gradientPaint(st, el, opacity, bbox, m) {
     }
     base = [b.w, 0, 0, b.h, b.x, b.y];
   }
-  const gt = attr("gradientTransform");
-  const M = mul(m, mul(base, gt ? parseTransform(gt, st.warn) : IDENTITY2));
-  const coord = (k, def, ref) => {
-    const r2 = userSpace ? ref : 1;
-    return parseLength(attr(k, true), r2) ?? parseLength(def, r2);
-  };
-  if (kind === "linearGradient") {
-    const from = apply2(M, coord("x1", "0%", st.vw), coord("y1", "0%", st.vh));
-    const to = apply2(M, coord("x2", "100%", st.vw), coord("y2", "0%", st.vh));
-    return { type: "linear", from, to, stops };
-  }
-  const cx = coord("cx", "50%", st.vw);
-  const cy = coord("cy", "50%", st.vh);
-  const r = coord("r", "50%", diag(st));
-  if (attr("fx", true) !== void 0 && coord("fx", "50%", st.vw) !== cx || attr("fy", true) !== void 0 && coord("fy", "50%", st.vh) !== cy) {
-    st.warn("Radial gradient focal point (fx/fy) is not supported and was ignored");
-  }
+  const M = mul(m, mul(base, g.gt));
+  const c = g.coords;
+  if (g.kind === "linearGradient") return { type: "linear", from: apply2(M, c[0], c[1]), to: apply2(M, c[2], c[3]), stops };
   const ax = Math.hypot(M[0], M[1]);
   const ay = Math.hypot(M[2], M[3]);
   if (Math.abs(ax - ay) > 1e-6 * Math.max(ax, ay)) st.warn("Non-uniformly scaled radial gradient approximated by a circle");
-  return { type: "radial", center: apply2(M, cx, cy), radius: r * Math.sqrt(Math.abs(det(M))), stops };
+  return { type: "radial", center: apply2(M, c[0], c[1]), radius: c[2] * Math.sqrt(Math.abs(det(M))), stops };
 }
 function resolvePaint(st, raw, opacity, color, bbox, m) {
   const s = raw.trim();
@@ -30584,7 +30595,7 @@ function parseSvg(svg) {
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
   const { width, height, viewBox } = rootViewport(r, warn);
-  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map() };
+  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map() };
   const d = declared(st, r);
   let nodes = [];
   if (d.display !== "none") {
@@ -30993,6 +31004,7 @@ var SVG_VET_LIMITS = {
   minDash: 0.01,
   maxCssSelectors: 1e3,
   maxGradientStops: 64,
+  maxTransformOps: 64,
   maxExpandedBytes: 16 * 1024 * 1024
 };
 

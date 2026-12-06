@@ -1,4 +1,4 @@
-import { elementContours, mulMatrix, parseCss, stripCssComments, parseLength, parseSvg, parseTransform, parseXml, rootViewport, type CssRule, type Matrix, type SvgNode, type XmlEl } from "./svg-import.js";
+import { CSS_TOO_DEEP, elementContours, mulMatrix, parseCss, parseLength, parseSvg, parseTransform, parseXml, rootViewport, type CssRule, type Matrix, type SvgNode, type XmlEl } from "./svg-import.js";
 import type { Paint } from "./types.js";
 
 export interface SvgVetLimits {
@@ -12,6 +12,7 @@ export interface SvgVetLimits {
   minDash: number;
   maxCssSelectors: number;
   maxGradientStops: number;
+  maxTransformOps: number;
   /** Attribute and text bytes summed over every element visit, counting `<use>` expansion. */
   maxExpandedBytes: number;
 }
@@ -27,6 +28,7 @@ export const SVG_VET_LIMITS: SvgVetLimits = {
   minDash: 0.01,
   maxCssSelectors: 1_000,
   maxGradientStops: 64,
+  maxTransformOps: 64,
   maxExpandedBytes: 16 * 1024 * 1024,
 };
 
@@ -126,8 +128,7 @@ function vetTree(src: string, lim: SvgVetLimits, stats: SvgVetStats, err: Err, e
     if (UNSUPPORTED.has(tag) || (tag === "svg" && el.parent !== doc)) err(`unsupported: ${at} is not allowed`);
     if (tag === "style") {
       checkCss(el.text, at, lim, err, true);
-      if (cssDepth(stripCssComments(el.text)) > 2) err(`css: ${at} nests blocks more than 2 deep`);
-      else parseCss(el.text, cssRules, () => {});
+      parseCss(el.text, cssRules, (m) => m === CSS_TOO_DEEP && err(`css: ${at}: ${m}`));
     }
     if (/gradient$/.test(tag) && el.children.filter((c) => lowerLocal(c.tag) === "stop").length > lim.maxGradientStops) err(`elements: ${at} has more than ${lim.maxGradientStops} stops`);
     for (const [name, value] of Object.entries(el.attrs)) checkAttr(name, value, at, lim, err);
@@ -176,16 +177,6 @@ function checkImported(src: string, lim: SvgVetLimits, err: Err): void {
   res.nodes.forEach(visit);
 }
 
-function cssDepth(css: string): number {
-  let depth = 0;
-  let max = 0;
-  for (const c of css) {
-    if (c === "{") max = Math.max(max, ++depth);
-    else if (c === "}") depth--;
-  }
-  return max;
-}
-
 function shapeOf(el: XmlEl, tag: string, vw: number, vh: number, warn: Err): ElInfo["shape"] {
   if (!SHAPES.has(tag)) return null;
   const anchors = elementContours(el, tag, vw, vh, warn).flatMap((c) => c.points);
@@ -231,6 +222,9 @@ function checkAttr(name: string, value: string, at: string, lim: SvgVetLimits, e
   if (/^\s*javascript:/i.test(value)) err(`active: ${where} is a javascript: URL`);
   else if ((local === "href" || local === "src") && !value.trim().startsWith("#")) err(`external: ${where}="${value.slice(0, 60)}" is not a local #fragment`);
   if (local === "stroke-dasharray") checkDash(value, where, lim, err);
+  if ((local === "transform" || local === "gradienttransform") && (value.match(/[a-z]+\s*\(/gi)?.length ?? 0) > lim.maxTransformOps) {
+    err(`transform: ${where} has more than ${lim.maxTransformOps} operations`);
+  }
   checkCss(value, where, lim, err, !NO_NUMBERS.has(local));
 }
 
