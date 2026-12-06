@@ -1,4 +1,5 @@
 import { checkPaintRoles, docStyle, INK_MODES, inkPalette, paintIssueKey, paintSampleTimes, roleSwatches, type AnimaDocument, type Color, type InkMode, type InkPalette, type InkStyle, type PaintIssue } from "@raveanima/core";
+import { gapLines, type InkGap } from "./ink-gaps.js";
 import type { AppliedStep } from "./plan.js";
 
 export interface InkCheck {
@@ -60,7 +61,7 @@ function allowedText(i: PaintIssue, ink: InkCheck): string {
 
 const NAMES_THE_ROLE = new Set<PaintIssue["role"]>(["fill", "stroke", "text", "background"]);
 
-export function paintIssuesMessage(issues: PaintIssue[], ink: InkCheck, applied: AppliedStep[]): string {
+export function inkIssuesMessage(issues: PaintIssue[], gaps: InkGap[], ink: InkCheck, applied: AppliedStep[], doc: AnimaDocument): string {
   const refs = new Map(applied.flatMap((s) => (s.id && s.ref ? [[s.id, s.ref] as const] : [])));
   const line = (i: PaintIssue) => {
     const who = i.nodeId ? `${i.nodeId} ${JSON.stringify(i.name)}${refs.has(i.nodeId) ? ` (your ref "${refs.get(i.nodeId)}")` : ""}` : "artboard";
@@ -68,5 +69,7 @@ export function paintIssuesMessage(issues: PaintIssue[], ink: InkCheck, applied:
     return `- ${who}: ${NAMES_THE_ROLE.has(i.role) ? `${i.role} ` : ""}${i.paint}${at}; ${allowedText(i, ink)}`;
   };
   const toned = issues.some((i) => i.at.includes("rendered in tone")) ? "\nA style.set tone repaints every colour; do not set one." : "";
-  return `The plan ran, but it breaks the ${ink.mode} paint contract:\n${issues.map(line).join("\n")}${toned}\nFix these paints in the steps that set them and keep everything else.`;
+  const fix = [...(gaps.length ? ["draw what is missing"] : []), ...(issues.length ? ["fix these paints in the steps that set them"] : [])].join(", ");
+  const lines = [...gaps.map((g) => gapLines(g, doc, refs)), ...issues.map(line)];
+  return `The plan ran, but it breaks the ${ink.mode} ${issues.length ? "paint contract" : "style"}:\n${lines.join("\n")}${toned}\n${fix[0]!.toUpperCase()}${fix.slice(1)} and keep everything else.`;
 }

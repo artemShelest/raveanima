@@ -59,6 +59,7 @@ interface StepTrace {
   attempts: AttemptTrace[];
   applied?: AttemptTrace["applied"];
   checkWarnings?: StepOutcome["checkWarnings"];
+  inkWarnings?: StepOutcome["inkWarnings"];
   diff?: SceneDiff;
   undoSteps: string[];
   files: string[];
@@ -200,7 +201,7 @@ async function main(): Promise<void> {
   } finally {
     save();
   }
-  const summary = trace.steps.map((s) => `${s.id}:${s.ok ? "ok" : "failed"}/${s.attempts.length}${s.checkWarnings ? "+warn" : ""}`).join(" ");
+  const summary = trace.steps.map((s) => `${s.id}:${s.ok ? "ok" : "failed"}/${s.attempts.length}${s.checkWarnings || s.inkWarnings ? "+warn" : ""}`).join(" ");
   process.stdout.write(`${JSON.stringify({ out, steps: summary, reopenedEqual: trace.final.reopenedEqual })}\n`);
 }
 

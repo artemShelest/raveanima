@@ -1,7 +1,8 @@
 import type { AnimaDocument, Color, Editor, InkStyle, PaintIssue } from "@raveanima/core";
 import { issuesMessage, sceneIssues, type CheckIssue } from "./checks.js";
 import { correctionMessage, userMessage } from "./context.js";
-import { inkCheck, newPaintIssues, paintIssuesMessage, styleContract, type InkCheck } from "./ink-style.js";
+import { inkGaps, type InkGap } from "./ink-gaps.js";
+import { inkCheck, inkIssuesMessage, newPaintIssues, styleContract, type InkCheck } from "./ink-style.js";
 import type { ChatMessage, ChatResult, ModelOptions, OllamaClient } from "./ollama.js";
 import { applyPlan, parsePlan, PlanError, PLAN_FORMAT, type AppliedStep, type Plan } from "./plan.js";
 import { expandScope, scopeMessage, scopeViolations, type ScopeViolation } from "./scope.js";
@@ -16,9 +17,11 @@ export interface SessionConfig {
   options: ModelOptions;
   // Expanded to descendants when the step starts; every other existing node must stay untouched.
   scope?: string[];
-  // Not auto: the paint contract goes with the prompt; a plan adding paint issues gets one repair, then fails.
+  // Not auto: the paint contract goes with the prompt. Paint issues, and an addition that cannot draw on a blank
+  // scene, get one repair, then fail; any other ink gap gets the same repair, then is kept as an inkWarning.
   inkStyle?: InkStyle;
   accent?: Color;
+  strictInkGaps?: boolean;
   previewPng?: (doc: AnimaDocument, time: number) => Promise<string>;
 }
 
@@ -45,6 +48,7 @@ export interface AttemptTrace {
   checksSkipped?: string;
   outOfScope?: ScopeViolation[];
   paintIssues?: PaintIssue[];
+  inkGaps?: InkGap[];
   error?: { stage: PlanError["stage"]; message: string; stepIndex?: number; command?: string };
 }
 
@@ -53,6 +57,7 @@ export interface StepOutcome {
   attempts: AttemptTrace[];
   applied?: AppliedStep[];
   checkWarnings?: CheckIssue[];
+  inkWarnings?: InkGap[];
   cancelled?: true;
 }
 
@@ -83,6 +88,7 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
   const cancelled = (): StepOutcome => ({ context, attempts, cancelled: true });
   let limit = cfg.attempts;
   let repaired = false;
+  let gapNamed = false;
   for (let n = 1; n <= limit; n++) {
     if (signal?.aborted) return cancelled();
     let reply: ChatResult;
@@ -95,13 +101,17 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
     if (signal?.aborted) return cancelled();
     const nearContextLimit = (reply.promptTokens ?? 0) + (reply.evalTokens ?? 0) >= cfg.options.num_ctx * CONTEXT_MARGIN;
     const checks: CheckMode = !cfg.checks ? "off" : n < limit ? "reject" : "warn";
-    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope, ink), nearContextLimit };
+    const gaps: CheckMode = gapNamed && !cfg.strictInkGaps ? "warn" : "reject";
+    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope, ink && { ...ink, gaps }), nearContextLimit };
     attempts.push(attempt);
     onAttempt?.(attempt);
-    if (!attempt.error) return { context, attempts, applied: attempt.applied, ...(attempt.checks?.length ? { checkWarnings: attempt.checks } : {}) };
+    if (!attempt.error)
+      return { context, attempts, applied: attempt.applied, ...(attempt.checks?.length ? { checkWarnings: attempt.checks } : {}), ...(attempt.inkGaps?.length ? { inkWarnings: attempt.inkGaps } : {}) };
     if (attempt.error.stage === "style") {
-      if (repaired) return { context, attempts };
+      const namesGap = !!attempt.inkGaps?.length && !gapNamed;
+      if (repaired && !namesGap) return { context, attempts };
       repaired = true;
+      if (namesGap) gapNamed = true;
       limit = Math.max(limit, n + 2);
     }
     messages = [...messages, { role: "assistant", content: echoed(reply) }, { role: "user", content: correctionMessage(attempt.error.message) }];
@@ -121,11 +131,12 @@ function echoed(reply: ChatResult): string {
   return wasCutOff(reply) ? `(reply cut off after ${reply.evalTokens ?? "?"} tokens; omitted)` : reply.content;
 }
 
-// The last attempt keeps a plan that fails only the scene checks, so a step is not lost over a check. A scope
-// violation or a paint issue is never kept: those are the guarantees a selection and an ink style give the user.
+// What is kept with a warning and what rolls back: experiments/stage0/README.md#apply-and-retry and #ink-style.
 type CheckMode = "off" | "reject" | "warn";
 
-function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[], ink?: InkCheck): Omit<AttemptTrace, "nearContextLimit"> {
+const inkGapHard = (g: InkGap) => g.kind === "empty" && g.blankScene;
+
+function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[], ink?: InkCheck & { gaps: CheckMode }): Omit<AttemptTrace, "nearContextLimit"> {
   const { content: raw, ...meta } = reply;
   const base = { attempt, raw, ...meta };
   let plan: Plan;
@@ -136,7 +147,7 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     const cutOff = wasCutOff(reply) ? "The reply was cut off before the JSON ended; use fewer, simpler steps. " : "";
     return { ...base, applied: [], error: { stage: e.stage, message: cutOff + e.message } };
   }
-  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[] } = {};
+  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[]; inkGaps?: InkGap[] } = {};
   const accept = (before: AnimaDocument, applied: AppliedStep[]) => {
     if (scope) {
       const outOfScope = scopeViolations(before, ed.doc, scope);
@@ -147,15 +158,16 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     }
     if (ink) {
       let issues: PaintIssue[];
+      let gaps: InkGap[];
       try {
         issues = newPaintIssues(ink, before, ed.doc);
+        gaps = inkGaps(before, ed.doc);
       } catch (err) {
-        throw new PlanError("check", `The paint check could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
+        throw new PlanError("check", `The ink check could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
       }
-      if (issues.length) {
-        checked.paintIssues = issues;
-        throw new PlanError("style", paintIssuesMessage(issues, ink, applied));
-      }
+      if (issues.length) checked.paintIssues = issues;
+      if (gaps.length) checked.inkGaps = gaps;
+      if (issues.length || gaps.some(inkGapHard) || (gaps.length && ink.gaps === "reject")) throw new PlanError("style", inkIssuesMessage(issues, gaps, ink, applied, ed.doc));
     }
     if (checks === "off") return;
     try {

@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { OllamaClient, runStep, styleContract, systemPrompt, type SessionConfig, type StepOutcome } from "@raveanima/agent";
+import { OllamaClient, runStep, StepError, styleContract, systemPrompt, type ChatClient, type ChatResult, type SessionConfig, type StepOutcome } from "@raveanima/agent";
 import { clone, createDocument, createEditor, exportLottie, exportSvg, walkNodes, type AnimaDocument, type Editor } from "@raveanima/core";
 import { readDocument, writeDocument } from "../../packages/headless/src/io.js";
 import { previewBase64, writeStepEvidence } from "../stage0/evidence.js";
@@ -65,6 +65,8 @@ const Args = z.object({
   repair: z.boolean().default(false),
   "repair-missing": z.boolean().default(false),
   recheck: z.boolean().default(false),
+  replay: z.boolean().default(false),
+  "strict-ink-gaps": z.boolean().default(false),
   ollama: z.string().default("http://127.0.0.1:11434"),
 });
 type Args = z.infer<typeof Args>;
@@ -73,7 +75,7 @@ function parseCli(argv: string[]): Args {
   const str = { type: "string" } as const;
   const { values } = parseArgs({
     args: argv,
-    options: { model: str, out: str, subjects: str, modes: str, arms: str, temperature: str, seed: str, "num-ctx": str, "num-predict": str, attempts: str, ollama: str, vision: { type: "boolean" }, repair: { type: "boolean" }, "repair-missing": { type: "boolean" }, recheck: { type: "boolean" } },
+    options: { model: str, out: str, subjects: str, modes: str, arms: str, temperature: str, seed: str, "num-ctx": str, "num-predict": str, attempts: str, ollama: str, vision: { type: "boolean" }, repair: { type: "boolean" }, "repair-missing": { type: "boolean" }, recheck: { type: "boolean" }, replay: { type: "boolean" }, "strict-ink-gaps": { type: "boolean" } },
   });
   return Args.parse(values);
 }
@@ -105,7 +107,7 @@ interface CaseRecord {
   rule: Rule;
   temperature: number;
   seed: number;
-  selected?: { id: string; name: string };
+  selected?: Subjected;
   steps: StepRecord[];
   identity?: IdentityCheck;
   seconds: number;
@@ -146,7 +148,14 @@ function safeCheck(doc: AnimaDocument, mode: Mode, rule: Rule): DocCheck {
   }
 }
 
-function subjectNode(doc: AnimaDocument, re: RegExp): { id: string; name: string } | undefined {
+// fallback: no node name matched, so the follow-up edits the largest top-level node, which may not be the subject.
+interface Subjected {
+  id: string;
+  name: string;
+  fallback?: true;
+}
+
+function subjectNode(doc: AnimaDocument, re: RegExp): Subjected | undefined {
   const named: { id: string; name: string; group: boolean }[] = [];
   walkNodes(doc, (n) => re.test(n.name) && named.push({ id: n.id, name: n.name, group: n.type === "group" }));
   const hit = named.find((n) => n.group) ?? named[0];
@@ -156,7 +165,7 @@ function subjectNode(doc: AnimaDocument, re: RegExp): { id: string; name: string
     return n.type === "group" ? n.children.reduce((s, c) => s + size(c), 1) : 1;
   };
   const top = [...doc.root].sort((a, b) => size(b) - size(a))[0];
-  return top ? { id: top, name: doc.nodes[top]!.name } : undefined;
+  return top ? { id: top, name: doc.nodes[top]!.name, fallback: true } : undefined;
 }
 
 async function repair(client: OllamaClient, from: AnimaDocument, selection: string[], cfg: SessionConfig, system: string, dir: string, id: string, mode: Mode, rule: Rule): Promise<StepRecord> {
@@ -168,6 +177,7 @@ async function repair(client: OllamaClient, from: AnimaDocument, selection: stri
 function sessionConfig(args: Args, temperature: number, seed: number, inkStyle?: Mode): SessionConfig {
   return {
     inkStyle,
+    strictInkGaps: args["strict-ink-gaps"],
     model: args.model,
     think: false,
     attempts: args.attempts,
@@ -242,7 +252,8 @@ function verdict(s?: StepRecord): string {
   if (!s) return "-";
   if (!s.ok) return s.outcome.attempts.at(-1)?.error?.stage === "style" ? "off-style after repair" : "rejected";
   const v = s.native!.pass ? "pass" : [...new Set(s.native!.issues.map((i) => i.kind))].join("+");
-  const repaired = styleRepaired(s) ? `${v} after repair` : v;
+  const warned = s.outcome.inkWarnings?.length ? ` (ink warning: ${s.outcome.inkWarnings.map((g) => g.kind).join("+")})` : "";
+  const repaired = (styleRepaired(s) ? `${v} after repair` : v) + warned;
   return s.native!.tone === "color" ? repaired : `${repaired} (tone ${s.native!.tone})`;
 }
 
@@ -268,11 +279,81 @@ function summarize(out: string): string {
     .map(readCase)
     .map((c) => {
       const by = (id: string) => c.steps.find((s) => s.id === id);
-      const id = c.identity ? (c.identity.pass ? "ids ok" : `ids: -${c.identity.removed.length} ~${c.identity.reparented.length}`) : "-";
+      const ids = c.identity ? (c.identity.pass ? "ids ok" : `ids: -${c.identity.removed.length} ~${c.identity.reparented.length}`) : "-";
+      const id = c.identity && c.selected?.fallback ? `${ids}, fallback subject ${c.selected.id} ${JSON.stringify(c.selected.name)}` : ids;
       return `| ${c.mode} | ${c.arm} | ${c.subject} | t${c.temperature}/s${c.seed} | ${verdict(by("initial"))} | ${verdict(by("initial-repair"))} | ${verdict(by("followup"))} | ${verdict(by("followup-repair"))} | ${id} | ${c.seconds} |`;
     })
     .sort();
-  return ["| mode | arm | subject | sampling | initial | repair | follow-up | repair | identity | s |", "|---|---|---|---|---|---|---|---|---|---|", ...rows].join("\n");
+  return ["| mode | arm | subject | sampling | initial | repair | follow-up | repair | identity | s |", "|---|---|---|---|---|---|---|---|---|---|", ...rows, "", metrics(out)].join("\n");
+}
+
+// First reply: the model's first plan is kept as is and passes. First plan: the first plan that applies (after any
+// execution failures) is kept without the style repair and passes. A plan kept with an ink warning passes neither.
+function metrics(out: string): string {
+  const cases = caseDirs(out).map(readCase);
+  const keys = [...new Set(cases.map((c) => `${c.mode} | ${c.arm}`))].sort();
+  const rows = keys.map((k) => {
+    const group = cases.filter((c) => `${c.mode} | ${c.arm}` === k);
+    const steps = group.flatMap((c) => c.steps.filter((s) => s.id === "initial" || s.id === "followup"));
+    const kept = steps.filter((s) => s.ok);
+    const clean = (s: StepRecord) => s.native!.pass && !s.outcome.inkWarnings?.length;
+    const firstReply = kept.filter((s) => clean(s) && s.outcome.attempts.length === 1).length;
+    const firstPlan = kept.filter((s) => clean(s) && !styleRepaired(s)).length;
+    const afterRepair = kept.filter(clean).length;
+    const warned = kept.filter((s) => s.outcome.inkWarnings?.length).length;
+    const fallback = group.filter((c) => c.selected?.fallback && c.steps.some((s) => s.id === "followup")).length;
+    return `| ${k} | ${group.length * 2} | ${steps.length} | ${kept.length} | ${group.length * 2 - steps.length} | ${firstReply} | ${firstPlan} | ${afterRepair} | ${warned} | ${fallback} |`;
+  });
+  return ["| mode | arm | intended | attempted | kept | skipped | first reply | first plan | after repair | ink warning | fallback subject |", "|---|---|---|---|---|---|---|---|---|---|---|", ...rows].join("\n");
+}
+
+class RepliesExhausted extends Error {}
+
+const describeOutcome = (o: StepOutcome) =>
+  o.attempts
+    .map((a) => {
+      const gaps = a.inkGaps?.length ? `(${a.inkGaps.map((g) => g.kind).join("+")})` : "";
+      return a.error ? `${a.error.stage}${gaps}` : `kept${gaps ? ` with warning${gaps}` : ""}`;
+    })
+    .join(", ");
+
+// Feeds each prompt's saved replies, rejected ones included, to the current runStep from the scene the prompt started
+// from; the follow-up starts from the recorded initial document even when the replay changes the initial.
+async function replay(args: Args, out: string): Promise<string> {
+  const rows: string[] = [];
+  for (const dir of caseDirs(out)) {
+    const c = readCase(dir);
+    let initialChanged = false;
+    for (const s of c.steps.filter((x) => x.id === "initial" || x.id === "followup")) {
+      const ed = createEditor(s.id === "initial" ? createDocument({ name: `${c.subject}-${c.mode}`, ...ARTBOARD }) : readDocument(join(dir, "initial.anima")));
+      if (s.id === "followup") ed.execute("select.set", { ids: c.selected ? [c.selected.id] : [] });
+      const saved: ChatResult[] = s.outcome.attempts.map((a) => ({ content: a.raw, latencyMs: a.latencyMs, doneReason: a.doneReason, promptTokens: a.promptTokens, evalTokens: a.evalTokens }));
+      const client: ChatClient = {
+        chat: async () => {
+          const next = saved.shift();
+          if (!next) throw new RepliesExhausted();
+          return next;
+        },
+      };
+      let outcome: StepOutcome;
+      let exhausted = false;
+      try {
+        outcome = await runStep(client, ed, sessionConfig(args, c.temperature, c.seed, c.arm === "p" ? c.mode : undefined), "", s.prompt);
+      } catch (err) {
+        if (!(err instanceof StepError && err.cause instanceof RepliesExhausted)) throw err;
+        outcome = err.outcome;
+        exhausted = true;
+      }
+      const score = (o: StepOutcome, doc: () => AnimaDocument) => (o.applied ? ` [${safeCheck(doc(), c.mode, c.rule).pass ? "pass" : "fail"}]` : "");
+      const recorded = describeOutcome(s.outcome) + score(s.outcome, () => readDocument(join(dir, `${s.id}.anima`)));
+      const replayed = describeOutcome(outcome) + (exhausted ? ", needs a new reply" : "") + score(outcome, () => ed.doc);
+      const changed = recorded !== replayed;
+      if (s.id === "initial") initialChanged = changed;
+      const rerun = exhausted || (s.id === "followup" && initialChanged);
+      if (changed || rerun) rows.push(`| ${c.subject} | ${c.mode} | ${c.arm} | t${c.temperature}/s${c.seed} | ${s.id} | ${recorded} | ${replayed} | ${rerun ? "yes" : "no"} |`);
+    }
+  }
+  return ["| subject | mode | arm | sampling | prompt | recorded | replayed | rerun |", "|---|---|---|---|---|---|---|---|", ...rows.sort()].join("\n");
 }
 
 async function main(): Promise<void> {
@@ -282,6 +363,10 @@ async function main(): Promise<void> {
   const arms = pick(args.arms, ["1", "2", "p"], "arms").map((a) => (a === "p" ? a : Number(a))) as Arm[];
   const client = new OllamaClient(args.ollama);
   const out = resolve(args.out);
+  if (args.replay) {
+    process.stdout.write((await replay(args, out)) + "\n");
+    return;
+  }
   if (args.recheck) {
     recheck(out);
     process.stdout.write(summarize(out) + "\n");

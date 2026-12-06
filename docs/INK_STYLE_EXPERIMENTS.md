@@ -1,6 +1,6 @@
 # Ink drawing modes: prompt experiment and conditional style selector
 
-Status: proposed, engine feasibility checked; local-model smoke test run (Experiment B), prompt-only fails the gate, also [after the agent fixes](../experiments/ink-style/RESULTS.md#after-agent-fixes); selector contract and bounded paint repair in the agent, [product path](../experiments/ink-style/RESULTS.md#product-selector); Style select in the desktop [Prompt panel](../README.md#prompt-panel).
+Status: proposed, engine feasibility checked; local-model smoke test run (Experiment B), prompt-only fails the gate, also [after the agent fixes](../experiments/ink-style/RESULTS.md#after-agent-fixes); selector contract and bounded paint and empty-scene repair in the agent, [product path, runs 1 to 3](../experiments/ink-style/RESULTS.md#product-selector); Style select in the desktop [Prompt panel](../README.md#prompt-panel).
 Baseline: main at `14cfa3866655aec8f89419528c17f6fee2d7a03a`.
 
 ## Objective

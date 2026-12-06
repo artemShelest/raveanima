@@ -36,7 +36,9 @@ npx tsx experiments/ink-style/run.ts --model gemma4:31b-it-q4_K_M --vision --rep
 ```
 
 `--recheck` re-scores saved documents; `--repair-missing` runs one repair for each prompt that fails under the
-current checker and has none yet (selection: the case's subject, not the selection at run time).
+current checker and has none yet (selection: the case's subject, not the selection at run time); `--replay`
+re-runs the saved replies through the current agent checks ([Under the final check](#under-the-final-check));
+`--strict-ink-gaps` makes every ink gap a hard failure (`SessionConfig.strictInkGaps`).
 
 ## Checker
 
@@ -303,54 +305,136 @@ runs of the cells already decided by run 1, other models and think mode, as abov
 
 ## Product selector
 
-Run 1 again through the product path: `run.ts --arms p` sends the same prompts (subject plus the doc's style
+Runs 1 to 3 through the product path: `run.ts --arms p` sends the same prompts (subject plus the doc's style
 sentence) with `SessionConfig.inkStyle` set to the mode and the default accent, so the contract comes from
-`styleContract` and the paint check and its single repair run inside `runStep` before a plan is kept
+`styleContract` and the paint check, the ink gaps and their repair run inside `runStep` before a plan is kept
 ([Ink style](../stage0/README.md#ink-style)); the harness adds no contract and no repair of its own. The product
-contract is arm 2's with three changes: "terracotta accents" is "accents", strokes and text are both ink and "ink
-is never a fill", and "do not repaint existing nodes the request does not mention". The contract now says "every
-other new shape" where the run's said "every other shape", and the repair now also gets a retry and compares
-before and after at the same sample times; not re-run, as every run's baseline was empty (fresh documents,
-follow-ups from passing initials). Same model, digest, Ollama,
-options and sampling (t0, seed 42) as above; source `3217dfa`, system prompt 15 743 chars, prompts 4 570 to 9 534
-tokens. The accepted documents are scored with `checkDocument` (exact rule) as before, so a prompt passes only if
-its palette and the structure checks the product does not enforce (`noInk`, `noShading`, `noAccent`,
-`missingStroke`) pass. 12 cases, 24 prompts; with one run the arm 2 cells of run 1 are the comparison.
+contract is arm 2's with three changes: "terracotta accents" is "accents", strokes and text are both ink and "ink is
+never a fill", and "do not repaint existing nodes the request does not mention". Same model, digest, Ollama and
+options as above; sampling as in the first runs (run 1 temperature 0, seed 42; runs 2 and 3 temperature 0.6, seeds
+1 and 2); system prompt 15 804 chars, prompts 4 589 to 11 174 tokens.
 
-| Mode | First pass | After one repair | Arm 2 run 1, after the agent fixes | Failures |
+Sources, all scored with the `check.ts` of `3217dfa` (unchanged since):
+
+| Cases | Commit | Ink gaps |
+|---|---|---|
+| Robot, 12 | `9baa7eb` | every gap hard after one repair |
+| Walker, 12 | `d497344` | as `9baa7eb` (the commits differ only in the gap message; the walker's kept documents have no gap under either) |
+| Street, 6: strokes runs 1 and 2, strokes + shades runs 1 to 3, strokes + shades + accent run 1 | `79a8827` (the final check), `out/product-rerun` | final rule, not strict |
+| Street, the other 6 | `9baa7eb` | every gap hard after one repair |
+
+The 6 street cases are rerun because their outcomes depend on the final rule ([Under the final
+check](#under-the-final-check)); between `9baa7eb` and `79a8827` the package sources change only in `ink-gaps.ts` and
+`session.ts`, so the prompts are the same.
+
+| Prompts | Count |
+|---|---|
+| Intended (36 cases, initial and follow-up) | 72 |
+| Attempted | 67 |
+| Kept | 62 (31 initials, 31 follow-ups) |
+| Left unapplied | 5 (robot initials, `empty`) |
+| Skipped (follow-up not run, its initial unapplied) | 5 |
+
+```sh
+npx tsx experiments/ink-style/run.ts --model gemma4:31b-it-q4_K_M --vision --arms p --subjects robot,street --out experiments/ink-style/out/product
+npx tsx experiments/ink-style/run.ts --model gemma4:31b-it-q4_K_M --vision --arms p --subjects robot,street --temperature 0.6 --seed 1 --out experiments/ink-style/out/product
+npx tsx experiments/ink-style/run.ts --model gemma4:31b-it-q4_K_M --vision --arms p --subjects street --modes strokes,strokes-shades,strokes-shades-accent --out experiments/ink-style/out/product-rerun
+```
+
+Run 3 is the second command with `--seed 2`; the walker ran the same commands with `--subjects walker`. The rerun's
+runs 2 and 3 are the third command with `--temperature 0.6 --seed 1 --modes strokes,strokes-shades` and
+`--temperature 0.6 --seed 2 --modes strokes-shades`.
+
+Three measures per prompt, each requiring the kept document to pass `checkDocument` (exact rule: the palette plus
+the structure checks `noInk`, `noShading`, `noAccent`, `missingStroke`, which the product does not enforce):
+
+- **First reply**: the model's first reply is kept as is.
+- **First plan**: the first plan that applies is kept without the style repair; replies that failed to apply or a
+  scene check rejected before it do not count against it. This is the measure the earlier tables call first pass.
+- **After one repair**: kept with or without the repair.
+
+A prompt the product leaves unapplied, and a follow-up not run because its initial was, fails all three. All 62 kept
+prompts pass `checkDocument`; none was kept with an ink warning. Every entry in the last column is a prompt the
+product did not apply or a repair. The 6 street cases at `9baa7eb` have their failed attempts as a total only (at most
+18, the total over all 12 street cases then), so their first reply is a bound: at most first plan, at least first
+plan less their prompts that pass first plan. Robot and walker prompts had no failed attempt but the gaps.
+
+| Mode | First reply | First plan | After one repair | Not first plan (run: prompt, cause) |
 |---|---|---|---|---|
-| Strokes only | 6/6 | 6/6 | 6/6 | - |
-| Strokes + accent | 6/6 | 6/6 | 5/6 | - |
-| Strokes + shades | 5/6 | 6/6 | 2/6 | - |
-| Strokes + shades + accent | 2/6 | 4/6 | 4/6 | robot initial is an empty group and its follow-up adds one unshaded shape (`noInk`, `noShading`, `noAccent`), palette clean, so the product accepted both |
+| Strokes only | 10 to 12/18 | 14/18 | 14/18 | runs 1, 2: robot initial unapplied (`empty`), follow-up not run |
+| Strokes + accent | 9 to 15/18 | 15/18 | 16/18 | run 2: robot initial unapplied (`empty`), follow-up not run; run 3: robot initial repaired (`empty`) |
+| Strokes + shades | 14/18 | 14/18 | 18/18 | run 3: robot initial repaired (`empty`); runs 1 to 3: street initial repaired (grey rain strokes) |
+| Strokes + shades + accent | 8 to 10/18 | 11/18 | 14/18 | runs 1, 2: robot initial unapplied (`empty`), follow-up not run; runs 1 to 3: street initial repaired (grey rain strokes) |
 
-- **Paint check.** All 24 prompts were applied; every applied document is palette clean under `checkDocument`. The
-  check rejected 3 plans, each repaired at the first try: the shades and shades + accent street initials drew
-  four rain drops with `#707070` strokes (`wrongRole`), and the shades + accent street follow-up filled a bicycle
-  seat with ink. The repair message named each node with its id, name and the plan's ref, role, paint, the frame
-  (`a20@0`) and the allowed stroke paints. Both street initials reached the repair on their third attempt, after
-  two rejected plans (a string `fontWeight`, a child added to a rect), so their repair ran as a fourth attempt
-  past the 3-attempt budget, as intended. No step ended in the clear failure.
-- **Other rejections.** 6 attempts failed to apply: 3 string `fontWeight`, 3 children added to a rect, all in street
-  initials and fixed on retry. No `style.set` tone in any accepted document.
-- **Identity.** No follow-up removed, retyped, reparented or repainted an existing node (arm 2 after the fixes
-  repainted 1 to 6 nodes in 3 cases). The strokes + accent walker follow-up only moved the selected figure (one
-  `node.update`) and added no detail.
-- **Visual** (`product-initial.jpg`, initial frames at t = 0, subjects as rows, modes as columns). Robots read in
-  three modes, with the accent on the visor and the shading as two greys; the shades + accent robot frame is
-  empty. Walkers are minimal (a stick figure; in strokes + accent a head on one line); the strokes + shades walker
-  is not in frame at t = 0, only the tree shows; the shades + accent walker has grey clothes, accent shoes and an
-  accent stripe. Street scenes stay weak: in strokes and strokes + accent the unfilled bicycle sits over building outlines,
-  so their lines show through the wheels, and the shade modes are a few large grey blocks with no bicycle at t = 0.
-- **Timings.** 34 model calls (attempts in the case traces), median 17.4 s, max 24.5 s, 434 s in total (the first call loaded the model, 5.8 s);
-  median case 23.5 s, max 80 s.
+Gate (the doc's: per mode at least 17/18 first pass over three runs, the rest recovering with one repair, no
+recurring visual or identity failure), measured on first plan, the more lenient measure. **All four modes fail.**
 
-![Product path, run 1 initial frames](product-initial.jpg)
+| Mode | Verdict |
+|---|---|
+| Strokes only | **fails**: 14/18 first plan, 0 of 4 failures recovered; empty robot initial in 2 of 3 runs |
+| Strokes + accent | **fails**: 15/18 first plan, 1 of 3 recovered; empty robot initial in 2 of 3 runs |
+| Strokes + shades | **fails**: 14/18 first plan, 4 of 4 recovered; grey rain strokes in all 3 street initials; street follow-up detail out of frame in runs 2 and 3; fallback subject in run 1 |
+| Strokes + shades + accent | **fails**: 11/18 first plan, 3 of 7 recovered; empty robot initial in 2 of 3 runs; grey rain strokes in all 3 street initials |
 
-Against the doc's gate (17/18 over three runs, the rest recovering with one repair, no recurring visual or
-identity failure): run 1 decides strokes + shades + accent as failing (4 failures of 6, 2 of them not
-repairable by the paint check since they are an empty scene). Strokes only and strokes + accent have no failures
-and strokes + shades one, repaired, so those three remain within reach; runs 2 and 3 were not run. Strokes only
-again shows hidden building lines through the street bicycle, as in every earlier run of that subject. The 3
-wrong-role paints the check caught were each fixed by the one named repair; what remains is scene structure
-(empty or near-empty frames), which the paint roles do not check.
+What the checks caught:
+
+- **Ink gaps.** `empty` rejected 12 plans in 7 robot initials (`9baa7eb`), each a single `node.add` of an empty group
+  "Robot Head" (42 to 58 tokens, ended by stop). In 5 the repair returned the identical plan, at temperature 0 and 0.6
+  alike, and the step ended unapplied; in 2 (strokes + accent and strokes + shades, run 3) it drew the robot (9 and 10
+  steps). Kept, each would be an empty frame failing `checkDocument` (`noInk`). In the 6 rerun street cases no gap
+  fired: no gap repair and no ink warning. In 4 of their follow-ups (strokes run 1, strokes + shades runs 2 and 3,
+  strokes + shades + accent run 1) the detail (a basket, handlebar or seat) is added under the bicycle, which the
+  camera group's move keeps out of frame at every sample; the camera exemption counts it as shown, so the plan is
+  kept, `checkDocument` passes it, and the detail cannot be seen. Without the exemption each is `unseen`.
+- **Paint check.** 6 plans rejected, all shade-mode street initials (runs 1 to 3 of strokes + shades and of strokes +
+  shades + accent), each for grey rain-drop strokes (`wrongRole`); in each the plan after the one named repair had
+  no paint issue (in strokes + shades run 3 it then failed the off-canvas scene check once before a plan was kept).
+  No plan had both paint issues and a gap.
+- **Other rejections**, each fixed on retry. Rerun street cases: 10 attempts failed to apply (5 string `fontWeight`,
+  3 children added to a rect, 2 unknown refs) and 1 plan failed the off-canvas scene check. Street cases at
+  `9baa7eb`: at most 18 failed to apply. No `style.set` tone in any kept document.
+- **Identity.** None of the 31 kept follow-ups removed, retyped, reparented, wrapped or repainted a node; each added
+  one node. The follow-up edits the subject `subjectNode` selects: the first node whose name matches the subject,
+  else (fallback) the largest top-level node. In the strokes + shades run 1 street follow-up the fallback picked n1
+  "Camera" (the plan added a street lamp to it), which does not count as identity success. The 25 follow-ups not
+  rerun have no record of how their subject was chosen.
+- **Visual** (`product-runs.jpg`: initial frames at t = 0, rows subject x run, columns the modes; grey tiles are
+  initials left unapplied; tiles marked rerun are from `79a8827`, of which strokes run 2 and strokes + shades runs 1
+  to 3 differ visibly from the `9baa7eb` frames they replace). The robot is drawn in 7 of 12 initials and reads in
+  each: a rounded head, visor and antenna, the accent on the visor and antenna tip, shading as two greys. Walkers are
+  drawn in all 12, but the figure stands at the left edge and the tree at the right, so the branch is never behind
+  the person; strokes-only and accent figures are stick figures (in accent runs 1 and 2 an accent head on a single
+  line), shade-mode figures are clothed, with the arms across the torso. The street is weak in every mode: the
+  bicycle is in frame at t = 0 in 6 of 12 initials (none in strokes + shades) and the shop sign in 4; the shade modes
+  are a few large grey blocks; in strokes + accent runs 2 and 3 the unfilled bicycle sits over a building, whose lines
+  show through the wheels.
+- **Timings.** Cases at `9baa7eb` and `d497344` (all 36, including the 6 since rerun): 103 model calls, median 7.3 s,
+  max 28.5 s, 1 112 s in total; median case 23 s, max 84 s. Rerun: 27 calls, median 17.2 s, max 69.4 s (47 s of it
+  loading the model), 431 s in total; cases 33 to 96 s.
+
+![Product path, runs 1 to 3, initial frames](product-runs.jpg)
+
+### Under the final check
+
+The final check makes `unseen` an estimate kept with a warning after its repair, keeps `empty` on a blank scene and
+paint issues hard, and counts a node the camera group frames out as shown ([Ink style](../stage0/README.md#ink-style)).
+`run.ts --replay` feeds each prompt's saved replies, rejected ones included, to the current `runStep` from the scene
+the prompt started from and lists every prompt whose outcome changes, marking those that would need a reply the run
+does not have. On the traces of [After agent fixes](#after-agent-fixes) (arms 1 and 2, no ink check, gitignored
+`out/after-fixes`), `run.ts --model - --replay --out experiments/ink-style/out/after-fixes` at `698e426` replays all 72
+prompts to their recorded outcome.
+
+The raw replies of the `9baa7eb` and `d497344` cases cannot be replayed: they were in the gitignored `out/product` of
+a worktree since removed. From their plans as described above:
+
+- The 7 robot initials with `empty` are unchanged: a lone empty group on a blank scene is still a hard failure.
+- The 6 street follow-ups `unseen` then depend on the camera exemption and the soft `unseen`; those 6 cases are the
+  ones rerun.
+- Every other prompt had no gap at any attempt. A gap could appear only if every added node is one the final check
+  newly finds empty (a lone point, blank text, a zero scale) or newly clipped; that is not checkable without the
+  documents.
+
+Reading: the selector holds the palette (every kept prompt is clean, every paint repair succeeded). The `empty` gap
+turns the empty robot into a named failure, but the empty robot plan is repeated verbatim in 5 of 7. What keeps
+every mode below the gate is scene structure the paint roles cannot see, the empty robot plan and street scenes whose
+camera move frames the subject out, not the paint contract.

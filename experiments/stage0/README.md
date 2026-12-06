@@ -77,16 +77,44 @@ alone. A document with a `style.set` tone other than color is refused before the
 repaints every colour. Before a plan is kept, `checkPaintRoles` (`packages/core/src/paint-roles.ts`) checks the
 scene as drawn; an issue the document did not already have at the same sample times (so existing artwork, even
 off-style, is never the plan's fault) rolls the plan back and is sent like a failed step, naming each node (id,
-name, the plan's ref), role, paint, frame and the paints allowed for that role (`paintIssuesMessage`), on the
-attempt's `paintIssues`. Once per step, that repair gets its own attempt and one retry, even past `--attempts`; a
-second paint failure ends the step with the scene unchanged. A paint check that throws is a `check` error, not a
-paint failure. Nothing is ever recoloured automatically.
+name, the plan's ref), role, paint, frame and the paints allowed for that role, on the attempt's `paintIssues`.
+The same check looks for ink gaps (`inkGaps`, `ink-gaps.ts`, on the attempt's `inkGaps`): a plan that adds nodes of
+which none can be seen. A plan that adds no node (moves, edits, deletes) never has one.
+
+- `empty` is definite: at every sample time no added node (or a node inside an added group) has a visible fill or
+  stroke on geometry that draws. Drawing nothing means: no visible paint, blank text, a trim window that leaves no
+  segment (`trimContours`), a contour with no segment (a single point; a valid subpath or a closed contour with
+  handles draws), an empty group, or a singular world matrix (a zero scale on the node or an ancestor). Visibility
+  and placement are not part of it.
+- `unseen` is an estimate: the additions can draw, but none is shown inside the artboard at a sample time. Shown means
+  drawn (`drawnNodes`: visible, opacity above 0, not a clip mask) with its world box, grown by half the stroke width
+  along each transformed axis, overlapping the artboard and every ancestor clip mask's box. A node inside the camera
+  group of `camera.setup` also counts as shown when it is with the camera's transform reset, as in the scene checks,
+  so a part the camera frames out on purpose (for a later shot) is no gap.
+
+What `unseen` cannot see, by design: samples are the scene check times only (t = 0 and the active clip's
+quarters), so a node shown only between them counts as unseen; bounds are boxes, so a node inside a mask's box but
+outside its shape, or covered by another node (occlusion), counts as shown; blur, shadow and stroke miters are
+ignored. The check is a heuristic for the repair, not a renderer.
+
+An `empty` addition on a scene that drew nothing before (`blankScene`, the first drawing) rolls the plan back; so do
+paint issues. Any other gap rolls the plan back until the model has had one message naming a gap, and is kept
+after that, on the step's `inkWarnings`, like a scene check on the last attempt. `SessionConfig.strictInkGaps` (the ink-style harness's
+`--strict-ink-gaps`) treats every gap as a rollback. The repair names, per parent the new nodes went under, what is
+known: why they draw nothing, that they or their parent are hidden, that a clip mask box cuts them, or that they lie
+outside the artboard with their world box at t = 0. It keeps the parent: under a parent that is itself off the
+artboard it says so, and under one on it, it gives the artboard's span in the parent's local coordinates (all four
+corners; omitted for a singular matrix). It never suggests moving them to another group or changing the camera.
+Gaps and paint issues go in one message (`inkIssuesMessage`). Once per step, that repair gets its own attempt and one
+retry, even past `--attempts`; a second failure that is not kept ends the step with the scene unchanged, except that
+a first gap after a paint-only repair still gets its own named repair. A check that
+throws is a `check` error, not a style failure. Nothing is ever recoloured automatically.
 
 ## Output
 
 | File | Content |
 | --- | --- |
-| `trace.json` | Run metadata (commit, model, Ollama version and capabilities, options, allowlist). Per step: prompt, user message, attempts (raw reply, thinking, parsed plan, error, wall-clock latency plus Ollama load, prompt-eval and eval ms, prompt and eval token counts, `nearContextLimit`, done reason, applied commands with resolved params and ids, on a failed attempt rolled back; `checks`, the scene check issues, `[]` when they passed), `checkWarnings` when the last attempt was kept despite them, scene diff, undo stack, files. Written after every step and on abort, with `error` set if Ollama or rendering failed mid-run. |
+| `trace.json` | Run metadata (commit, model, Ollama version and capabilities, options, allowlist). Per step: prompt, user message, attempts (raw reply, thinking, parsed plan, error, wall-clock latency plus Ollama load, prompt-eval and eval ms, prompt and eval token counts, `nearContextLimit`, done reason, applied commands with resolved params and ids, on a failed attempt rolled back; `checks`, the scene check issues, `[]` when they passed), `checkWarnings` when the last attempt was kept despite them, `inkWarnings` when a plan was kept with an ink gap, scene diff, undo stack, files. Written after every step and on abort, with `error` set if Ollama or rendering failed mid-run. |
 | `<step>.anima`, `<step>.png` | Document after the step and its frame at t = 0. |
 | `<step>-sheet.png`, `<step>-even.png` | Contact sheets of the active animation when one exists: at key times and their midpoints (ends at the last key), and evenly spaced over the full duration (shows a hold after the keys). |
 | `final.anima`, `final.svg`, `final.png` | Final document, reopened and compared with the editor's (`final.reopenedEqual`), plus SVG and PNG at t = 0. |

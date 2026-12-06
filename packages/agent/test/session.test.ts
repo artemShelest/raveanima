@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { InkStyle } from "@raveanima/core";
-import { runStep, type ChatClient, type ChatRequest, type SessionConfig } from "../src/index.js";
+import type { Editor, InkStyle } from "@raveanima/core";
+import { runStep, type ChatClient, type ChatRequest, type InkGap, type SessionConfig } from "../src/index.js";
 import { newEditor, rect, snapshot } from "./scene.js";
 
 const cfg: SessionConfig = { model: "m", think: false, attempts: 3, checks: true, options: { temperature: 0, seed: 1, num_ctx: 16384, num_predict: 512 } };
@@ -58,6 +58,8 @@ describe("runStep", () => {
   };
   const key = (nodeId: string, prop: string, time: number, value: unknown) => ({ command: "keyframe.set", ref: "", params: { nodeId, prop, time, value } });
   const slip = { content: "not json", latencyMs: 0 };
+  const robot = { command: "node.add", ref: "robot", params: { type: "group", props: { name: "Robot" } } };
+  const head = { command: "node.add", ref: "", params: { type: "rect", parent: "$robot", props: { name: "Head", width: 40, height: 40, transform: { x: 200, y: 150 }, fill: null, stroke: { paint: "#202020", width: 3 } } } };
   type Ids = ReturnType<typeof offStyleScene>["ids"];
 
   it.each<[string, InkStyle, number, (ids: Ids) => ReturnType<typeof reply>[], number, boolean, RegExp?]>([
@@ -67,6 +69,8 @@ describe("runStep", () => {
     ["the repair runs past a one-attempt budget", "strokes", 1, () => [eye("#202020"), eye(null)], 2, true],
     ["a slip on the repair attempt still gets a retry", "strokes", 1, () => [eye("#202020"), slip, eye(null)], 3, true],
     ["keys on another node leave the existing colour animation alone", "strokes", 1, (ids) => [reply(key(ids.box, "opacity", 0.7, 1), key(ids.box, "transform.x", 0.3, 50))], 1, true],
+    ["strokes applies the plan repaired after adding only an empty group", "strokes", 3, () => [reply(robot), reply(robot, head)], 2, true, /nothing the plan added can draw[^]*"Robot" \(your ref "robot"\) at the root: an empty group draws nothing/],
+    ["an edit deleting one of several nodes is applied at once", "strokes", 3, (ids) => [reply({ command: "node.delete", ref: "", params: { ids: [ids.box] } })], 1, true],
     ["recolouring the existing off-style Sun is the plan's issue", "strokes", 3, (ids) => Array(3).fill(reply({ command: "node.update", ref: "", params: { id: ids.sun, props: { fill: "#00ff00" } } })), 2, false, /"Sun": fill #00ff00/],
   ])("%s", async (_, inkStyle, attempts, script, calls, applied, repairNames) => {
     const { ed, ids } = offStyleScene();
@@ -82,6 +86,23 @@ describe("runStep", () => {
     if (applied) return;
     expect(snapshot(ed)).toEqual(before);
     expect(outcome.attempts.at(-1)!.error?.stage).toBe("style");
+  });
+
+  const hidden = reply({ command: "node.add", ref: "", params: { type: "rect", props: { name: "Kite", visible: false, width: 20, height: 20, transform: { x: 200, y: 150 }, fill: null, stroke: { paint: "#202020", width: 3 } } } });
+  it.each<[string, () => Editor, boolean, ReturnType<typeof reply>[], number, InkGap["kind"][] | null]>([
+    ["a second empty group on a blank scene rolls back", newEditor, false, [reply(robot), reply(robot)], 2, null],
+    ["an unseen addition is kept with a warning after its repair", () => offStyleScene().ed, false, [hidden, hidden], 2, ["unseen"]],
+    ["an unseen addition after a paint repair still gets its own repair", () => offStyleScene().ed, false, [eye("#202020"), hidden, hidden], 3, ["unseen"]],
+    ["strictInkGaps fails an unseen addition after its repair", () => offStyleScene().ed, true, [hidden, hidden], 2, null],
+  ])("%s", async (_, scene, strictInkGaps, replies, calls, warnings) => {
+    const ed = scene();
+    const before = snapshot(ed);
+    const outcome = await runStep(scripted(...replies), ed, { ...cfg, inkStyle: "strokes", strictInkGaps }, "sys", "draw");
+    expect(outcome.attempts).toHaveLength(calls);
+    expect(outcome.inkWarnings?.map((g) => g.kind) ?? null).toEqual(warnings);
+    if (warnings) return expect(ed.history().undo).toHaveLength(before.history.undo.length + 1);
+    expect(outcome.applied).toBeUndefined();
+    expect(snapshot(ed)).toEqual(before);
   });
 
   it("refuses an ink style on a toned document before calling the model", async () => {

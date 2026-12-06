@@ -1,4 +1,4 @@
-import { OllamaClient, runStep, systemPrompt, type AttemptTrace, type ChatClient, type CheckIssue, type ScopeViolation, type SessionConfig, type StepOutcome } from "@raveanima/agent";
+import { OllamaClient, runStep, systemPrompt, type AttemptTrace, type ChatClient, type CheckIssue, type InkGap, type ScopeViolation, type SessionConfig, type StepOutcome } from "@raveanima/agent";
 import type { Editor, PaintIssue } from "@raveanima/core";
 import { AUTO, usesAccent, type InkPref } from "./ink-pref";
 import { sceneGuard } from "./sceneGuard";
@@ -20,8 +20,8 @@ export const sessionConfig = (model: string, scope?: string[], ink: InkPref = AU
 });
 
 export type PromptResult =
-  | { kind: "applied"; commands: number; warnings: CheckIssue[] }
-  | { kind: "rejected"; attempts: number; reason: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[] }
+  | { kind: "applied"; commands: number; warnings: string[] }
+  | { kind: "rejected"; attempts: number; reason: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[]; inkGap?: InkGap["kind"] }
   | { kind: "cancelled" }
   | { kind: "stale" }
   | { kind: "error"; message: string };
@@ -52,9 +52,15 @@ export function startPrompt(ed: Editor, client: ChatClient, cfg: SessionConfig, 
   return { cancel: () => ctl.abort(), done };
 }
 
+const CHECK_LABEL: Record<CheckIssue["check"], string> = { "off-canvas": "off canvas", "pivot-outside": "pivot outside the part" };
+const GAP_LABEL = { empty: "nothing new can draw", unseen: "nothing new shows in the frame" } as const;
+
+const warningLabels = (o: StepOutcome) => [...(o.checkWarnings ?? []).map((w) => `${w.name} ${CHECK_LABEL[w.check]}`), ...(o.inkWarnings ?? []).map((g) => GAP_LABEL[g.kind])];
+
 function toResult(o: StepOutcome, stale: boolean): PromptResult {
   if (o.cancelled) return stale ? { kind: "stale" } : { kind: "cancelled" };
-  if (o.applied) return { kind: "applied", commands: o.applied.length, warnings: o.checkWarnings ?? [] };
+  if (o.applied) return { kind: "applied", commands: o.applied.length, warnings: warningLabels(o) };
   const last = o.attempts.at(-1);
-  return { kind: "rejected", attempts: o.attempts.length, reason: last?.error?.message ?? "no plan", outOfScope: last?.outOfScope, paintIssues: last?.error?.stage === "style" ? last.paintIssues : undefined };
+  const style = last?.error?.stage === "style";
+  return { kind: "rejected", attempts: o.attempts.length, reason: last?.error?.message ?? "no plan", outOfScope: last?.outOfScope, paintIssues: style ? last.paintIssues : undefined, inkGap: style ? last.inkGaps?.[0]?.kind : undefined };
 }
