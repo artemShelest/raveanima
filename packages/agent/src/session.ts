@@ -102,7 +102,7 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
     if (attempt.error.stage === "style") {
       if (repaired) return { context, attempts };
       repaired = true;
-      limit = Math.max(limit, n + 1);
+      limit = Math.max(limit, n + 2);
     }
     messages = [...messages, { role: "assistant", content: echoed(reply) }, { role: "user", content: correctionMessage(attempt.error.message) }];
   }
@@ -148,9 +148,9 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     if (ink) {
       let issues: PaintIssue[];
       try {
-        issues = newPaintIssues(ink, ed.doc);
+        issues = newPaintIssues(ink, before, ed.doc);
       } catch (err) {
-        throw new PlanError("style", `The paint check could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
+        throw new PlanError("check", `The paint check could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
       }
       if (issues.length) {
         checked.paintIssues = issues;

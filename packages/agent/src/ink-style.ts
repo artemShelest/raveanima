@@ -1,22 +1,21 @@
-import { checkPaintRoles, INK_MODES, inkPalette, paintIssueKey, roleSwatches, type AnimaDocument, type Color, type InkMode, type InkPalette, type InkStyle, type PaintIssue } from "@raveanima/core";
+import { checkPaintRoles, docStyle, INK_MODES, inkPalette, paintIssueKey, paintSampleTimes, roleSwatches, type AnimaDocument, type Color, type InkMode, type InkPalette, type InkStyle, type PaintIssue } from "@raveanima/core";
 import type { AppliedStep } from "./plan.js";
 
 export interface InkCheck {
   mode: InkMode;
   palette: InkPalette;
   accent: Color;
-  /** Issues the document had before the step: existing artwork is the user's, never the plan's fault. */
-  baseline: ReadonlySet<string>;
 }
 
+// A tone repaints every colour as drawn, so each new node would fail and the model cannot fix that by painting.
 export function inkCheck(doc: AnimaDocument, style: InkStyle | undefined, accent?: Color): InkCheck | undefined {
   if (!style || style === "auto") return undefined;
   const palette = inkPalette(accent);
-  const baseline = new Set(checkPaintRoles(doc, style, { accent: palette.accent[0] }).issues.map(paintIssueKey));
-  return { mode: style, palette, accent: palette.accent[0]!, baseline };
+  const { tone } = docStyle(doc);
+  if (tone !== "color") throw new Error(`ink style ${style}: the document's style.set tone is ${tone}, which repaints every colour; run style.set {"tone":"color"} or use the auto style`);
+  return { mode: style, palette, accent: palette.accent[0]! };
 }
 
-/** The explicit contract of Experiment B's arm 2, plus roles (ink never fills) and existing paints left alone. */
 export function styleContract(mode: InkMode, palette: InkPalette): string {
   const m = INK_MODES[mode];
   const ink = palette.ink[0];
@@ -30,14 +29,21 @@ export function styleContract(mode: InkMode, palette: InkPalette): string {
     : "Fills: none.";
   return (
     `Paint contract (mandatory): the only colours allowed anywhere (fills, strokes, keyframed colours) are ${colours}. ` +
-    `Every stroke and text uses ink ${ink}; ink is never a fill. ${fills} Every other shape and every open path sets "fill": null. ` +
+    `Every stroke and text uses ink ${ink}; ink is never a fill. ${fills} Every other new shape and every new open path sets "fill": null. ` +
     "No other colours, no white fills, no gradients, no opacity below 1, no blur or shadow. Set the paints on the nodes themselves, not with style.set. " +
     "Build editable vector nodes (groups, shapes, paths). Do not repaint existing nodes the request does not mention."
   );
 }
 
-export function newPaintIssues(ink: InkCheck, doc: AnimaDocument): PaintIssue[] {
-  return checkPaintRoles(doc, ink.mode, { accent: ink.accent }).issues.filter((i) => !ink.baseline.has(paintIssueKey(i)));
+// Issues the document already had are the user's artwork, never the plan's fault. Both documents are sampled at the
+// same times, so keys the plan adds cannot turn an untouched colour animation's in-betweens into new issues.
+export function newPaintIssues(ink: InkCheck, before: AnimaDocument, after: AnimaDocument): PaintIssue[] {
+  const times = [...paintSampleTimes(before).times, ...paintSampleTimes(after).times];
+  const check = (doc: AnimaDocument) => checkPaintRoles(doc, ink.mode, { accent: ink.accent, times }).issues;
+  const found = check(after);
+  if (!found.length) return [];
+  const old = new Set(check(before).map(paintIssueKey));
+  return found.filter((i) => !old.has(paintIssueKey(i)));
 }
 
 function allowedText(i: PaintIssue, ink: InkCheck): string {

@@ -95,7 +95,7 @@ One optional Style selector in the generation UI, separate from playback/flipboo
 - Strokes + shades
 - Strokes + shades + accent
 
-Show a simple accent color picker only for the two accent modes. No shade editor, style graph, per-object material system, new rendering backend, or raster filter in the first iteration. Keep a project-scoped generation preference so subsequent prompts inherit the chosen mode and accent; old documents default to Auto. Use the existing generation request/settings surface when introduced; avoid speculative document-format changes until a persistence need exists. Manual vector editing remains unrestricted, and existing artwork is not silently recolored when a preset changes.
+Show a simple accent color picker only for the two accent modes. No shade editor, style graph, per-object material system, new rendering backend, or raster filter in the first iteration, and no paper knockouts: a white fill fails the check (`paperFill`). Keep a project-scoped generation preference so subsequent prompts inherit the chosen mode and accent; old documents default to Auto. Use the existing generation request/settings surface when introduced; avoid speculative document-format changes until a persistence need exists. Manual vector editing remains unrestricted, and existing artwork is not silently recolored when a preset changes.
 
 Implementation order:
 1. Compile each preset to an explicit generation instruction/palette contract. Keep semantic choice (where to shade, what to accent, which lines are visible) with the model.

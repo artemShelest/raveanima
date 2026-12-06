@@ -46,24 +46,49 @@ describe("runStep", () => {
 
   const eye = (fill: string | null) => reply({ command: "node.add", ref: "eye", params: { type: "rect", props: { name: "Eye", width: 20, height: 20, transform: { x: 200, y: 150 }, fill, stroke: { paint: "#202020", width: 3 } } } });
 
-  it.each<[string, InkStyle, ReturnType<typeof reply>[], number, boolean]>([
-    ["auto applies an ink fill unchecked", "auto", [eye("#202020")], 1, true],
-    ["strokes applies the repaired plan after one repair", "strokes", [eye("#202020"), eye(null)], 2, true],
-    ["strokes fails, scene unchanged, when the one repair is still off-style", "strokes", [eye("#202020"), eye("#707070"), eye(null)], 2, false],
-  ])("%s; an existing off-style node is not the plan's fault", async (_, inkStyle, replies, calls, applied) => {
+  // Existing off-style artwork: Sun keeps the default red fill, Flag animates red to blue.
+  const offStyleScene = () => {
     const ed = newEditor();
-    ed.execute("node.add", { type: "rect", props: { name: "Sun" } });
+    const add = (name: string, fill?: string | null) => ed.execute<{ id: string }>("node.add", { type: "rect", props: { name, ...(fill !== undefined ? { fill, stroke: { paint: "#202020", width: 3 } } : {}) } }).id;
+    const ids = { sun: add("Sun"), flag: add("Flag", "#ff0000"), box: add("Box", null) };
+    ed.execute("anim.new", { loop: "none", duration: 2 });
+    ed.execute("keyframe.set", { nodeId: ids.flag, prop: "fill.color", time: 0, value: "#ff0000" });
+    ed.execute("keyframe.set", { nodeId: ids.flag, prop: "fill.color", time: 2, value: "#0000ff" });
+    return { ed, ids };
+  };
+  const key = (nodeId: string, prop: string, time: number, value: unknown) => ({ command: "keyframe.set", ref: "", params: { nodeId, prop, time, value } });
+  const slip = { content: "not json", latencyMs: 0 };
+  type Ids = ReturnType<typeof offStyleScene>["ids"];
+
+  it.each<[string, InkStyle, number, (ids: Ids) => ReturnType<typeof reply>[], number, boolean, RegExp?]>([
+    ["auto applies an ink fill unchecked", "auto", 3, () => [eye("#202020")], 1, true],
+    ["strokes applies the plan repaired after one message naming the paint", "strokes", 3, () => [eye("#202020"), eye(null)], 2, true, /"Eye" \(your ref "eye"\): fill #202020.*; a fill must be none/],
+    ["strokes ends unapplied when the one repair is still off-style", "strokes", 3, () => [eye("#202020"), eye("#707070"), eye(null)], 2, false],
+    ["the repair runs past a one-attempt budget", "strokes", 1, () => [eye("#202020"), eye(null)], 2, true],
+    ["a slip on the repair attempt still gets a retry", "strokes", 1, () => [eye("#202020"), slip, eye(null)], 3, true],
+    ["keys on another node leave the existing colour animation alone", "strokes", 1, (ids) => [reply(key(ids.box, "opacity", 0.7, 1), key(ids.box, "transform.x", 0.3, 50))], 1, true],
+    ["recolouring the existing off-style Sun is the plan's issue", "strokes", 3, (ids) => Array(3).fill(reply({ command: "node.update", ref: "", params: { id: ids.sun, props: { fill: "#00ff00" } } })), 2, false, /"Sun": fill #00ff00/],
+  ])("%s", async (_, inkStyle, attempts, script, calls, applied, repairNames) => {
+    const { ed, ids } = offStyleScene();
     const before = snapshot(ed);
+    const replies = script(ids);
     const sent: ChatRequest[] = [];
     const client: ChatClient = { chat: async (req) => (sent.push(req), replies.shift()!) };
-    const outcome = await runStep(client, ed, { ...cfg, inkStyle }, "sys", "draw an eye");
+    const outcome = await runStep(client, ed, { ...cfg, attempts, inkStyle }, "sys", "draw");
     expect(sent).toHaveLength(calls);
     expect(sent[0]!.messages[1]!.content.includes("Paint contract")).toBe(inkStyle !== "auto");
     expect(outcome.applied !== undefined).toBe(applied);
-    if (calls > 1) expect(sent[1]!.messages.at(-1)!.content).toContain('"Eye" (your ref "eye"): fill #202020; a fill must be none');
+    if (repairNames) expect(sent[1]!.messages.at(-1)!.content).toMatch(repairNames);
     if (applied) return;
     expect(snapshot(ed)).toEqual(before);
-    expect(outcome.attempts.at(-1)!.paintIssues).toMatchObject([{ name: "Eye", role: "fill", paint: "#707070" }]);
+    expect(outcome.attempts.at(-1)!.error?.stage).toBe("style");
+  });
+
+  it("refuses an ink style on a toned document before calling the model", async () => {
+    const ed = newEditor();
+    ed.execute("style.set", { tone: "ink" });
+    const client: ChatClient = { chat: async () => expect.unreachable() };
+    await expect(runStep(client, ed, { ...cfg, inkStyle: "strokes" }, "sys", "draw")).rejects.toThrow(/tone is ink/);
   });
 
   it.each([

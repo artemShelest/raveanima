@@ -44,7 +44,8 @@ current checker and has none yet (selection: the case's subject, not the selecti
 product's `checkPaintRoles` ([`paint-roles.ts`](../../packages/core/src/paint-roles.ts)) with a classifier per arm;
 `check.ts` adds the tolerant rule and the structure checks:
 
-- Frames: every animation at each frame of the document fps up to its end (strided to `MAX_GRID_FRAMES`, with a
+- Frames: every animation with a track that can change a paint (not transform or geometry; any other animation
+  draws its paints as at t = 0) at each frame of the document fps up to its end (strided to `MAX_GRID_FRAMES`, with a
   `framesCapped` note, for longer clips), plus each key time and each midpoint between keys, evaluated as drawn with
   cadence holds (`paintSampleTimes`). No saved document hit the cap. Animated colours, whole-paint keys, stroke widths keyed from 0 and gradient stops are scored
   as evaluated. All animations are scored, not only the active one.
@@ -307,7 +308,10 @@ sentence) with `SessionConfig.inkStyle` set to the mode and the default accent, 
 `styleContract` and the paint check and its single repair run inside `runStep` before a plan is kept
 ([Ink style](../stage0/README.md#ink-style)); the harness adds no contract and no repair of its own. The product
 contract is arm 2's with three changes: "terracotta accents" is "accents", strokes and text are both ink and "ink
-is never a fill", and "do not repaint existing nodes the request does not mention". Same model, digest, Ollama,
+is never a fill", and "do not repaint existing nodes the request does not mention". The contract now says "every
+other new shape" where the run's said "every other shape", and the repair now also gets a retry and compares
+before and after at the same sample times; not re-run, as every run's baseline was empty (fresh documents,
+follow-ups from passing initials). Same model, digest, Ollama,
 options and sampling (t0, seed 42) as above; source `3217dfa`, system prompt 15 743 chars, prompts 4 570 to 9 534
 tokens. The accepted documents are scored with `checkDocument` (exact rule) as before, so a prompt passes only if
 its palette and the structure checks the product does not enforce (`noInk`, `noShading`, `noAccent`,
@@ -338,7 +342,7 @@ its palette and the structure checks the product does not enforce (`noInk`, `noS
   is not in frame at t = 0, only the tree shows; the shades + accent walker has grey clothes, accent shoes and an
   accent stripe. Street scenes stay weak: in strokes and strokes + accent the unfilled bicycle sits over building outlines,
   so their lines show through the wheels, and the shade modes are a few large grey blocks with no bicycle at t = 0.
-- **Timings.** 34 model calls, median 17.4 s, max 24.5 s, 434 s in total (the first call loaded the model, 5.8 s);
+- **Timings.** 34 model calls (attempts in the case traces), median 17.4 s, max 24.5 s, 434 s in total (the first call loaded the model, 5.8 s);
   median case 23.5 s, max 80 s.
 
 ![Product path, run 1 initial frames](product-initial.jpg)
@@ -347,7 +351,6 @@ Against the doc's gate (17/18 over three runs, the rest recovering with one repa
 identity failure): run 1 decides strokes + shades + accent as failing (4 failures of 6, 2 of them not
 repairable by the paint check since they are an empty scene). Strokes only and strokes + accent have no failures
 and strokes + shades one, repaired, so those three remain within reach; runs 2 and 3 were not run. Strokes only
-again shows hidden building lines through the street bicycle, as in every earlier run of that subject. The paint
-check plus one named repair recovered every wrong-role paint it saw (3/3), where the colour-listing repair prompt
-above recovered 3 of 20; what remains is scene structure (empty or near-empty frames), which the paint roles do
-not check.
+again shows hidden building lines through the street bicycle, as in every earlier run of that subject. The 3
+wrong-role paints the check caught were each fixed by the one named repair; what remains is scene structure
+(empty or near-empty frames), which the paint roles do not check.
