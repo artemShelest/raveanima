@@ -37,6 +37,11 @@ expanded to their descendants when the step starts; `scope.ts`) is named in the 
 reparents, restacks, edits or changes a track of any other existing node is rolled back and corrected; unlike a
 scene check it is never kept on the last attempt. New nodes are allowed anywhere.
 
+`usvg-prep.ts`: `prepareUnlimitedSvg` turns decoded RGBA into the [Unlimited-SVG](UNLIMITED_SVG.md) model input
+(2048 x 2048, grey padded) and its `Prep`, byte-identical to `prepare` in
+[`unlimited_svg.py`](../experiments/stage4/unlimited_svg.py) under Pillow 13.0.0 (a port of `ImageOps.contain` /
+`pad` and Pillow's bicubic `Resample.c`), so the product needs no Python. It enforces the input size limits.
+
 ## `packages/player`
 
 `<anima-player>` web component for any web page.
