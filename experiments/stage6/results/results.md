@@ -5,9 +5,8 @@
 | anima (saved) | 36.9 KB / 2.3 KB / 1.8 KB | 37.0 KB / 2.3 KB / 1.9 KB | 37.0 KB / 2.3 KB / 1.8 KB | 36.4 KB / 2.2 KB / 1.8 KB | 36.4 KB / 2.3 KB / 1.8 KB | 16.6 KB / 1.2 KB / 1.0 KB | 524.9 KB / 24.3 KB / 16.6 KB |
 | anima (minified) | 19.7 KB / 2.1 KB / 1.6 KB | 19.7 KB / 2.1 KB / 1.7 KB | 19.7 KB / 2.1 KB / 1.7 KB | 16.6 KB / 2.0 KB / 1.6 KB | 16.6 KB / 2.0 KB / 1.6 KB | 8.5 KB / 1.1 KB / 0.9 KB | 271.6 KB / 21.4 KB / 15.4 KB |
 | Lottie JSON | 20.4 KB / 1.7 KB / 1.5 KB | 22.6 KB / 2.1 KB / 1.7 KB | 26.6 KB / 1.9 KB / 1.6 KB | 42.2 KB / 4.8 KB / 3.1 KB | 32.6 KB / 3.8 KB / 2.6 KB | 10.0 KB / 1.3 KB / 1.1 KB | 302.9 KB / 18.9 KB / 11.4 KB |
-| dotLottie | 2.1 KB | 2.6 KB | 2.4 KB | 5.6 KB | 4.4 KB | 1.7 KB | 21.8 KB |
-| dotLottie, all animations | – | – | – | – | – | – | 47.4 KB |
-| HTML embed | 52.2 KB / 15.2 KB / 13.3 KB | 52.2 KB / 15.2 KB / 13.4 KB | 52.2 KB / 15.2 KB / 13.4 KB | 49.1 KB / 15.1 KB / 13.2 KB | 49.1 KB / 15.1 KB / 13.3 KB | 41.0 KB / 14.0 KB / 12.6 KB | 304.1 KB / 34.7 KB / 27.1 KB |
+| dotLottie, every clip | 2.1 KB | 2.6 KB | 2.4 KB | 5.6 KB | 4.4 KB | 1.7 KB | 46.8 KB |
+| HTML embed | 53.2 KB / 15.5 KB / 13.7 KB | 53.3 KB / 15.5 KB / 13.6 KB | 53.3 KB / 15.5 KB / 13.7 KB | 50.2 KB / 15.4 KB / 13.6 KB | 50.2 KB / 15.4 KB / 13.6 KB | 42.1 KB / 14.4 KB / 12.8 KB | 305.1 KB / 35.0 KB / 27.4 KB |
 | SVG, one frame | 10.4 KB / 2.1 KB / 1.8 KB | 138.5 KB / 40.0 KB / 32.1 KB | 152.7 KB / 40.3 KB / 32.1 KB | 5.3 KB / 1.2 KB / 1.1 KB | 5.3 KB / 1.2 KB / 1.1 KB | 38.3 KB / 9.4 KB / 7.3 KB | 120.1 KB / 13.8 KB / 10.8 KB |
 | SMIL flipbook SVG | 1.9 MB / 24.6 KB / 7.9 KB | 25.0 MB / 7.2 MB / 2.7 MB | 27.6 MB / 7.3 MB / 2.8 MB | 1.9 MB / 51.2 KB / 9.3 KB | 645.9 KB / 15.3 KB / 3.9 KB | 5.5 MB / 1.3 MB / 474.7 KB | 43.4 MB / 5.0 MB / 107.0 KB |
 | boil keys for Lottie (estimate) | – | 9.4 MB / 2.6 MB / 1.9 MB | 9.4 MB / 2.6 MB / 1.9 MB | – | – | 1.7 MB / 434.5 KB / 352.6 KB | – |
@@ -56,6 +55,18 @@ Frames inside a hold only (f % cadence != 0), against the unboiled reference whe
 | smil-flipbook | – | 1.309 / 1.668 % | 7.327 / 4.512 % | – | 0.03 / 0.019 % | 6.55 / 3.345 % | – |
 | html-embed | – | 1.309 / 1.67 % | 7.327 / 4.512 % | – | 0.007 / 0 % | 6.551 / 3.345 % | – |
 | control: smooth render at those frames | – | 0 / 0 % | 0.008 / 0.006 % | – | 0.679 / 0.84 % | 0.176 / 0.105 % | – |
+
+## dotLottie export (dotlottie-js reader, dotlottie-web)
+
+| Scene | valid | version | initial | opens with | clip: loads as, mean / worst diff vs its Lottie JSON |
+| --- | --- | --- | --- | --- | --- |
+| cat-camera | true | 2 | a48 | a48 | 1 clip |
+| cat-twos-boil | true | 2 | a48 | a48 | 1 clip |
+| cat-ink-twos-boil | true | 2 | a48 | a48 | 1 clip |
+| cat-walk-traced | true | 2 | a27 | a27 | 1 clip |
+| cat-walk-threes | true | 2 | a27 | a27 | 1 clip |
+| street-ink | true | 2 | a17 | a17 | 1 clip |
+| owl-interactive | true | 2 | a443 | a443 | a443: a443, 0 / 0; a444: a444, 0 / 0; a445: a445, 0 / 0 |
 
 ## Per frame (mean abs diff)
 

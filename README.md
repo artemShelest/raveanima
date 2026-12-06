@@ -19,7 +19,8 @@ An open-source, local-first alternative to Rive, with Lottie as a first-class ex
 - **Interact**: state machines with inputs, states, transitions and pointer listeners, played by the `<anima-player>` web component.
 - **Export**: Lottie JSON (lottie-web, iOS, Android, Flutter, Skottie; one clip per file with ping-pong baked in, checked
   in Skottie, lottie-web and ThorVG, and a warning for what it cannot hold: other clips, state machines, play-once),
-  a self-contained interactive HTML page, MP4, GIF, WebM with alpha, MOV, SVG, PNG.
+  dotLottie (`.lottie`: every clip in one file, the active one initial, checked in dotlottie-web), a self-contained
+  interactive HTML page, MP4, GIF, WebM with alpha, MOV, SVG, PNG.
 - **For agents**: every action is a typed command with undo. Agents drive the open window live, or work headless without any window, through MCP or the CLI.
 
 Documents are plain JSON (`.anima`), easy to diff, review and generate.
@@ -69,7 +70,8 @@ button enables Vectorize for image layers ([docs/UNLIMITED_SVG.md](docs/UNLIMITE
 npx raveanima new hello.anima --width 1080 --height 1080
 npx raveanima run hello.anima node.add '{"type":"rect","props":{"width":200,"height":200,"fill":"#FF3B2E"}}'
 npx raveanima export hello.anima hello.png
-npx raveanima export hello.anima hello.json     # Lottie
+npx raveanima export hello.anima hello.json     # Lottie, the active clip
+npx raveanima export hello.anima hello.lottie   # dotLottie, every clip
 npx raveanima commands                          # every command with its description
 npx raveanima --help
 ```
@@ -130,7 +132,7 @@ npx tsx examples/owl-interactive.ts   # adds hover and click states
 
 | Path | What |
 | --- | --- |
-| `packages/core` | Document model, command registry with undo, animation evaluation, state machines, renderer (Canvas2D API), SVG import, SVG and Lottie export. Pure TypeScript, no DOM needed. |
+| `packages/core` | Document model, command registry with undo, animation evaluation, state machines, renderer (Canvas2D API), SVG import, SVG, Lottie and dotLottie export. Pure TypeScript, no DOM needed. |
 | `packages/headless` | Skia rendering (`@napi-rs/canvas`), ffmpeg video, the `raveanima` CLI and the MCP server. |
 | `packages/player` | `<anima-player>` web component for any web page. |
 | `apps/desktop` | Tauri 2 app: React UI in the webview, Rust shell for files, video export and the agent bridge. |

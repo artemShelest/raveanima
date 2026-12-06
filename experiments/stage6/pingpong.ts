@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { loadImage } from "@napi-rs/canvas";
-import { createEditor, exportLottie, getAnimation, type AnimaDocument, type DocStyle } from "@raveanima/core";
+import { createEditor, exportDotLottie, exportLottie, getAnimation, type AnimaDocument, type DocStyle } from "@raveanima/core";
 import { renderPng } from "../../packages/headless/src/render.js";
 import { diff, pixels } from "../stage4/fidelity.js";
 import { HERE, loadScene, OUT, SCENES } from "./scenes.js";
@@ -47,6 +47,7 @@ async function main() {
     const manifest = { width: doc.width, height: doc.height, fps: doc.fps, samples: [...forward, ...mirrored], animationIds: [anim.id], activeAnimation: anim.id, stateMachines: 0 };
     writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest));
     writeFileSync(join(dir, "lottie.json"), JSON.stringify(baked));
+    writeFileSync(join(dir, "scene.lottie"), exportDotLottie(doc));
 
     const surface = CK.MakeSurface(doc.width, doc.height);
     const canvas = surface.getCanvas();

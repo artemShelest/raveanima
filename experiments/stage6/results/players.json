@@ -109,5 +109,110 @@
       "click": "Hoot",
       "leave": "Idle"
     }
+  },
+  "dotLottie": {
+    "cat-camera": {
+      "valid": true,
+      "version": "2",
+      "initial": "a48",
+      "frames": {
+        "a48": 180
+      },
+      "opensWith": "a48",
+      "clips": {}
+    },
+    "cat-twos-boil": {
+      "valid": true,
+      "version": "2",
+      "initial": "a48",
+      "frames": {
+        "a48": 180
+      },
+      "opensWith": "a48",
+      "clips": {}
+    },
+    "cat-ink-twos-boil": {
+      "valid": true,
+      "version": "2",
+      "initial": "a48",
+      "frames": {
+        "a48": 180
+      },
+      "opensWith": "a48",
+      "clips": {}
+    },
+    "cat-walk-traced": {
+      "valid": true,
+      "version": "2",
+      "initial": "a27",
+      "frames": {
+        "a27": 360
+      },
+      "opensWith": "a27",
+      "clips": {}
+    },
+    "cat-walk-threes": {
+      "valid": true,
+      "version": "2",
+      "initial": "a27",
+      "frames": {
+        "a27": 360
+      },
+      "opensWith": "a27",
+      "clips": {}
+    },
+    "street-ink": {
+      "valid": true,
+      "version": "2",
+      "initial": "a17",
+      "frames": {
+        "a17": 144
+      },
+      "opensWith": "a17",
+      "clips": {}
+    },
+    "owl-interactive": {
+      "valid": true,
+      "version": "2",
+      "initial": "a443",
+      "frames": {
+        "a443": 360,
+        "a444": 30,
+        "a445": 54
+      },
+      "opensWith": "a443",
+      "clips": {
+        "a443": {
+          "loaded": "a443",
+          "samples": [
+            0,
+            90,
+            180,
+            270,
+            359
+          ]
+        },
+        "a444": {
+          "loaded": "a444",
+          "samples": [
+            0,
+            7,
+            15,
+            22,
+            29
+          ]
+        },
+        "a445": {
+          "loaded": "a445",
+          "samples": [
+            0,
+            13,
+            27,
+            40,
+            53
+          ]
+        }
+      }
+    }
   }
 }

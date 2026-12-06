@@ -14,8 +14,7 @@ const SIZED = [
   ["anima (saved)", "scene.anima"],
   ["anima (minified)", "scene.min.anima"],
   ["Lottie JSON", "lottie.json"],
-  ["dotLottie", "anim.lottie"],
-  ["dotLottie, all animations", "all.lottie"],
+  ["dotLottie, every clip", "scene.lottie"],
   ["HTML embed", "embed.html"],
   ["SVG, one frame", "static.svg"],
   ["SMIL flipbook SVG", "flipbook.svg"],
@@ -24,7 +23,7 @@ const SIZED = [
   ["WebM (VP9 crf 30, alpha)", "video.webm"],
 ] as const;
 // Containers that are already compressed: transport compression is not applied to them.
-const PACKED = new Set(["anim.lottie", "all.lottie", "video.mp4", "video.webm"]);
+const PACKED = new Set(["scene.lottie", "video.mp4", "video.webm"]);
 
 interface Manifest {
   id: string;
@@ -101,6 +100,22 @@ async function holdSignal(m: Manifest): Promise<Fidelity | null> {
   return { meanAbsDiff: mean(ds.map((x) => x.meanAbsDiff)), pctDiffering: mean(ds.map((x) => x.pctDiffering)) };
 }
 
+// dotlottie-web: each clip of the .lottie, loaded by id, against the same clip's Lottie JSON (players.mjs dotLottieClips).
+async function dotLottieClips(m: Manifest, clips: Record<string, { loaded: string; samples: number[] }>) {
+  const dir = join(OUT, m.id);
+  const out: Record<string, { loaded: string; mean: number; worst: number }> = {};
+  for (const [clip, { loaded, samples }] of Object.entries(clips)) {
+    const ds: number[] = [];
+    for (const f of samples) {
+      const packed = await frame(join(dir, "dotlottie-clip", clip, `f${f}.png`), m.width, m.height);
+      const alone = await frame(join(dir, "dotlottie-json", clip, `f${f}.png`), m.width, m.height);
+      if (packed && alone) ds.push(diff(alone, packed).meanAbsDiff);
+    }
+    if (ds.length) out[clip] = { loaded, mean: mean(ds), worst: Math.max(...ds) };
+  }
+  return out;
+}
+
 const SHEET_W = 300;
 
 async function sheet(m: Manifest, f: number): Promise<Buffer> {
@@ -159,6 +174,18 @@ async function main() {
   table("Against the unboiled reference, all sampled frames (boil scenes only):", (r) => r.vsUnboiled);
   table("Frames inside a hold only (f % cadence != 0), against the unboiled reference when the scene boils:", (r) => r.heldFrames);
   md.push(`| control: smooth render at those frames | ${ids.map((id) => cell(fid[id]!.holdSignal)).join(" | ")} |`);
+  const players = JSON.parse(readFileSync(join(OUT, "players.json"), "utf8")) as {
+    dotLottie?: Record<string, { valid: boolean; version: string; initial: string; opensWith: string; frames: Record<string, number>; clips: Record<string, { loaded: string; samples: number[] }> }>;
+  };
+  md.push("", "## dotLottie export (dotlottie-js reader, dotlottie-web)", "", "| Scene | valid | version | initial | opens with | clip: loads as, mean / worst diff vs its Lottie JSON |", "| --- | --- | --- | --- | --- | --- |");
+  for (const id of ids) {
+    const d = players.dotLottie?.[id];
+    if (!d) continue;
+    const clips = await dotLottieClips(manifests[id]!, d.clips);
+    results[id] = { ...(results[id] as object), dotLottieClips: clips };
+    const cells = Object.entries(clips).map(([c, r]) => `${c}: ${r.loaded}, ${r.mean} / ${r.worst}`);
+    md.push(`| ${id} | ${d.valid} | ${d.version} | ${d.initial} | ${d.opensWith} | ${cells.join("; ") || `${Object.keys(d.frames).length} clip`} |`);
+  }
   md.push("", "## Per frame (mean abs diff)", "");
   for (const id of ids) {
     const m = manifests[id]!;

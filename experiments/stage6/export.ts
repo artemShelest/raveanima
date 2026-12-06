@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { createEditor, docStyle, embedHtml, exportLottie, exportSvg, type AnimaDocument, type DocStyle } from "@raveanima/core";
+import { createEditor, docStyle, embedHtml, exportDotLottie, exportLottie, exportSvg, type AnimaDocument, type DocStyle } from "@raveanima/core";
 import { writeDocument } from "../../packages/headless/src/io.js";
 import { renderPng, renderVideo } from "../../packages/headless/src/render.js";
 import { boilBakeKeys } from "./boil-bake.js";
@@ -57,7 +57,15 @@ async function main() {
     const warnings: string[] = [];
     const lottie = exportLottie(doc, undefined, warnings);
     writeFileSync(join(dir, "lottie.json"), JSON.stringify(lottie));
-    if (doc.animations.length > 1) for (const a of doc.animations) writeFileSync(join(dir, `lottie-${a.id}.json`), JSON.stringify(exportLottie(doc, a.id)));
+    const clips: { id: string; frames: number }[] = [];
+    if (doc.animations.length > 1)
+      for (const a of doc.animations) {
+        const clip = exportLottie(doc, a.id);
+        writeFileSync(join(dir, `lottie-${a.id}.json`), JSON.stringify(clip));
+        clips.push({ id: a.id, frames: clip.op as number });
+      }
+    const dotLottieWarnings: string[] = [];
+    writeFileSync(join(dir, "scene.lottie"), exportDotLottie(doc, dotLottieWarnings));
     writeFileSync(join(dir, "static.svg"), exportSvg(doc, 0));
     const flip = flipbookSvg(doc);
     writeFileSync(join(dir, "flipbook.svg"), flip.svg);
@@ -87,6 +95,7 @@ async function main() {
       stateMachines: doc.stateMachines?.length ?? 0,
       nodes: Object.keys(doc.nodes).length,
       lottie: { warnings, layers: (lottie.layers as unknown[]).length, keyframes: countKeys(lottie) },
+      dotLottie: { warnings: dotLottieWarnings, clips },
       flipbookDrawings: flip.drawings,
       boilBake: bake && { drawings: bake.drawings, shapes: bake.shapes },
     };

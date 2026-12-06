@@ -12,13 +12,14 @@ loops or plays once, so the [loop handling](#exporter-findings) leaves its Lotti
   extension cannot resolve. In three independent players, Lottie from the existing exporter stays within 0.4/255 of
   RaveAnima's own render on the cartoon scenes without boil and 0.9/255 on the gradient-heavy owl (per-frame mean
   difference, both its mean over the sampled frames and its worst frame): camera, easing, tones, and holds where the run can see them (on threes clearly, on twos weakly). Line boil
-  is the one effect it loses. Carrying it as path keyframes is possible at an estimated MB-scale payload; clips,
-  loop mode and state machines fit dotLottie v2 (D). A new format would need its own player on every platform,
-  which is what Lottie/dotLottie already has.
+  is the one effect it loses. Carrying it as path keyframes is possible at an estimated MB-scale payload; the
+  dotLottie export carries every clip (M), and state machines with their loop modes fit dotLottie v2 (D). A new
+  format would need its own player on every platform, which is what Lottie/dotLottie already has.
 - **Authoring vs playback.** `.anima` stays the editable project and, through `<anima-player>` and the HTML embed,
   the exact web delivery: every effect, and the state machine reacted to real pointer events in the run (M). The
-  player costs 32.0 KB raw / 11.5 KB brotli per page. Lottie JSON is the portable single-clip export; dotLottie v2
-  should become the portable container because it can hold every clip, the loop mode and the state machine (D).
+  player costs 33.0 KB raw / 11.9 KB brotli per page. Lottie JSON is the portable single-clip export; dotLottie v2
+  is the portable container: the export holds every clip (M, [finding 4](#exporter-findings)), and its state
+  machines can hold the loop modes and RaveAnima's state machine (D, follow-up 1).
   Raster video stays the fallback where no vector player exists. Animated SVG and Rive `.riv` are not recommended
   as targets ([below](#animated-svg)).
 
@@ -35,7 +36,7 @@ frames, every frame of the first holds included, by:
 | --- | --- | --- |
 | skottie | Lottie JSON | Skia Skottie (`canvaskit-wasm` 0.42.0, Node) |
 | lottie-web | Lottie JSON | lottie-web 5.13.0, SVG renderer, headless Chrome 157 |
-| dotlottie | `.lottie` v2 | `@lottiefiles/dotlottie-web` 0.83.2 (ThorVG, WASM), Chrome |
+| dotlottie | `.lottie` v2 from `exportDotLottie`, its initial animation | `@lottiefiles/dotlottie-web` 0.83.2 (ThorVG, WASM), Chrome |
 | smil-flipbook | animated SVG | Chrome's SMIL on an experimental baked flipbook (`flipbook.ts`) |
 | html-embed | `.anima` in HTML | `<anima-player>` (Canvas2D), Chrome |
 
@@ -113,8 +114,8 @@ marked.
 | `.anima` as saved | 36.9 / 1.8 | 37.0 / 1.9 | 37.0 / 1.8 | 36.4 / 1.8 | 36.4 / 1.8 | 16.6 / 1.0 | 525 / 16.6 |
 | `.anima` minified | 19.7 / 1.6 | 19.7 / 1.7 | 19.7 / 1.7 | 16.6 / 1.6 | 16.6 / 1.6 | 8.5 / 0.9 | 272 / 15.4 |
 | Lottie JSON | 20.4 / 1.5 | 22.6 / 1.7 | 26.6 / 1.6 | 42.2 / 3.1 | 32.6 / 2.6 | 10.0 / 1.1 | 303 / 11.4 |
-| dotLottie | 2.1 | 2.6 | 2.4 | 5.6 | 4.4 | 1.7 | 21.8; all 3 clips 47.4 |
-| HTML embed | 52.2 / 13.3 | 52.2 / 13.4 | 52.2 / 13.4 | 49.1 / 13.2 | 49.1 / 13.3 | 41.0 / 12.6 | 304 / 27.1 |
+| dotLottie, every clip | 2.1 | 2.6 | 2.4 | 5.6 | 4.4 | 1.7 | 46.8 (3 clips) |
+| HTML embed | 53.2 / 13.7 | 53.3 / 13.6 | 53.3 / 13.7 | 50.2 / 13.6 | 50.2 / 13.6 | 42.1 / 12.8 | 305 / 27.4 |
 | SVG, one frame | 10.4 / 1.8 | 139 / 32.1 | 153 / 32.1 | 5.3 / 1.1 | 5.3 / 1.1 | 38.3 / 7.3 | 120 / 10.8 |
 | SMIL flipbook (experimental) | 1.9 MB / 7.9 | 25.0 MB / 2.7 MB | 27.6 MB / 2.8 MB | 1.9 MB / 9.3 | 646 / 3.9 | 5.5 MB / 475 | 43.4 MB / 107 |
 | Boil as Lottie keys (estimate) | | 9.4 MB / 1.9 MB | ≥ 9.4 MB / 1.9 MB | | | ≥ 1.7 MB / 353 | |
@@ -122,13 +123,14 @@ marked.
 | WebM (VP9 crf 30, alpha) | 276 | 490 | 2.0 MB | 752 | 477 | 541 | 820 |
 
 - **Transport compression decides the ranking.** Served with brotli, Lottie JSON (1.1 to 3.1 KB, owl 11.4) and even
-  the `.anima` (0.9 to 1.9 KB, owl 15.4) are smaller than dotLottie (1.7 to 5.6 KB, owl 21.8) in every scene; with
-  gzip, Lottie JSON still is in every scene. dotLottie is the smallest self-contained, already-compressed file
-  (deflate), which matters only where nothing compresses in transit: app bundles, downloads, some CDNs.
+  the `.anima` (0.9 to 1.9 KB, owl 15.4) are smaller than dotLottie (1.7 to 5.6 KB) in every one-clip scene; with
+  gzip, Lottie JSON still is. The owl's `.lottie` holds all three clips (46.8 KB) against one in its Lottie JSON.
+  dotLottie is the smallest self-contained, already-compressed file (deflate), which matters only where nothing
+  compresses in transit: app bundles, downloads, some CDNs.
 - Lottie JSON is near the minified `.anima` size, except where a property's x and y keys sit at different times:
   the exporter then bakes it per frame (I, `lottie.ts`), so the walk's Lottie is 2.5 times its `.anima` (420
   keyframes, M).
-- The HTML embed adds the player bundle (32.0 KB raw, 11.5 KB brotli) to the document.
+- The HTML embed adds the player bundle (33.0 KB raw, 11.9 KB brotli) to the document.
 - **Boil is heavy geometry.** The boiled outline is cut on a 12-unit mesh, so one boiled frame of the cat is a 139 KB
   SVG against 10 KB unboiled (M). `boil-bake.ts` sizes the payload of one hold key per drawing per shape in the
   exporter's path encoding: 9.4 MB raw / 1.9 MB brotli for the 6 s cat on twos, 1.7 MB / 353 KB for the street
@@ -146,14 +148,14 @@ marked.
 | Vector fidelity | Exact renderer (M) | Within 0.4/255 (owl 0.9) without boil in 3 players (M); text not exported, images, blur, shadow and clipping top level only, all warned | Same Lottie (M, ThorVG) | Static `exportSvg` exact ([Stage 3](../stage3/ACCEPTANCE.md)); flipbook within 0.04/255 on cartoons (M) | We cannot write it | Raster, resolution-bound |
 | Easing | All eases | Every RaveAnima ease is a cubic, exported as bezier keys (M: walk 0.003/255) | Same | Flipbook bakes; SMIL `keySplines` could carry it (I) | n/a | Baked |
 | Holds, on twos/threes | Yes | Hold keys (`h: 1`, [spec](https://github.com/lottie/lottie-spec/blob/main/schema/properties/base-keyframe.json)) per drawing, camera keys left smooth; matched on threes, weakly on twos (M) | Same | Flipbook bakes; [`calcMode="discrete"`](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/calcMode) | n/a | Baked |
-| Loops | none / loop / pingpong | No loop field, the player decides ([spec](https://github.com/lottie/lottie-spec/blob/main/docs/specs/composition.md)); pingpong baked, play-once warned ([finding 2](#exporter-findings)) | PlaybackState `loop`, `mode: "Bounce"` ([spec](https://dotlottie.io/spec/2.0/)) | `repeatCount` | n/a | Player loop only |
-| Several clips | Yes | One per file; the others warned ([finding 1](#exporter-findings)) | Many animations per file (M: owl's 3 clips packed, 47 KB; not played) | No | n/a | One |
-| State machines | Yes; pointer probe passed (M) | Dropped, warned ([finding 1](#exporter-findings)) | [Spec](https://dotlottie.io/spec/2.0/): states, guards, inputs, pointer interactions by `layerName`, tweened transitions; not exported | Needs JS | Yes ([docs](https://rive.app/docs/runtimes/getting-started)) | No |
+| Loops | none / loop / pingpong | No loop field, the player decides ([spec](https://github.com/lottie/lottie-spec/blob/main/docs/specs/composition.md)); pingpong baked, play-once warned ([finding 2](#exporter-findings)) | Only in a state machine's PlaybackState `loop`, `mode: "Bounce"` ([spec](https://dotlottie.io/spec/2.0/)); exported as Lottie: pingpong baked, play-once warned ([finding 4](#exporter-findings)) | `repeatCount` | n/a | Player loop only |
+| Several clips | Yes | One per file; the others warned ([finding 1](#exporter-findings)) | Every clip, the active one initial (M: the owl's 3 clips, 46.8 KB, each loaded by id in dotlottie-web) | No | n/a | One |
+| State machines | Yes; pointer probe passed (M) | Dropped, warned ([finding 1](#exporter-findings)) | [Spec](https://dotlottie.io/spec/2.0/): states, guards, inputs, pointer interactions by `layerName`, tweened transitions; not exported, warned | Needs JS | Yes ([docs](https://rive.app/docs/runtimes/getting-started)) | No |
 | Camera | Group transform | Nested group transforms (M: 0.027/255) | Same | Baked | n/a | Baked |
 | Tone (ink, mono) | Yes | Recoloured shapes and ink bands (M: 0.05 to 0.33/255); images keep colour, warned | Same | Yes | n/a | Baked |
 | Line boil | Yes, procedural | Lost, warned (M: 1.3 to 7/255); bakeable as path keys at an estimated MB scale | Same | Flipbook bakes it, MB scale (M) | n/a | Baked |
 | Players | Browsers only (web component, Canvas2D) | lottie-web, lottie-android, lottie-ios, Skottie, ThorVG, Windows; hold keys supported everywhere in [Airbnb's table](https://github.com/airbnb/lottie/blob/master/supported-features.md) | [dotlottie-rs](https://github.com/LottieFiles/dotlottie-rs) on ThorVG: web, Android, iOS, Flutter, React Native | Browsers, [97 % SMIL](https://caniuse.com/svg-smil), also in `<img>` ([spec](https://w3c.github.io/svgwg/specs/integration/)); no native mobile playback (I); [Gmail rasterises](https://www.caniemail.com/features/image-svg/) | Official MIT runtimes: web, mobile, C++, game engines ([docs](https://rive.app/docs/runtimes/getting-started)) | Everywhere; transparent video needs [HEVC-alpha](https://developer.apple.com/videos/play/wwdc2019/506/) plus [WebM](https://caniuse.com/webm) |
-| Tooling | Our CLI, MCP, editor | `@lottie-animation-community/lottie-specs` 0.3.2 ([LAC schema](https://github.com/lottie/lottie-specs-js)) on each scene's active-clip `lottie.json` (not per-clip files or `.lottie`): 0 errors, only Bodymovin legacy-field warnings (`v`, `ddd`, `sr`, `st`, `bm`, `meta`) (M) | [`dotlottie-js`](https://github.com/dotlottie/dotlottie-js) writes it (M) | Any SVG tool; no structure left for editing | Rive editor; [RML](https://rive.app/docs/runtimes/advanced-topic/rml) compiled by the Rive CLI | Any |
+| Tooling | Our CLI, MCP, editor | `@lottie-animation-community/lottie-specs` 0.3.2 ([LAC schema](https://github.com/lottie/lottie-specs-js)) on each scene's active-clip `lottie.json` (not per-clip files or `.lottie`): 0 errors, only Bodymovin legacy-field warnings (`v`, `ddd`, `sr`, `st`, `bm`, `meta`) (M) | Written by `exportDotLottie`; [`dotlottie-js`](https://github.com/dotlottie/dotlottie-js) validates and reads back every scene's (M) | Any SVG tool; no structure left for editing | Rive editor; [RML](https://rive.app/docs/runtimes/advanced-topic/rml) compiled by the Rive CLI | Any |
 | Audio (note) | None | Not in the spec; lottie-web plays audio layers [through Howler](https://github.com/airbnb/lottie-web/wiki/Audio) | Not in the spec | No | [Audio events](https://rive.app/docs/editor/events/audio-events) | Native |
 
 ### Animated SVG
@@ -189,7 +191,7 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
 1. **Lottie holds one clip and no state machine.** `exportLottie` writes the chosen clip and warns for the rest:
    `node packages/headless/dist/anima.js export examples/owl-interactive.anima owl.json` writes Idle and warns
    `2 other clips not exported: Alert, Hoot (Lottie holds one clip)` and `state machine "Owl" not exported`.
-   dotLottie can carry both (follow-ups 1 and 2).
+   The dotLottie export carries every clip ([finding 4](#exporter-findings)); state machines are follow-up 1.
 2. **Lottie has no loop field; players loop.** `exportLottie` writes a `pingpong` clip as the clip then its mirror,
    `op` doubled: eases reversed, and a reversed hold takes its new value 0.01 frame after its segment starts, or at
    the next whole frame if sooner, since a Lottie hold switches at its key. A track keyed past the clip's end, or
@@ -212,25 +214,37 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
 
 3. **`createEditor(doc)` edits the object it is given** rather than a copy; callers that reuse the document must pass
    a clone.
+4. **dotLottie holds every clip; loop modes need a state machine.** `exportDotLottie` (`.lottie` in the CLI, MCP and
+   desktop export, `export.dotlottie` as a command) targets [dotLottie v2](https://dotlottie.io/spec/2.0/):
+   `manifest.json` with `version: "2"`, one `a/<clip id>.json` per clip from the Lottie exporter, and
+   `initial.animation` set to the active clip, deflated. In every scene dotlottie-js's `validateDotLottie` passes and
+   reads each animation back, and dotlottie-web opens the initial animation, which the dotlottie rows above play; each
+   of the owl's three clips loads by id and renders identically to its own Lottie JSON (mean difference 0 at 0, the
+   quarter points and the last frame; M, [results](results/results.md)). The size matches dotlottie-js's packing to 0.1
+   KB for one clip and is 0.6 KB smaller for the owl's three. In a one-off probe with the owl's active clip set to
+   Alert, dotlottie-web opened Alert (M). v2 has no per-animation playback settings in the manifest: `loop` and `mode`
+   live only in a state machine's PlaybackState (D). dotlottie-web does not start the manifest's `initial.stateMachine`
+   on its own; with a one-state machine set to `loop: false` and the player's `loop: true` it looped until the embedder
+   passed `stateMachineId`, then played once (M, the same probe). So the export writes no state machine: pingpong is
+   baked per clip as for Lottie, a `none` clip is warned, and the player's `loop` option decides, which in dotlottie-web
+   defaults to playing once. State machines are warned, as in Lottie.
 
 ## Follow-up work, ranked
 
-1. dotLottie export: every clip as an animation and the loop mode as PlaybackState `loop` / `mode`, zipped in core or
-   headless. Small; the point is one portable file with all clips and playback settings, which Lottie JSON cannot
-   hold, and the base for item 2. Not size: brotli'd Lottie JSON is smaller.
-2. State machine to dotLottie: states to PlaybackStates, bool/number/trigger inputs to Boolean/Numeric/Event inputs
-   and guards, listeners to pointer interactions. Gaps to settle first: listeners on nested nodes (the exporter emits
-   only top-level nodes as layers, interactions target `layerName`), crossfade `duration` against Tweened
-   transitions (the spec does not say a tween crossfades two animations), `exitTime`. Verify in dotlottie-web
-   before promising it.
-3. Optional boil baking for Lottie: per-shape hold path keys with a boil cycle of a few drawings and coarser cuts, to
+1. State machine to dotLottie: states to PlaybackStates with each clip's loop mode as `loop` / `mode`,
+   bool/number/trigger inputs to Boolean/Numeric/Event inputs and guards, listeners to pointer interactions. Gaps to
+   settle first: listeners on nested nodes (the exporter emits only top-level nodes as layers, interactions target
+   `layerName`), crossfade `duration` against Tweened transitions (the spec does not say a tween crossfades two
+   animations), `exitTime`, and that dotlottie-web runs a machine only when the embedder names it
+   ([finding 4](#exporter-findings)). Verify in dotlottie-web before promising it.
+2. Optional boil baking for Lottie: per-shape hold path keys with a boil cycle of a few drawings and coarser cuts, to
    keep the file in the hundreds of KB. Build it and measure it in the players; the numbers above are estimates.
-4. Text to paths for Lottie (already warned), if text appears in real cartoons.
-5. Not planned: a structural SMIL exporter, a `.riv` writer, a new format.
+3. Text to paths for Lottie (already warned), if text appears in real cartoons.
+4. Not planned: a structural SMIL exporter, a `.riv` writer, a new format.
 
 ## Not verified
 
 The Rive CLI's licence; whether dotLottie Tweened transitions crossfade two animations; native SVG animation on iOS
 (no primary source either way); Lottie blur and shadow support beyond Airbnb's table, which marks it unknown for the
-web renderers. The mobile Lottie players (Android, iOS) were not run: their support is from Airbnb's table. The
-multi-clip `.lottie` was packed but not played.
+web renderers. The mobile Lottie players (Android, iOS) were not run: their support is from Airbnb's table, and the
+`.lottie` was played only in dotlottie-web, not in the native dotLottie runtimes.
