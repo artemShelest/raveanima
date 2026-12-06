@@ -17,7 +17,7 @@ Usage ("anima" is an alias of "raveanima"):
   raveanima run <file.anima> <command> [json-params]      run one command and save the file
   raveanima batch <file.anima> <steps.json | ->           run [{command, params}] as one step and save
   raveanima export <file.anima> <out> [--time s] [--scale n] [--fps n] [--loops n]
-                                                          out: .json (Lottie) .html (interactive) .svg .png .mp4 .webm .mov .gif .anima
+                                                          out: .json (Lottie) .lottie (dotLottie) .html (interactive) .svg .png .mp4 .webm .mov .gif .anima
   raveanima sheet <file.anima> <out.png> [--frames 8] [--keys]
                                                           contact sheet (--keys: sample around keyframes)
   raveanima vectorize <file.anima> <image> --ollama <url> [--model name] [--name text] [--width px] [--x px] [--y px]

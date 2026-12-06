@@ -3,6 +3,7 @@ import { evaluate, repeatKeys, upsertKey } from "./animation.js";
 import { cameraGroup, clone, createDocument, defaultStroke, getAnimation, migrateDocument, getNode, insertNode, isAncestor, makeNode, nextId, removeNode, siblingsOf, walkNodes } from "./doc.js";
 import { defineCommand, type CommandDef } from "./editor.js";
 import { keepWorld, localMatrix, nodeBounds, worldMatrix } from "./geometry.js";
+import { exportDotLottie } from "./dotlottie.js";
 import { exportLottie } from "./lottie.js";
 import { ANIMATABLE_PROPS, getProp } from "./props.js";
 import { exportSvg } from "./render.js";
@@ -673,4 +674,22 @@ export const coreCommands: CommandDef[] = [
       return { lottie, warnings: [...new Set(warnings)] };
     },
   }),
+  defineCommand({
+    id: "export.dotlottie",
+    title: "Export dotLottie",
+    description: "dotLottie v2 (.lottie zip, base64) with every animation, the active one initial; plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter.",
+    params: z.object({}),
+    mutates: false,
+    run: ({ doc }) => {
+      const warnings: string[] = [];
+      const zip = exportDotLottie(doc, warnings);
+      return { dotlottie: toBase64(zip), bytes: zip.length, warnings };
+    },
+  }),
 ];
+
+function toBase64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}

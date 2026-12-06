@@ -1,4 +1,4 @@
-import { embedHtml, exportLottie, exportSvg, getAnimation, renderDocument, evaluateFrame, type AnimaDocument, type Ctx2D } from "@raveanima/core";
+import { embedHtml, exportDotLottie, exportLottie, exportSvg, getAnimation, renderDocument, evaluateFrame, type AnimaDocument, type Ctx2D } from "@raveanima/core";
 import playerJs from "../../../packages/player/dist/anima-player.iife.js?raw";
 import { clearAutosave, editor, getUi, images, setUi, toast } from "./store";
 
@@ -78,8 +78,8 @@ export function newDocument() {
   setUi({ filePath: null, selectedKey: null, mode: "design" });
 }
 
-export type ExportKind = "lottie" | "html" | "svg" | "png" | "mp4" | "gif" | "webm";
-const EXT: Record<ExportKind, string> = { lottie: "json", html: "html", svg: "svg", png: "png", mp4: "mp4", gif: "gif", webm: "webm" };
+export type ExportKind = "lottie" | "dotlottie" | "html" | "svg" | "png" | "mp4" | "gif" | "webm";
+const EXT: Record<ExportKind, string> = { lottie: "json", dotlottie: "lottie", html: "html", svg: "svg", png: "png", mp4: "mp4", gif: "gif", webm: "webm" };
 
 function frameCanvas(doc: AnimaDocument, scale = 1) {
   const c = document.createElement("canvas");
@@ -97,16 +97,16 @@ export async function exportAs(kind: ExportKind) {
     path = await dialog.save({ defaultPath: name, filters: [{ name: kind.toUpperCase(), extensions: [EXT[kind]] }] });
     if (!path) return;
   }
+  const warnings: string[] = [];
   try {
     if (kind === "lottie" || kind === "svg" || kind === "html") {
-      const warnings: string[] = [];
       const text = kind === "lottie" ? JSON.stringify(exportLottie(doc, undefined, warnings)) : kind === "html" ? embedHtml(doc, playerJs) : exportSvg(doc, editor.state.time);
       if (path) await (await tauri()).invoke("write_text_file", { path, contents: text });
       else download(name, text, kind === "svg" ? "image/svg+xml" : kind === "html" ? "text/html" : "application/json");
-      if (warnings.length) {
-        toast(`Exported with ${new Set(warnings).size} note(s): ${[...new Set(warnings)][0]}`, true);
-        return;
-      }
+    } else if (kind === "dotlottie") {
+      const zip = exportDotLottie(doc, warnings);
+      if (path) await writeBinary(path, zip);
+      else download(name, zip, "application/zip");
     } else if (kind === "png") {
       const c = frameCanvas(doc, 2);
       renderDocument(c.getContext("2d") as unknown as Ctx2D, evaluateFrame(doc, editor.state.time), { scale: c.width / doc.width, images });
@@ -117,7 +117,9 @@ export async function exportAs(kind: ExportKind) {
       if (!path) return toast("Video export needs the desktop app (uses ffmpeg)", true);
       await exportVideo(doc, path, kind);
     }
-    toast(`Exported ${path ? baseName(path) : name}`);
+    const notes = [...new Set(warnings)];
+    if (notes.length) toast(`Exported with ${notes.length} note(s): ${notes[0]}`, true);
+    else toast(`Exported ${path ? baseName(path) : name}`);
   } catch (e) {
     toast(`Export failed: ${(e as Error).message ?? e}`, true);
   }

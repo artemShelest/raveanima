@@ -4,6 +4,7 @@ import { getUi, setUi, useStore } from "../store";
 
 const OPTIONS: { kind: ExportKind; title: string; sub: string; ext: string; desktop?: boolean }[] = [
   { kind: "lottie", title: "Lottie", sub: "Plays in lottie-web, iOS, Android, Flutter, Skottie", ext: ".json" },
+  { kind: "dotlottie", title: "dotLottie", sub: "Every animation in one file, for the dotLottie players", ext: ".lottie" },
   { kind: "html", title: "Interactive web page", sub: "One file with the player: state machines, hover and clicks", ext: ".html" },
   { kind: "mp4", title: "Video", sub: "H.264, ready for social and decks", ext: ".mp4", desktop: true },
   { kind: "gif", title: "GIF", sub: "Loops everywhere, chats and docs", ext: ".gif", desktop: true },

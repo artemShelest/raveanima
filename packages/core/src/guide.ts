@@ -40,7 +40,7 @@ Look: style.set {cadence: 1|2|3, tone: "color"|"mono"|"ink", boil: 0-50 drawing 
 2. command_batch with node.add steps (each returns {id}); ids are short: n1, n2...
 3. anim.new, then keyframe.set steps
 4. render_contact_sheet to see the motion, render_preview for one frame; fix and repeat
-5. export: .anima (editable), .json (Lottie), .svg, .png, .mp4, .webm, .gif
+5. export: .anima (editable), .json (Lottie, one clip), .lottie (dotLottie, every clip), .svg, .png, .mp4, .webm, .gif
 
 Editing: node.copy / node.paste (fragments with animation), node.align, node.distribute,
 node.convertToPath, path.setPoint / insertPoint / deletePoint, import.svg {svg} or the doc_import tool.

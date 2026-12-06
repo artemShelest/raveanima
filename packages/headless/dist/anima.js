@@ -77,12 +77,12 @@ var require_code = __commonJS({
         return item === "" || item === '""';
       }
       get str() {
-        var _a3;
-        return (_a3 = this._str) !== null && _a3 !== void 0 ? _a3 : this._str = this._items.reduce((s, c) => `${s}${c}`, "");
+        var _a4;
+        return (_a4 = this._str) !== null && _a4 !== void 0 ? _a4 : this._str = this._items.reduce((s, c) => `${s}${c}`, "");
       }
       get names() {
-        var _a3;
-        return (_a3 = this._names) !== null && _a3 !== void 0 ? _a3 : this._names = this._items.reduce((names, c) => {
+        var _a4;
+        return (_a4 = this._names) !== null && _a4 !== void 0 ? _a4 : this._names = this._items.reduce((names, c) => {
           if (c instanceof Name)
             names[c.str] = (names[c.str] || 0) + 1;
           return names;
@@ -93,10 +93,10 @@ var require_code = __commonJS({
     exports.nil = new _Code("");
     function _(strs, ...args) {
       const code = [strs[0]];
-      let i = 0;
-      while (i < args.length) {
-        addCodeArg(code, args[i]);
-        code.push(strs[++i]);
+      let i2 = 0;
+      while (i2 < args.length) {
+        addCodeArg(code, args[i2]);
+        code.push(strs[++i2]);
       }
       return new _Code(code);
     }
@@ -104,11 +104,11 @@ var require_code = __commonJS({
     var plus = new _Code("+");
     function str(strs, ...args) {
       const expr = [safeStringify(strs[0])];
-      let i = 0;
-      while (i < args.length) {
+      let i2 = 0;
+      while (i2 < args.length) {
         expr.push(plus);
-        addCodeArg(expr, args[i]);
-        expr.push(plus, safeStringify(strs[++i]));
+        addCodeArg(expr, args[i2]);
+        expr.push(plus, safeStringify(strs[++i2]));
       }
       optimize(expr);
       return new _Code(expr);
@@ -124,17 +124,17 @@ var require_code = __commonJS({
     }
     exports.addCodeArg = addCodeArg;
     function optimize(expr) {
-      let i = 1;
-      while (i < expr.length - 1) {
-        if (expr[i] === plus) {
-          const res = mergeExprItems(expr[i - 1], expr[i + 1]);
+      let i2 = 1;
+      while (i2 < expr.length - 1) {
+        if (expr[i2] === plus) {
+          const res = mergeExprItems(expr[i2 - 1], expr[i2 + 1]);
           if (res !== void 0) {
-            expr.splice(i - 1, 3, res);
+            expr.splice(i2 - 1, 3, res);
             continue;
           }
-          expr[i++] = "+";
+          expr[i2++] = "+";
         }
-        i++;
+        i2++;
       }
     }
     function mergeExprItems(a, b) {
@@ -159,15 +159,15 @@ var require_code = __commonJS({
       return c2.emptyStr() ? c1 : c1.emptyStr() ? c2 : str`${c1}${c2}`;
     }
     exports.strConcat = strConcat;
-    function interpolate2(x) {
-      return typeof x == "number" || typeof x == "boolean" || x === null ? x : safeStringify(Array.isArray(x) ? x.join(",") : x);
+    function interpolate2(x2) {
+      return typeof x2 == "number" || typeof x2 == "boolean" || x2 === null ? x2 : safeStringify(Array.isArray(x2) ? x2.join(",") : x2);
     }
-    function stringify(x) {
-      return new _Code(safeStringify(x));
+    function stringify(x2) {
+      return new _Code(safeStringify(x2));
     }
     exports.stringify = stringify;
-    function safeStringify(x) {
-      return JSON.stringify(x).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+    function safeStringify(x2) {
+      return JSON.stringify(x2).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
     }
     exports.safeStringify = safeStringify;
     function getProperty(key) {
@@ -228,8 +228,8 @@ var require_scope = __commonJS({
         return `${prefix}${ng.index++}`;
       }
       _nameGroup(prefix) {
-        var _a3, _b;
-        if (((_b = (_a3 = this._parent) === null || _a3 === void 0 ? void 0 : _a3._prefixes) === null || _b === void 0 ? void 0 : _b.has(prefix)) || this._prefixes && !this._prefixes.has(prefix)) {
+        var _a4, _b2;
+        if (((_b2 = (_a4 = this._parent) === null || _a4 === void 0 ? void 0 : _a4._prefixes) === null || _b2 === void 0 ? void 0 : _b2.has(prefix)) || this._prefixes && !this._prefixes.has(prefix)) {
           throw new Error(`CodeGen: prefix "${prefix}" is not allowed in this scope`);
         }
         return this._names[prefix] = { prefix, index: 0 };
@@ -262,12 +262,12 @@ var require_scope = __commonJS({
         return new ValueScopeName(prefix, this._newName(prefix));
       }
       value(nameOrPrefix, value) {
-        var _a3;
+        var _a4;
         if (value.ref === void 0)
           throw new Error("CodeGen: ref must be passed in value");
         const name = this.toName(nameOrPrefix);
         const { prefix } = name;
-        const valueKey = (_a3 = value.key) !== null && _a3 !== void 0 ? _a3 : value.ref;
+        const valueKey = (_a4 = value.key) !== null && _a4 !== void 0 ? _a4 : value.ref;
         let vs = this._values[prefix];
         if (vs) {
           const _name = vs.get(valueKey);
@@ -514,27 +514,27 @@ var require_codegen = __commonJS({
       }
       optimizeNodes() {
         const { nodes } = this;
-        let i = nodes.length;
-        while (i--) {
-          const n = nodes[i].optimizeNodes();
+        let i2 = nodes.length;
+        while (i2--) {
+          const n = nodes[i2].optimizeNodes();
           if (Array.isArray(n))
-            nodes.splice(i, 1, ...n);
+            nodes.splice(i2, 1, ...n);
           else if (n)
-            nodes[i] = n;
+            nodes[i2] = n;
           else
-            nodes.splice(i, 1);
+            nodes.splice(i2, 1);
         }
         return nodes.length > 0 ? this : void 0;
       }
       optimizeNames(names, constants2) {
         const { nodes } = this;
-        let i = nodes.length;
-        while (i--) {
-          const n = nodes[i];
+        let i2 = nodes.length;
+        while (i2--) {
+          const n = nodes[i2];
           if (n.optimizeNames(names, constants2))
             continue;
           subtractNames(names, n.names);
-          nodes.splice(i, 1);
+          nodes.splice(i2, 1);
         }
         return nodes.length > 0 ? this : void 0;
       }
@@ -585,8 +585,8 @@ var require_codegen = __commonJS({
         return this;
       }
       optimizeNames(names, constants2) {
-        var _a3;
-        this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+        var _a4;
+        this.else = (_a4 = this.else) === null || _a4 === void 0 ? void 0 : _a4.optimizeNames(names, constants2);
         if (!(super.optimizeNames(names, constants2) || this.else))
           return;
         this.condition = optimizeExpr(this.condition, names, constants2);
@@ -690,17 +690,17 @@ var require_codegen = __commonJS({
         return code;
       }
       optimizeNodes() {
-        var _a3, _b;
+        var _a4, _b2;
         super.optimizeNodes();
-        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNodes();
-        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNodes();
+        (_a4 = this.catch) === null || _a4 === void 0 ? void 0 : _a4.optimizeNodes();
+        (_b2 = this.finally) === null || _b2 === void 0 ? void 0 : _b2.optimizeNodes();
         return this;
       }
       optimizeNames(names, constants2) {
-        var _a3, _b;
+        var _a4, _b2;
         super.optimizeNames(names, constants2);
-        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
-        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants2);
+        (_a4 = this.catch) === null || _a4 === void 0 ? void 0 : _a4.optimizeNames(names, constants2);
+        (_b2 = this.finally) === null || _b2 === void 0 ? void 0 : _b2.optimizeNames(names, constants2);
         return this;
       }
       get names() {
@@ -861,8 +861,8 @@ var require_codegen = __commonJS({
         const name = this._scope.toName(nameOrPrefix);
         if (this.opts.es5) {
           const arr = iterable instanceof code_1.Name ? iterable : this.var("_arr", iterable);
-          return this.forRange("_i", 0, (0, code_1._)`${arr}.length`, (i) => {
-            this.var(name, (0, code_1._)`${arr}[${i}]`);
+          return this.forRange("_i", 0, (0, code_1._)`${arr}.length`, (i2) => {
+            this.var(name, (0, code_1._)`${arr}[${i2}]`);
             forBody(name);
           });
         }
@@ -1030,8 +1030,8 @@ var require_codegen = __commonJS({
       for (const n in from)
         names[n] = (names[n] || 0) - (from[n] || 0);
     }
-    function not(x) {
-      return typeof x == "boolean" || typeof x == "number" || x === null ? !x : (0, code_1._)`!${par(x)}`;
+    function not(x2) {
+      return typeof x2 == "boolean" || typeof x2 == "number" || x2 === null ? !x2 : (0, code_1._)`!${par(x2)}`;
     }
     exports.not = not;
     var andCode = mappend(exports.operators.AND);
@@ -1045,10 +1045,10 @@ var require_codegen = __commonJS({
     }
     exports.or = or;
     function mappend(op) {
-      return (x, y) => x === code_1.nil ? y : y === code_1.nil ? x : (0, code_1._)`${par(x)} ${op} ${par(y)}`;
+      return (x2, y) => x2 === code_1.nil ? y : y === code_1.nil ? x2 : (0, code_1._)`${par(x2)} ${op} ${par(y)}`;
     }
-    function par(x) {
-      return x instanceof code_1.Name ? x : (0, code_1._)`(${x})`;
+    function par(x2) {
+      return x2 instanceof code_1.Name ? x2 : (0, code_1._)`(${x2})`;
     }
   }
 });
@@ -1138,8 +1138,8 @@ var require_util = __commonJS({
     exports.unescapeJsonPointer = unescapeJsonPointer;
     function eachItem(xs, f) {
       if (Array.isArray(xs)) {
-        for (const x of xs)
-          f(x);
+        for (const x2 of xs)
+          f(x2);
       } else {
         f(xs);
       }
@@ -1303,21 +1303,21 @@ var require_errors = __commonJS({
     function extendErrors({ gen, keyword, schemaValue, data, errsCount, it }) {
       if (errsCount === void 0)
         throw new Error("ajv implementation error");
-      const err = gen.name("err");
-      gen.forRange("i", errsCount, names_1.default.errors, (i) => {
-        gen.const(err, (0, codegen_1._)`${names_1.default.vErrors}[${i}]`);
-        gen.if((0, codegen_1._)`${err}.instancePath === undefined`, () => gen.assign((0, codegen_1._)`${err}.instancePath`, (0, codegen_1.strConcat)(names_1.default.instancePath, it.errorPath)));
-        gen.assign((0, codegen_1._)`${err}.schemaPath`, (0, codegen_1.str)`${it.errSchemaPath}/${keyword}`);
+      const err2 = gen.name("err");
+      gen.forRange("i", errsCount, names_1.default.errors, (i2) => {
+        gen.const(err2, (0, codegen_1._)`${names_1.default.vErrors}[${i2}]`);
+        gen.if((0, codegen_1._)`${err2}.instancePath === undefined`, () => gen.assign((0, codegen_1._)`${err2}.instancePath`, (0, codegen_1.strConcat)(names_1.default.instancePath, it.errorPath)));
+        gen.assign((0, codegen_1._)`${err2}.schemaPath`, (0, codegen_1.str)`${it.errSchemaPath}/${keyword}`);
         if (it.opts.verbose) {
-          gen.assign((0, codegen_1._)`${err}.schema`, schemaValue);
-          gen.assign((0, codegen_1._)`${err}.data`, data);
+          gen.assign((0, codegen_1._)`${err2}.schema`, schemaValue);
+          gen.assign((0, codegen_1._)`${err2}.data`, data);
         }
       });
     }
     exports.extendErrors = extendErrors;
     function addError(gen, errObj) {
-      const err = gen.const("err", errObj);
-      gen.if((0, codegen_1._)`${names_1.default.vErrors} === null`, () => gen.assign(names_1.default.vErrors, (0, codegen_1._)`[${err}]`), (0, codegen_1._)`${names_1.default.vErrors}.push(${err})`);
+      const err2 = gen.const("err", errObj);
+      gen.if((0, codegen_1._)`${names_1.default.vErrors} === null`, () => gen.assign(names_1.default.vErrors, (0, codegen_1._)`[${err2}]`), (0, codegen_1._)`${names_1.default.vErrors}.push(${err2})`);
       gen.code((0, codegen_1._)`${names_1.default.errors}++`);
     }
     function returnErrors(it, errs) {
@@ -1440,8 +1440,8 @@ var require_rules = __commonJS({
     exports.getRules = exports.isJSONType = void 0;
     var _jsonTypes = ["string", "number", "integer", "boolean", "null", "object", "array"];
     var jsonTypes = new Set(_jsonTypes);
-    function isJSONType(x) {
-      return typeof x == "string" && jsonTypes.has(x);
+    function isJSONType(x2) {
+      return typeof x2 == "string" && jsonTypes.has(x2);
     }
     exports.isJSONType = isJSONType;
     function getRules() {
@@ -1479,8 +1479,8 @@ var require_applicability = __commonJS({
     }
     exports.shouldUseGroup = shouldUseGroup;
     function shouldUseRule(schema, rule) {
-      var _a3;
-      return schema[rule.keyword] !== void 0 || ((_a3 = rule.definition.implements) === null || _a3 === void 0 ? void 0 : _a3.some((kwd) => schema[kwd] !== void 0));
+      var _a4;
+      return schema[rule.keyword] !== void 0 || ((_a4 = rule.definition.implements) === null || _a4 === void 0 ? void 0 : _a4.some((kwd) => schema[kwd] !== void 0));
     }
     exports.shouldUseRule = shouldUseRule;
   }
@@ -1685,7 +1685,7 @@ var require_defaults = __commonJS({
           assignDefault(it, key, properties[key].default);
         }
       } else if (ty === "array" && Array.isArray(items)) {
-        items.forEach((sch, i) => assignDefault(it, i, sch.default));
+        items.forEach((sch, i2) => assignDefault(it, i2, sch.default));
       }
     }
     exports.assignDefaults = assignDefaults;
@@ -1803,10 +1803,10 @@ var require_code2 = __commonJS({
       return valid;
       function validateItems(notValid) {
         const len2 = gen.const("len", (0, codegen_1._)`${data}.length`);
-        gen.forRange("i", 0, len2, (i) => {
+        gen.forRange("i", 0, len2, (i2) => {
           cxt.subschema({
             keyword,
-            dataProp: i,
+            dataProp: i2,
             dataPropType: util_1.Type.Num
           }, valid);
           gen.if((0, codegen_1.not)(valid), notValid);
@@ -1823,10 +1823,10 @@ var require_code2 = __commonJS({
         return;
       const valid = gen.let("valid", false);
       const schValid = gen.name("_valid");
-      gen.block(() => schema.forEach((_sch, i) => {
+      gen.block(() => schema.forEach((_sch, i2) => {
         const schCxt = cxt.subschema({
           keyword,
-          schemaProp: i,
+          schemaProp: i2,
           compositeRule: true
         }, schValid);
         gen.assign(valid, (0, codegen_1._)`${valid} || ${schValid}`);
@@ -1868,14 +1868,14 @@ var require_keyword = __commonJS({
     }
     exports.macroKeywordCode = macroKeywordCode;
     function funcKeywordCode(cxt, def) {
-      var _a3;
+      var _a4;
       const { gen, keyword, schema, parentSchema, $data, it } = cxt;
       checkAsyncKeyword(it, def);
       const validate2 = !$data && def.compile ? def.compile.call(it.self, schema, parentSchema, it) : def.validate;
       const validateRef = useKeyword(gen, keyword, validate2);
       const valid = gen.let("valid");
       cxt.block$data(valid, validateKeyword);
-      cxt.ok((_a3 = def.valid) !== null && _a3 !== void 0 ? _a3 : valid);
+      cxt.ok((_a4 = def.valid) !== null && _a4 !== void 0 ? _a4 : valid);
       function validateKeyword() {
         if (def.errors === false) {
           assignValid();
@@ -1906,8 +1906,8 @@ var require_keyword = __commonJS({
         gen.assign(valid, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
       }
       function reportErrs(errors) {
-        var _a4;
-        gen.if((0, codegen_1.not)((_a4 = def.valid) !== null && _a4 !== void 0 ? _a4 : valid), errors);
+        var _a5;
+        gen.if((0, codegen_1.not)((_a5 = def.valid) !== null && _a5 !== void 0 ? _a5 : valid), errors);
       }
     }
     exports.funcKeywordCode = funcKeywordCode;
@@ -2049,12 +2049,12 @@ var require_fast_deep_equal = __commonJS({
       if (a === b) return true;
       if (a && b && typeof a == "object" && typeof b == "object") {
         if (a.constructor !== b.constructor) return false;
-        var length, i, keys;
+        var length, i2, keys;
         if (Array.isArray(a)) {
           length = a.length;
           if (length != b.length) return false;
-          for (i = length; i-- !== 0; )
-            if (!equal(a[i], b[i])) return false;
+          for (i2 = length; i2-- !== 0; )
+            if (!equal(a[i2], b[i2])) return false;
           return true;
         }
         if (a.constructor === RegExp) return a.source === b.source && a.flags === b.flags;
@@ -2063,10 +2063,10 @@ var require_fast_deep_equal = __commonJS({
         keys = Object.keys(a);
         length = keys.length;
         if (length !== Object.keys(b).length) return false;
-        for (i = length; i-- !== 0; )
-          if (!Object.prototype.hasOwnProperty.call(b, keys[i])) return false;
-        for (i = length; i-- !== 0; ) {
-          var key = keys[i];
+        for (i2 = length; i2-- !== 0; )
+          if (!Object.prototype.hasOwnProperty.call(b, keys[i2])) return false;
+        for (i2 = length; i2-- !== 0; ) {
+          var key = keys[i2];
           if (!equal(a[key], b[key])) return false;
         }
         return true;
@@ -2143,8 +2143,8 @@ var require_json_schema_traverse = __commonJS({
           var sch = schema[key];
           if (Array.isArray(sch)) {
             if (key in traverse.arrayKeywords) {
-              for (var i = 0; i < sch.length; i++)
-                _traverse(opts, pre, post, sch[i], jsonPtr + "/" + key + "/" + i, rootSchema, jsonPtr, key, schema, i);
+              for (var i2 = 0; i2 < sch.length; i2++)
+                _traverse(opts, pre, post, sch[i2], jsonPtr + "/" + key + "/" + i2, rootSchema, jsonPtr, key, schema, i2);
             }
           } else if (key in traverse.propsKeywords) {
             if (sch && typeof sch == "object") {
@@ -2875,7 +2875,7 @@ var require_compile = __commonJS({
     var validate_1 = require_validate();
     var SchemaEnv = class {
       constructor(env) {
-        var _a3;
+        var _a4;
         this.refs = {};
         this.dynamicAnchors = {};
         let schema;
@@ -2884,7 +2884,7 @@ var require_compile = __commonJS({
         this.schema = env.schema;
         this.schemaId = env.schemaId;
         this.root = env.root || this;
-        this.baseId = (_a3 = env.baseId) !== null && _a3 !== void 0 ? _a3 : (0, resolve_1.normalizeId)(schema === null || schema === void 0 ? void 0 : schema[env.schemaId || "$id"]);
+        this.baseId = (_a4 = env.baseId) !== null && _a4 !== void 0 ? _a4 : (0, resolve_1.normalizeId)(schema === null || schema === void 0 ? void 0 : schema[env.schemaId || "$id"]);
         this.schemaPath = env.schemaPath;
         this.localRefs = env.localRefs;
         this.meta = env.meta;
@@ -2980,14 +2980,14 @@ var require_compile = __commonJS({
     }
     exports.compileSchema = compileSchema;
     function resolveRef2(root, baseId, ref) {
-      var _a3;
+      var _a4;
       ref = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, ref);
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
       let _sch = resolve3.call(this, root, ref);
       if (_sch === void 0) {
-        const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
+        const schema = (_a4 = root.localRefs) === null || _a4 === void 0 ? void 0 : _a4[ref];
         const { schemaId } = this.opts;
         if (schema)
           _sch = new SchemaEnv({ schema, schemaId, root, baseId });
@@ -3056,8 +3056,8 @@ var require_compile = __commonJS({
       "definitions"
     ]);
     function getJsonPointer(parsedRef, { baseId, schema, root }) {
-      var _a3;
-      if (((_a3 = parsedRef.fragment) === null || _a3 === void 0 ? void 0 : _a3[0]) !== "/")
+      var _a4;
+      if (((_a4 = parsedRef.fragment) === null || _a4 === void 0 ? void 0 : _a4[0]) !== "/")
         return;
       for (const part of parsedRef.fragment.slice(1).split("/")) {
         if (typeof schema === "boolean")
@@ -3119,8 +3119,8 @@ var require_utils = __commonJS({
     var BYTE_HEX = new Array(256);
     {
       const HEX_DIGITS = "0123456789ABCDEF";
-      for (let i = 0; i < 256; i++) {
-        BYTE_HEX[i] = "%" + HEX_DIGITS[i >> 4] + HEX_DIGITS[i & 15];
+      for (let i2 = 0; i2 < 256; i2++) {
+        BYTE_HEX[i2] = "%" + HEX_DIGITS[i2 >> 4] + HEX_DIGITS[i2 & 15];
       }
     }
     function percentEncodeNonAscii(cp) {
@@ -3135,24 +3135,24 @@ var require_utils = __commonJS({
     function stringArrayToHexStripped(input2) {
       let acc = "";
       let code = 0;
-      let i = 0;
-      for (i = 0; i < input2.length; i++) {
-        code = input2[i].charCodeAt(0);
+      let i2 = 0;
+      for (i2 = 0; i2 < input2.length; i2++) {
+        code = input2[i2].charCodeAt(0);
         if (code === 48) {
           continue;
         }
         if (!(code >= 48 && code <= 57 || code >= 65 && code <= 70 || code >= 97 && code <= 102)) {
           return "";
         }
-        acc += input2[i];
+        acc += input2[i2];
         break;
       }
-      for (i += 1; i < input2.length; i++) {
-        code = input2[i].charCodeAt(0);
+      for (i2 += 1; i2 < input2.length; i2++) {
+        code = input2[i2].charCodeAt(0);
         if (!(code >= 48 && code <= 57 || code >= 65 && code <= 70 || code >= 97 && code <= 102)) {
           return "";
         }
-        acc += input2[i];
+        acc += input2[i2];
       }
       return acc;
     }
@@ -3162,10 +3162,10 @@ var require_utils = __commonJS({
     var nonSimpleDomain = RegExp.prototype.test.bind(/[^!"$&'()*+,\-.;=_`a-z{}~]/u);
     function isZoneIdentifier(zone) {
       if (zone.length === 0) return false;
-      for (let i = 0; i < zone.length; i++) {
-        if (isZoneCharacter(zone[i])) continue;
-        if (zone[i] === "%" && i + 2 < zone.length && isHexPair(zone.slice(i + 1, i + 3))) {
-          i += 2;
+      for (let i2 = 0; i2 < zone.length; i2++) {
+        if (isZoneCharacter(zone[i2])) continue;
+        if (zone[i2] === "%" && i2 + 2 < zone.length && isHexPair(zone.slice(i2 + 1, i2 + 3))) {
+          i2 += 2;
           continue;
         }
         return false;
@@ -3177,9 +3177,9 @@ var require_utils = __commonJS({
       let bestLength = 0;
       let runStart = -1;
       let runLength = 0;
-      for (let i = 0; i < hextets.length; i++) {
-        if (hextets[i] === "0") {
-          if (runStart === -1) runStart = i;
+      for (let i2 = 0; i2 < hextets.length; i2++) {
+        if (hextets[i2] === "0") {
+          if (runStart === -1) runStart = i2;
           runLength++;
           if (runLength > bestLength) {
             bestLength = runLength;
@@ -3206,16 +3206,16 @@ var require_utils = __commonJS({
       }
       const parts = left.concat(right);
       let hextetCount = 0;
-      for (let i = 0; i < parts.length; i++) {
-        const part = parts[i];
+      for (let i2 = 0; i2 < parts.length; i2++) {
+        const part = parts[i2];
         if (part === "") return void 0;
         if (part.indexOf(".") !== -1) {
-          if (i !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part)) return void 0;
+          if (i2 !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part)) return void 0;
           hextetCount += 2;
           continue;
         }
         if (!isHextet(part)) return void 0;
-        parts[i] = parseInt(part, 16).toString(16);
+        parts[i2] = parseInt(part, 16).toString(16);
         hextetCount++;
       }
       if (compression === -1) {
@@ -3224,8 +3224,8 @@ var require_utils = __commonJS({
       }
       if (hextetCount >= 8) return void 0;
       const expanded = parts.slice(0, left.length);
-      for (let i = hextetCount; i < 8; i++) expanded.push("0");
-      for (let i = left.length; i < parts.length; i++) expanded.push(parts[i]);
+      for (let i2 = hextetCount; i2 < 8; i2++) expanded.push("0");
+      for (let i2 = left.length; i2 < parts.length; i2++) expanded.push(parts[i2]);
       return compressIPv6ZeroRun(expanded);
     }
     function normalizeIPv6(host) {
@@ -3258,8 +3258,8 @@ var require_utils = __commonJS({
     }
     function findToken(str, token) {
       let ind = 0;
-      for (let i = 0; i < str.length; i++) {
-        if (str[i] === token) ind++;
+      for (let i2 = 0; i2 < str.length; i2++) {
+        if (str[i2] === token) ind++;
       }
       return ind;
     }
@@ -3351,9 +3351,9 @@ var require_utils = __commonJS({
         return input2;
       }
       let output2 = "";
-      for (let i = 0; i < input2.length; i++) {
-        if (input2[i] === "%" && i + 2 < input2.length) {
-          const hex4 = input2.slice(i + 1, i + 3);
+      for (let i2 = 0; i2 < input2.length; i2++) {
+        if (input2[i2] === "%" && i2 + 2 < input2.length) {
+          const hex4 = input2.slice(i2 + 1, i2 + 3);
           if (isHexPair(hex4)) {
             const normalizedHex = hex4.toUpperCase();
             const decoded = String.fromCharCode(parseInt(normalizedHex, 16));
@@ -3362,20 +3362,20 @@ var require_utils = __commonJS({
             } else {
               output2 += "%" + normalizedHex;
             }
-            i += 2;
+            i2 += 2;
             continue;
           }
         }
-        output2 += input2[i];
+        output2 += input2[i2];
       }
       return output2;
     }
     function normalizePathEncoding(input2) {
       let output2 = "";
-      for (let i = 0; i < input2.length; i++) {
-        const ch = input2[i];
-        if (ch === "%" && i + 2 < input2.length) {
-          const hex4 = input2.slice(i + 1, i + 3);
+      for (let i2 = 0; i2 < input2.length; i2++) {
+        const ch = input2[i2];
+        if (ch === "%" && i2 + 2 < input2.length) {
+          const hex4 = input2.slice(i2 + 1, i2 + 3);
           if (isHexPair(hex4)) {
             const normalizedHex = hex4.toUpperCase();
             const decoded = String.fromCharCode(parseInt(normalizedHex, 16));
@@ -3384,23 +3384,23 @@ var require_utils = __commonJS({
             } else {
               output2 += "%" + normalizedHex;
             }
-            i += 2;
+            i2 += 2;
             continue;
           }
         }
         if (isPathCharacter(ch)) {
           output2 += ch;
         } else {
-          const code = input2.charCodeAt(i);
+          const code = input2.charCodeAt(i2);
           if (code < 128) {
             output2 += isEscapeSafe(code) ? ch : BYTE_HEX[code];
           } else if (code < 55296 || code > 57343) {
             output2 += percentEncodeNonAscii(code);
-          } else if (code <= 56319 && i + 1 < input2.length) {
-            const low = input2.charCodeAt(i + 1);
+          } else if (code <= 56319 && i2 + 1 < input2.length) {
+            const low = input2.charCodeAt(i2 + 1);
             if (low >= 56320 && low <= 57343) {
               output2 += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
-              i++;
+              i2++;
             } else {
               output2 += percentEncodeNonAscii(65533);
             }
@@ -3414,13 +3414,13 @@ var require_utils = __commonJS({
     function serializePathEncoding(input2, pathNoScheme = false) {
       let output2 = "";
       let firstSegment = pathNoScheme && input2[0] !== "/";
-      for (let i = 0; i < input2.length; i++) {
-        const ch = input2[i];
-        if (ch === "%" && i + 2 < input2.length) {
-          const hex4 = input2.slice(i + 1, i + 3);
+      for (let i2 = 0; i2 < input2.length; i2++) {
+        const ch = input2[i2];
+        if (ch === "%" && i2 + 2 < input2.length) {
+          const hex4 = input2.slice(i2 + 1, i2 + 3);
           if (isHexPair(hex4)) {
             output2 += "%" + hex4.toUpperCase();
-            i += 2;
+            i2 += 2;
             continue;
           }
         }
@@ -3430,16 +3430,16 @@ var require_utils = __commonJS({
         if (isPathCharacter(ch) && (ch !== ":" || !firstSegment)) {
           output2 += ch;
         } else {
-          const code = input2.charCodeAt(i);
+          const code = input2.charCodeAt(i2);
           if (code < 128) {
             output2 += BYTE_HEX[code];
           } else if (code < 55296 || code > 57343) {
             output2 += percentEncodeNonAscii(code);
-          } else if (code <= 56319 && i + 1 < input2.length) {
-            const low = input2.charCodeAt(i + 1);
+          } else if (code <= 56319 && i2 + 1 < input2.length) {
+            const low = input2.charCodeAt(i2 + 1);
             if (low >= 56320 && low <= 57343) {
               output2 += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
-              i++;
+              i2++;
             } else {
               output2 += percentEncodeNonAscii(65533);
             }
@@ -3452,29 +3452,29 @@ var require_utils = __commonJS({
     }
     function encodeComponent(input2, isAllowed) {
       let output2 = "";
-      for (let i = 0; i < input2.length; i++) {
-        const ch = input2[i];
-        if (ch === "%" && i + 2 < input2.length) {
-          const hex4 = input2.slice(i + 1, i + 3);
+      for (let i2 = 0; i2 < input2.length; i2++) {
+        const ch = input2[i2];
+        if (ch === "%" && i2 + 2 < input2.length) {
+          const hex4 = input2.slice(i2 + 1, i2 + 3);
           if (isHexPair(hex4)) {
             output2 += "%" + hex4.toUpperCase();
-            i += 2;
+            i2 += 2;
             continue;
           }
         }
         if (isAllowed(ch)) {
           output2 += ch;
         } else {
-          const code = input2.charCodeAt(i);
+          const code = input2.charCodeAt(i2);
           if (code < 128) {
             output2 += BYTE_HEX[code];
           } else if (code < 55296 || code > 57343) {
             output2 += percentEncodeNonAscii(code);
-          } else if (code <= 56319 && i + 1 < input2.length) {
-            const low = input2.charCodeAt(i + 1);
+          } else if (code <= 56319 && i2 + 1 < input2.length) {
+            const low = input2.charCodeAt(i2 + 1);
             if (low >= 56320 && low <= 57343) {
               output2 += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
-              i++;
+              i2++;
             } else {
               output2 += percentEncodeNonAscii(65533);
             }
@@ -3499,10 +3499,10 @@ var require_utils = __commonJS({
     }
     function normalizeQueryFragmentEncoding(input2) {
       let output2 = "";
-      for (let i = 0; i < input2.length; i++) {
-        const ch = input2[i];
-        if (ch === "%" && i + 2 < input2.length) {
-          const hex4 = input2.slice(i + 1, i + 3);
+      for (let i2 = 0; i2 < input2.length; i2++) {
+        const ch = input2[i2];
+        if (ch === "%" && i2 + 2 < input2.length) {
+          const hex4 = input2.slice(i2 + 1, i2 + 3);
           if (isHexPair(hex4)) {
             const normalizedHex = hex4.toUpperCase();
             const decoded = String.fromCharCode(parseInt(normalizedHex, 16));
@@ -3511,23 +3511,23 @@ var require_utils = __commonJS({
             } else {
               output2 += "%" + normalizedHex;
             }
-            i += 2;
+            i2 += 2;
             continue;
           }
         }
         if (isQueryFragmentCharacter(ch)) {
           output2 += ch;
         } else {
-          const code = input2.charCodeAt(i);
+          const code = input2.charCodeAt(i2);
           if (code < 128) {
             output2 += isEscapeSafe(code) ? ch : BYTE_HEX[code];
           } else if (code < 55296 || code > 57343) {
             output2 += percentEncodeNonAscii(code);
-          } else if (code <= 56319 && i + 1 < input2.length) {
-            const low = input2.charCodeAt(i + 1);
+          } else if (code <= 56319 && i2 + 1 < input2.length) {
+            const low = input2.charCodeAt(i2 + 1);
             if (low >= 56320 && low <= 57343) {
               output2 += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
-              i++;
+              i2++;
             } else {
               output2 += percentEncodeNonAscii(65533);
             }
@@ -3540,16 +3540,16 @@ var require_utils = __commonJS({
     }
     function escapePreservingEscapes(input2) {
       let output2 = "";
-      for (let i = 0; i < input2.length; i++) {
-        if (input2[i] === "%" && i + 2 < input2.length) {
-          const hex4 = input2.slice(i + 1, i + 3);
+      for (let i2 = 0; i2 < input2.length; i2++) {
+        if (input2[i2] === "%" && i2 + 2 < input2.length) {
+          const hex4 = input2.slice(i2 + 1, i2 + 3);
           if (isHexPair(hex4)) {
             output2 += "%" + hex4.toUpperCase();
-            i += 2;
+            i2 += 2;
             continue;
           }
         }
-        output2 += escape(input2[i]);
+        output2 += escape(input2[i2]);
       }
       return output2;
     }
@@ -4315,11 +4315,11 @@ var require_core = __commonJS({
     };
     var MAX_EXPRESSION = 200;
     function requiredOptions(o) {
-      var _a3, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0;
+      var _a4, _b2, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0;
       const s = o.strict;
-      const _optz = (_a3 = o.code) === null || _a3 === void 0 ? void 0 : _a3.optimize;
+      const _optz = (_a4 = o.code) === null || _a4 === void 0 ? void 0 : _a4.optimize;
       const optimize = _optz === true || _optz === void 0 ? 1 : _optz || 0;
-      const regExp = (_c = (_b = o.code) === null || _b === void 0 ? void 0 : _b.regExp) !== null && _c !== void 0 ? _c : defaultRegExp;
+      const regExp = (_c = (_b2 = o.code) === null || _b2 === void 0 ? void 0 : _b2.regExp) !== null && _c !== void 0 ? _c : defaultRegExp;
       const uriResolver = (_d = o.uriResolver) !== null && _d !== void 0 ? _d : uri_1.default;
       return {
         strictSchema: (_f = (_e = o.strictSchema) !== null && _e !== void 0 ? _e : s) !== null && _f !== void 0 ? _f : true,
@@ -4610,9 +4610,9 @@ var require_core = __commonJS({
         delete RULES.keywords[keyword];
         delete RULES.all[keyword];
         for (const group of RULES.rules) {
-          const i = group.rules.findIndex((rule) => rule.keyword === keyword);
-          if (i >= 0)
-            group.rules.splice(i, 1);
+          const i2 = group.rules.findIndex((rule) => rule.keyword === keyword);
+          if (i2 >= 0)
+            group.rules.splice(i2, 1);
         }
         return this;
       }
@@ -4791,7 +4791,7 @@ var require_core = __commonJS({
       }
     }
     function addRule(keyword, definition, dataType) {
-      var _a3;
+      var _a4;
       const post = definition === null || definition === void 0 ? void 0 : definition.post;
       if (dataType && post)
         throw new Error('keyword with "post" flag cannot have "type"');
@@ -4817,12 +4817,12 @@ var require_core = __commonJS({
       else
         ruleGroup.rules.push(rule);
       RULES.all[keyword] = rule;
-      (_a3 = definition.implements) === null || _a3 === void 0 ? void 0 : _a3.forEach((kwd) => this.addKeyword(kwd));
+      (_a4 = definition.implements) === null || _a4 === void 0 ? void 0 : _a4.forEach((kwd) => this.addKeyword(kwd));
     }
     function addBeforeRule(ruleGroup, rule, before) {
-      const i = ruleGroup.rules.findIndex((_rule) => _rule.keyword === before);
-      if (i >= 0) {
-        ruleGroup.rules.splice(i, 0, rule);
+      const i2 = ruleGroup.rules.findIndex((_rule) => _rule.keyword === before);
+      if (i2 >= 0) {
+        ruleGroup.rules.splice(i2, 0, rule);
       } else {
         ruleGroup.rules.push(rule);
         this.logger.warn(`rule ${before} is not defined`);
@@ -4951,10 +4951,10 @@ var require_ref = __commonJS({
         gen.assign(names_1.default.errors, (0, codegen_1._)`${names_1.default.vErrors}.length`);
       }
       function addEvaluatedFrom(source) {
-        var _a3;
+        var _a4;
         if (!it.opts.unevaluated)
           return;
-        const schEvaluated = (_a3 = sch === null || sch === void 0 ? void 0 : sch.validate) === null || _a3 === void 0 ? void 0 : _a3.evaluated;
+        const schEvaluated = (_a4 = sch === null || sch === void 0 ? void 0 : sch.validate) === null || _a4 === void 0 ? void 0 : _a4.evaluated;
         if (it.props !== true) {
           if (schEvaluated && !schEvaluated.dynamicProps) {
             if (schEvaluated.props !== void 0) {
@@ -5319,8 +5319,8 @@ var require_uniqueItems = __commonJS({
     var util_1 = require_util();
     var equal_1 = require_equal();
     var error62 = {
-      message: ({ params: { i, j } }) => (0, codegen_1.str)`must NOT have duplicate items (items ## ${j} and ${i} are identical)`,
-      params: ({ params: { i, j } }) => (0, codegen_1._)`{i: ${i}, j: ${j}}`
+      message: ({ params: { i: i2, j } }) => (0, codegen_1.str)`must NOT have duplicate items (items ## ${j} and ${i2} are identical)`,
+      params: ({ params: { i: i2, j } }) => (0, codegen_1._)`{i: ${i2}, j: ${j}}`
     };
     var def = {
       keyword: "uniqueItems",
@@ -5337,21 +5337,21 @@ var require_uniqueItems = __commonJS({
         cxt.block$data(valid, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
         cxt.ok(valid);
         function validateUniqueItems() {
-          const i = gen.let("i", (0, codegen_1._)`${data}.length`);
+          const i2 = gen.let("i", (0, codegen_1._)`${data}.length`);
           const j = gen.let("j");
-          cxt.setParams({ i, j });
+          cxt.setParams({ i: i2, j });
           gen.assign(valid, true);
-          gen.if((0, codegen_1._)`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j));
+          gen.if((0, codegen_1._)`${i2} > 1`, () => (canOptimize() ? loopN : loopN2)(i2, j));
         }
         function canOptimize() {
           return itemTypes.length > 0 && !itemTypes.some((t) => t === "object" || t === "array");
         }
-        function loopN(i, j) {
+        function loopN(i2, j) {
           const item = gen.name("item");
           const wrongType = (0, dataType_1.checkDataTypes)(itemTypes, item, it.opts.strictNumbers, dataType_1.DataType.Wrong);
           const indices = gen.const("indices", (0, codegen_1._)`{}`);
-          gen.for((0, codegen_1._)`;${i}--;`, () => {
-            gen.let(item, (0, codegen_1._)`${data}[${i}]`);
+          gen.for((0, codegen_1._)`;${i2}--;`, () => {
+            gen.let(item, (0, codegen_1._)`${data}[${i2}]`);
             gen.if(wrongType, (0, codegen_1._)`continue`);
             if (itemTypes.length > 1)
               gen.if((0, codegen_1._)`typeof ${item} == "string"`, (0, codegen_1._)`${item} += "_"`);
@@ -5359,13 +5359,13 @@ var require_uniqueItems = __commonJS({
               gen.assign(j, (0, codegen_1._)`${indices}[${item}]`);
               cxt.error();
               gen.assign(valid, false).break();
-            }).code((0, codegen_1._)`${indices}[${item}] = ${i}`);
+            }).code((0, codegen_1._)`${indices}[${item}] = ${i2}`);
           });
         }
-        function loopN2(i, j) {
+        function loopN2(i2, j) {
           const eql = (0, util_1.useFunc)(gen, equal_1.default);
           const outer = gen.name("outer");
-          gen.label(outer).for((0, codegen_1._)`;${i}--;`, () => gen.for((0, codegen_1._)`${j} = ${i}; ${j}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i}], ${data}[${j}])`, () => {
+          gen.label(outer).for((0, codegen_1._)`;${i2}--;`, () => gen.for((0, codegen_1._)`${j} = ${i2}; ${j}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i2}], ${data}[${j}])`, () => {
             cxt.error();
             gen.assign(valid, false).break(outer);
           })));
@@ -5437,16 +5437,16 @@ var require_enum = __commonJS({
           if (!Array.isArray(schema))
             throw new Error("ajv implementation error");
           const vSchema = gen.const("vSchema", schemaCode);
-          valid = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
+          valid = (0, codegen_1.or)(...schema.map((_x, i2) => equalCode(vSchema, i2)));
         }
         cxt.pass(valid);
         function loopEnum() {
           gen.assign(valid, false);
           gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid, true).break()));
         }
-        function equalCode(vSchema, i) {
-          const sch = schema[i];
-          return typeof sch === "object" && sch !== null ? (0, codegen_1._)`${getEql()}(${data}, ${vSchema}[${i}])` : (0, codegen_1._)`${data} === ${sch}`;
+        function equalCode(vSchema, i2) {
+          const sch = schema[i2];
+          return typeof sch === "object" && sch !== null ? (0, codegen_1._)`${getEql()}(${data}, ${vSchema}[${i2}])` : (0, codegen_1._)`${data} === ${sch}`;
         }
       }
     };
@@ -5533,8 +5533,8 @@ var require_additionalItems = __commonJS({
         cxt.ok(valid);
       }
       function validateItems(valid) {
-        gen.forRange("i", items.length, len2, (i) => {
-          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid);
+        gen.forRange("i", items.length, len2, (i2) => {
+          cxt.subschema({ keyword, dataProp: i2, dataPropType: util_1.Type.Num }, valid);
           if (!it.allErrors)
             gen.if((0, codegen_1.not)(valid), () => gen.break());
         });
@@ -5577,13 +5577,13 @@ var require_items = __commonJS({
       }
       const valid = gen.name("valid");
       const len2 = gen.const("len", (0, codegen_1._)`${data}.length`);
-      schArr.forEach((sch, i) => {
+      schArr.forEach((sch, i2) => {
         if ((0, util_1.alwaysValidSchema)(it, sch))
           return;
-        gen.if((0, codegen_1._)`${len2} > ${i}`, () => cxt.subschema({
+        gen.if((0, codegen_1._)`${len2} > ${i2}`, () => cxt.subschema({
           keyword,
-          schemaProp: i,
-          dataProp: i
+          schemaProp: i2,
+          dataProp: i2
         }, valid));
         cxt.ok(valid);
       });
@@ -5720,10 +5720,10 @@ var require_contains = __commonJS({
           validateItems(schValid, () => gen.if(schValid, () => checkLimits(count)));
         }
         function validateItems(_valid, block) {
-          gen.forRange("i", 0, len2, (i) => {
+          gen.forRange("i", 0, len2, (i2) => {
             cxt.subschema({
               keyword: "contains",
-              dataProp: i,
+              dataProp: i2,
               dataPropType: util_1.Type.Num,
               compositeRule: true
             }, _valid);
@@ -6201,23 +6201,23 @@ var require_oneOf = __commonJS({
         gen.block(validateOneOf);
         cxt.result(valid, () => cxt.reset(), () => cxt.error(true));
         function validateOneOf() {
-          schArr.forEach((sch, i) => {
+          schArr.forEach((sch, i2) => {
             let schCxt;
             if ((0, util_1.alwaysValidSchema)(it, sch)) {
               gen.var(schValid, true);
             } else {
               schCxt = cxt.subschema({
                 keyword: "oneOf",
-                schemaProp: i,
+                schemaProp: i2,
                 compositeRule: true
               }, schValid);
             }
-            if (i > 0) {
-              gen.if((0, codegen_1._)`${schValid} && ${valid}`).assign(valid, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
+            if (i2 > 0) {
+              gen.if((0, codegen_1._)`${schValid} && ${valid}`).assign(valid, false).assign(passing, (0, codegen_1._)`[${passing}, ${i2}]`).else();
             }
             gen.if(schValid, () => {
               gen.assign(valid, true);
-              gen.assign(passing, i);
+              gen.assign(passing, i2);
               if (schCxt)
                 cxt.mergeEvaluated(schCxt, codegen_1.Name);
             });
@@ -6243,10 +6243,10 @@ var require_allOf = __commonJS({
         if (!Array.isArray(schema))
           throw new Error("ajv implementation error");
         const valid = gen.name("valid");
-        schema.forEach((sch, i) => {
+        schema.forEach((sch, i2) => {
           if ((0, util_1.alwaysValidSchema)(it, sch))
             return;
-          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid);
+          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i2 }, valid);
           cxt.ok(valid);
           cxt.mergeEvaluated(schCxt);
         });
@@ -6605,12 +6605,12 @@ var require_discriminator = __commonJS({
           return _valid;
         }
         function getMapping() {
-          var _a3;
+          var _a4;
           const oneOfMapping = {};
           const topRequired = hasRequired(parentSchema);
           let tagRequired = true;
-          for (let i = 0; i < oneOf.length; i++) {
-            let sch = oneOf[i];
+          for (let i2 = 0; i2 < oneOf.length; i2++) {
+            let sch = oneOf[i2];
             if ((sch === null || sch === void 0 ? void 0 : sch.$ref) && !(0, util_1.schemaHasRulesButRef)(sch, it.self.RULES)) {
               const ref = sch.$ref;
               sch = compile_1.resolveRef.call(it.self, it.schemaEnv.root, it.baseId, ref);
@@ -6619,12 +6619,12 @@ var require_discriminator = __commonJS({
               if (sch === void 0)
                 throw new ref_error_1.default(it.opts.uriResolver, it.baseId, ref);
             }
-            const propSch = (_a3 = sch === null || sch === void 0 ? void 0 : sch.properties) === null || _a3 === void 0 ? void 0 : _a3[tagName];
+            const propSch = (_a4 = sch === null || sch === void 0 ? void 0 : sch.properties) === null || _a4 === void 0 ? void 0 : _a4[tagName];
             if (typeof propSch != "object") {
               throw new Error(`discriminator: oneOf subschemas (or referenced schemas) must have "properties/${tagName}"`);
             }
             tagRequired = tagRequired && (topRequired || hasRequired(sch));
-            addMappings(propSch, i);
+            addMappings(propSch, i2);
           }
           if (!tagRequired)
             throw new Error(`discriminator: "${tagName}" must be required`);
@@ -6632,22 +6632,22 @@ var require_discriminator = __commonJS({
           function hasRequired({ required: required2 }) {
             return Array.isArray(required2) && required2.includes(tagName);
           }
-          function addMappings(sch, i) {
+          function addMappings(sch, i2) {
             if (sch.const) {
-              addMapping(sch.const, i);
+              addMapping(sch.const, i2);
             } else if (sch.enum) {
               for (const tagValue of sch.enum) {
-                addMapping(tagValue, i);
+                addMapping(tagValue, i2);
               }
             } else {
               throw new Error(`discriminator: "properties/${tagName}" must have "const" or "enum"`);
             }
           }
-          function addMapping(tagValue, i) {
+          function addMapping(tagValue, i2) {
             if (typeof tagValue != "string" || tagValue in oneOfMapping) {
               throw new Error(`discriminator: "${tagName}" values must be unique strings`);
             }
-            oneOfMapping[tagValue] = i;
+            oneOfMapping[tagValue] = i2;
           }
         }
       }
@@ -7188,9 +7188,9 @@ var require_dist = __commonJS({
       return f;
     };
     function addFormats(ajv, list, fs, exportName) {
-      var _a3;
-      var _b;
-      (_a3 = (_b = ajv.opts.code).formats) !== null && _a3 !== void 0 ? _a3 : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
+      var _a4;
+      var _b2;
+      (_a4 = (_b2 = ajv.opts.code).formats) !== null && _a4 !== void 0 ? _a4 : _b2.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
         ajv.addFormat(f, fs[f]);
     }
@@ -7213,7 +7213,7 @@ function parseColor(c) {
   if (!isColor(c)) throw new Error(`Invalid colour "${c}", expected #rrggbb or #rrggbbaa`);
   let h = c.slice(1);
   if (h.length <= 4) h = [...h].map((ch) => ch + ch).join("");
-  const n = (i) => parseInt(h.slice(i, i + 2), 16);
+  const n = (i2) => parseInt(h.slice(i2, i2 + 2), 16);
   return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) / 255 : 1 };
 }
 function formatColor({ r, g, b, a }) {
@@ -7221,13 +7221,13 @@ function formatColor({ r, g, b, a }) {
   return `#${hx(r)}${hx(g)}${hx(b)}${a >= 1 ? "" : hx(a * 255)}`;
 }
 function lerpColor(a, b, t) {
-  const x = parseColor(a);
+  const x2 = parseColor(a);
   const y = parseColor(b);
   return formatColor({
-    r: x.r + (y.r - x.r) * t,
-    g: x.g + (y.g - x.g) * t,
-    b: x.b + (y.b - x.b) * t,
-    a: x.a + (y.a - x.a) * t
+    r: x2.r + (y.r - x2.r) * t,
+    g: x2.g + (y.g - x2.g) * t,
+    b: x2.b + (y.b - x2.b) * t,
+    a: x2.a + (y.a - x2.a) * t
   });
 }
 function toCss(c) {
@@ -7285,24 +7285,24 @@ function bezierSlope(p1, p2, t) {
   const u = 1 - t;
   return 3 * u * u * p1 + 6 * u * t * (p2 - p1) + 3 * t * t * (1 - p2);
 }
-function cubicBezier(x1, y1, x2, y2, x) {
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  let t = x;
-  for (let i = 0; i < 8; i++) {
-    const err = bezier(x1, x2, t) - x;
-    if (Math.abs(err) < 1e-6) return bezier(y1, y2, t);
+function cubicBezier(x1, y1, x2, y2, x3) {
+  if (x3 <= 0) return 0;
+  if (x3 >= 1) return 1;
+  let t = x3;
+  for (let i2 = 0; i2 < 8; i2++) {
+    const err2 = bezier(x1, x2, t) - x3;
+    if (Math.abs(err2) < 1e-6) return bezier(y1, y2, t);
     const d = bezierSlope(x1, x2, t);
     if (Math.abs(d) < 1e-6) break;
-    t -= err / d;
+    t -= err2 / d;
   }
   let lo = 0;
   let hi = 1;
-  t = x;
-  for (let i = 0; i < 40; i++) {
+  t = x3;
+  for (let i2 = 0; i2 < 40; i2++) {
     const v = bezier(x1, x2, t);
-    if (Math.abs(v - x) < 1e-7) break;
-    if (v < x) lo = t;
+    if (Math.abs(v - x3) < 1e-7) break;
+    if (v < x3) lo = t;
     else hi = t;
     t = (lo + hi) / 2;
   }
@@ -7445,7 +7445,7 @@ function walkNodes(doc, fn) {
 }
 function getAnimation(doc, id) {
   const aid = id ?? doc.activeAnimation;
-  const a = doc.animations.find((x) => x.id === aid || x.name === aid);
+  const a = doc.animations.find((x2) => x2.id === aid || x2.name === aid);
   if (!a) throw new Error(aid ? `Animation "${aid}" not found` : "Document has no active animation, run anim.new first");
   return a;
 }
@@ -7515,8 +7515,8 @@ function interpolate(a, b, t) {
   if (typeof a === "number" && typeof b === "number") return a + (b - a) * t;
   if (isColor(a) && isColor(b)) return lerpColor(a, b, Math.min(1, Math.max(0, t)));
   if (isPointList(a) && isPointList(b) && a.length === b.length) {
-    return a.map((p, i) => {
-      const q = b[i];
+    return a.map((p, i2) => {
+      const q = b[i2];
       const l = (k) => p[k] + (q[k] - p[k]) * t;
       return { x: l("x"), y: l("y"), inX: l("inX"), inY: l("inY"), outX: l("outX"), outY: l("outY") };
     });
@@ -7539,11 +7539,11 @@ function multiply(m, n) {
 function invert(m) {
   const det2 = m[0] * m[3] - m[1] * m[2];
   if (Math.abs(det2) < 1e-12) return [...IDENTITY];
-  const i = 1 / det2;
-  return [m[3] * i, -m[1] * i, -m[2] * i, m[0] * i, (m[2] * m[5] - m[3] * m[4]) * i, (m[1] * m[4] - m[0] * m[5]) * i];
+  const i2 = 1 / det2;
+  return [m[3] * i2, -m[1] * i2, -m[2] * i2, m[0] * i2, (m[2] * m[5] - m[3] * m[4]) * i2, (m[1] * m[4] - m[0] * m[5]) * i2];
 }
-function apply(m, x, y) {
-  return { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] };
+function apply(m, x2, y) {
+  return { x: m[0] * x2 + m[2] * y + m[4], y: m[1] * x2 + m[3] * y + m[5] };
 }
 function localMatrix(t) {
   const r = t.rotation * Math.PI / 180;
@@ -7565,8 +7565,8 @@ function worldMatrix(doc, id) {
   return chain.reduce((m, n) => multiply(m, localMatrix(n.transform)), [...IDENTITY]);
 }
 var KAPPA = 0.5522847498;
-function pt(x, y, inX = 0, inY = 0, outX = 0, outY = 0) {
-  return { x, y, inX, inY, outX, outY };
+function pt(x2, y, inX = 0, inY = 0, outX = 0, outY = 0) {
+  return { x: x2, y, inX, inY, outX, outY };
 }
 function shapeContour(node2) {
   switch (node2.type) {
@@ -7606,8 +7606,8 @@ function shapeContour(node2) {
       const n = Math.max(3, Math.round(node2.sides));
       return {
         closed: true,
-        points: Array.from({ length: n }, (_, i) => {
-          const a = -Math.PI / 2 + i * 2 * Math.PI / n;
+        points: Array.from({ length: n }, (_, i2) => {
+          const a = -Math.PI / 2 + i2 * 2 * Math.PI / n;
           return pt(Math.cos(a) * node2.radius, Math.sin(a) * node2.radius);
         })
       };
@@ -7616,9 +7616,9 @@ function shapeContour(node2) {
       const n = Math.max(2, Math.round(node2.points));
       return {
         closed: true,
-        points: Array.from({ length: n * 2 }, (_, i) => {
-          const a = -Math.PI / 2 + i * Math.PI / n;
-          const r = i % 2 === 0 ? node2.radius : node2.innerRadius;
+        points: Array.from({ length: n * 2 }, (_, i2) => {
+          const a = -Math.PI / 2 + i2 * Math.PI / n;
+          const r = i2 % 2 === 0 ? node2.radius : node2.innerRadius;
           return pt(Math.cos(a) * r, Math.sin(a) * r);
         })
       };
@@ -7645,11 +7645,11 @@ function textLayout(n) {
   return {
     width,
     height,
-    lines: raw.map((text2, i) => ({
+    lines: raw.map((text2, i2) => ({
       text: text2,
-      width: widths[i],
+      width: widths[i2],
       x: n.align === "left" ? -width / 2 : n.align === "right" ? width / 2 : 0,
-      y: -height / 2 + lh * (i + 0.5)
+      y: -height / 2 + lh * (i2 + 0.5)
     }))
   };
 }
@@ -7669,9 +7669,9 @@ function nodeContours(node2) {
 function forEachSegment(points, closed2, fn) {
   const n = points.length;
   const segs = closed2 ? n : n - 1;
-  for (let i = 0; i < segs; i++) {
-    const a = points[i];
-    const b = points[(i + 1) % n];
+  for (let i2 = 0; i2 < segs; i2++) {
+    const a = points[i2];
+    const b = points[(i2 + 1) % n];
     fn(a, a.x + a.outX, a.y + a.outY, b.x + b.inX, b.y + b.inY, b);
   }
 }
@@ -7695,10 +7695,10 @@ function nodeBounds(doc, id) {
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  const add = (x, y) => {
-    minX = Math.min(minX, x);
+  const add = (x2, y) => {
+    minX = Math.min(minX, x2);
     minY = Math.min(minY, y);
-    maxX = Math.max(maxX, x);
+    maxX = Math.max(maxX, x2);
     maxY = Math.max(maxY, y);
   };
   if (node2.type === "group") {
@@ -7734,12 +7734,12 @@ var SAMPLES = 24;
 function cubicLengthTable(q) {
   const t = [0];
   let px = q.x0, py = q.y0, len2 = 0;
-  for (let i = 1; i <= SAMPLES; i++) {
-    const s = i / SAMPLES;
-    const x = cubicAt(q.x0, q.c1x, q.c2x, q.x1, s), y = cubicAt(q.y0, q.c1y, q.c2y, q.y1, s);
-    len2 += Math.hypot(x - px, y - py);
+  for (let i2 = 1; i2 <= SAMPLES; i2++) {
+    const s = i2 / SAMPLES;
+    const x2 = cubicAt(q.x0, q.c1x, q.c2x, q.x1, s), y = cubicAt(q.y0, q.c1y, q.c2y, q.y1, s);
+    len2 += Math.hypot(x2 - px, y - py);
     t.push(len2);
-    px = x;
+    px = x2;
     py = y;
   }
   return t;
@@ -7748,10 +7748,10 @@ function tAt(table, d) {
   const total = table[table.length - 1];
   if (d <= 0 || total === 0) return 0;
   if (d >= total) return 1;
-  let i = 1;
-  while (table[i] < d) i++;
-  const a = table[i - 1], b = table[i];
-  return (i - 1 + (d - a) / (b - a || 1)) / SAMPLES;
+  let i2 = 1;
+  while (table[i2] < d) i2++;
+  const a = table[i2 - 1], b = table[i2];
+  return (i2 - 1 + (d - a) / (b - a || 1)) / SAMPLES;
 }
 function splitCubic(q, t0, t1) {
   const at = (t) => {
@@ -7795,12 +7795,12 @@ function trimContours(contours, start, end, offset) {
       const d0 = w0 * total, d1 = w1 * total;
       const run = [];
       let acc = 0;
-      cubics.forEach((q, i) => {
-        const a = acc, b = acc + lens[i];
+      cubics.forEach((q, i2) => {
+        const a = acc, b = acc + lens[i2];
         acc = b;
         if (b <= d0 || a >= d1) return;
-        const t0 = tAt(tables[i], Math.max(0, d0 - a));
-        const t1 = tAt(tables[i], Math.min(lens[i], d1 - a));
+        const t0 = tAt(tables[i2], Math.max(0, d0 - a));
+        const t1 = tAt(tables[i2], Math.min(lens[i2], d1 - a));
         run.push(t0 <= 0 && t1 >= 1 ? q : splitCubic(q, t0, t1));
       });
       if (run.length) runs.push(run);
@@ -7960,7 +7960,7 @@ function markDrawing(doc, held, end) {
 function drawingFrame(doc) {
   return drawings.get(doc) ?? 0;
 }
-var len = (x, y) => Math.sqrt(x * x + y * y);
+var len = (x2, y) => Math.sqrt(x2 * x2 + y * y);
 function mix(h, v) {
   h = Math.imul(h ^ (v | 0), 2246822507);
   h ^= h >>> 13;
@@ -7969,52 +7969,52 @@ function mix(h, v) {
 }
 var unit = (h) => (mix(h, 668265263) >>> 0) / 4294967295 * 2 - 1;
 var smooth = (f) => f * f * (3 - 2 * f);
-var lin = (m, x, y) => ({ x: m[0] * x + m[2] * y, y: m[1] * x + m[3] * y });
+var lin = (m, x2, y) => ({ x: m[0] * x2 + m[2] * y, y: m[1] * x2 + m[3] * y });
 function mapContour(c, m) {
   return {
     closed: c.closed,
     points: c.points.map((p) => {
-      const q = apply(m, p.x, p.y), i = lin(m, p.inX, p.inY), o = lin(m, p.outX, p.outY);
-      return { x: q.x, y: q.y, inX: i.x, inY: i.y, outX: o.x, outY: o.y };
+      const q = apply(m, p.x, p.y), i2 = lin(m, p.inX, p.inY), o = lin(m, p.outX, p.outY);
+      return { x: q.x, y: q.y, inX: i2.x, inY: i2.y, outX: o.x, outY: o.y };
     })
   };
 }
 function field(amp, key, width, height) {
-  const lattice = (i, j, axis) => unit(mix(mix(mix(key, i), j), axis));
+  const lattice = (i2, j, axis) => unit(mix(mix(mix(key, i2), j), axis));
   const noise = (u, v, axis) => {
-    const i = Math.floor(u), j = Math.floor(v), f = smooth(u - i), g = smooth(v - j);
-    const top = lattice(i, j, axis) * (1 - f) + lattice(i + 1, j, axis) * f;
-    const bottom = lattice(i, j + 1, axis) * (1 - f) + lattice(i + 1, j + 1, axis) * f;
+    const i2 = Math.floor(u), j = Math.floor(v), f = smooth(u - i2), g = smooth(v - j);
+    const top = lattice(i2, j, axis) * (1 - f) + lattice(i2 + 1, j, axis) * f;
+    const bottom = lattice(i2, j + 1, axis) * (1 - f) + lattice(i2 + 1, j + 1, axis) * f;
     return top * (1 - g) + bottom * g;
   };
   const nx = Math.max(1, Math.round(width / MESH)), ny = Math.max(1, Math.round(height / MESH));
   const keep = (at2, d, size) => at2 <= 0 ? Math.min(d, -at2) : at2 >= size ? Math.max(d, size - at2) : d;
-  const at = (i, j) => {
-    const x = i === nx ? width : i * width / nx, y = j === ny ? height : j * height / ny;
-    const dx = noise(x / BOIL_WAVE, y / BOIL_WAVE, 1), dy = noise(x / BOIL_WAVE, y / BOIL_WAVE, 2);
+  const at = (i2, j) => {
+    const x2 = i2 === nx ? width : i2 * width / nx, y = j === ny ? height : j * height / ny;
+    const dx = noise(x2 / BOIL_WAVE, y / BOIL_WAVE, 1), dy = noise(x2 / BOIL_WAVE, y / BOIL_WAVE, 2);
     const k = amp / Math.max(1, len(dx, dy));
-    return { x: keep(x, dx * k, width), y: keep(y, dy * k, height) };
+    return { x: keep(x2, dx * k, width), y: keep(y, dy * k, height) };
   };
   const cols = nx + 1 + 2 * MARGIN, grid = new Array(cols * (ny + 1 + 2 * MARGIN));
   const far = /* @__PURE__ */ new Map();
-  const vertex = (i, j) => {
-    if (i >= -MARGIN && i <= nx + MARGIN && j >= -MARGIN && j <= ny + MARGIN) return grid[(j + MARGIN) * cols + i + MARGIN] ??= at(i, j);
-    let row = far.get(i);
-    if (!row) far.set(i, row = /* @__PURE__ */ new Map());
+  const vertex = (i2, j) => {
+    if (i2 >= -MARGIN && i2 <= nx + MARGIN && j >= -MARGIN && j <= ny + MARGIN) return grid[(j + MARGIN) * cols + i2 + MARGIN] ??= at(i2, j);
+    let row = far.get(i2);
+    if (!row) far.set(i2, row = /* @__PURE__ */ new Map());
     let d = row.get(j);
-    if (!d) row.set(j, d = at(i, j));
+    if (!d) row.set(j, d = at(i2, j));
     return d;
   };
-  const cell = (x, y) => ({ x: x * nx / width, y: y * ny / height });
-  const blend = (x, y, a, b, z2, s, t) => ({ x: x + a.x + s * (b.x - a.x) + t * (z2.x - b.x), y: y + a.y + s * (b.y - a.y) + t * (z2.y - b.y) });
+  const cell = (x2, y) => ({ x: x2 * nx / width, y: y * ny / height });
+  const blend = (x2, y, a, b, z2, s, t) => ({ x: x2 + a.x + s * (b.x - a.x) + t * (z2.x - b.x), y: y + a.y + s * (b.y - a.y) + t * (z2.y - b.y) });
   return {
     cell,
-    move(x, y, near2) {
-      const u = x * nx / width, v = y * ny / height;
+    move(x2, y, near2) {
+      const u = x2 * nx / width, v = y * ny / height;
       const cu = near2 ? near2.x * nx / width : u, cv = near2 ? near2.y * ny / height : v;
-      const i = Math.floor(cu), j = Math.floor(cv), f = u - i, g = v - j;
-      const a = vertex(i, j), z2 = vertex(i + 1, j + 1);
-      return cu - i >= cv - j ? blend(x, y, a, vertex(i + 1, j), z2, f, g) : blend(x, y, a, vertex(i, j + 1), z2, g, f);
+      const i2 = Math.floor(cu), j = Math.floor(cv), f = u - i2, g = v - j;
+      const a = vertex(i2, j), z2 = vertex(i2 + 1, j + 1);
+      return cu - i2 >= cv - j ? blend(x2, y, a, vertex(i2 + 1, j), z2, f, g) : blend(x2, y, a, vertex(i2, j + 1), z2, g, f);
     }
   };
 }
@@ -8062,34 +8062,34 @@ function meshCuts(q, cell) {
 }
 function straight(q) {
   const dx = q.x1 - q.x0, dy = q.y1 - q.y0, l = dx * dx + dy * dy;
-  const on = (x, y) => {
-    const px = x - q.x0, py = y - q.y0;
+  const on = (x2, y) => {
+    const px = x2 - q.x0, py = y - q.y0;
     if (!l) return px * px + py * py < 1e-12;
     const along = (px * dx + py * dy) / l, across = (px * dy - py * dx) / Math.sqrt(l);
     return along >= -1e-9 && along <= 1 + 1e-9 && Math.abs(across) < 1e-6;
   };
   return on(q.c1x, q.c1y) && on(q.c2x, q.c2y);
 }
-var anchor = ({ x, y }) => ({ x, y, inX: 0, inY: 0, outX: 0, outY: 0 });
+var anchor = ({ x: x2, y }) => ({ x: x2, y, inX: 0, inY: 0, outX: 0, outY: 0 });
 function boilContour({ points: pts, closed: closed2 }, { cell, move }) {
   const n = pts.length;
   if (!n) return { points: [], closed: closed2 };
   const out = [anchor(move(pts[0].x, pts[0].y))];
-  for (let i = 0; i < (closed2 ? n : n - 1); i++) {
-    const a = pts[i], b = pts[(i + 1) % n];
+  for (let i2 = 0; i2 < (closed2 ? n : n - 1); i2++) {
+    const a = pts[i2], b = pts[(i2 + 1) % n];
     const line = straight({ x0: a.x, y0: a.y, c1x: a.x + a.outX, c1y: a.y + a.outY, c2x: b.x + b.inX, c2y: b.y + b.inY, x1: b.x, y1: b.y });
     const q = line ? { x0: a.x, y0: a.y, c1x: (2 * a.x + b.x) / 3, c1y: (2 * a.y + b.y) / 3, c2x: (a.x + 2 * b.x) / 3, c2y: (a.y + 2 * b.y) / 3, x1: b.x, y1: b.y } : { x0: a.x, y0: a.y, c1x: a.x + a.outX, c1y: a.y + a.outY, c2x: b.x + b.inX, c2y: b.y + b.inY, x1: b.x, y1: b.y };
     const cuts = meshCuts(q, cell);
     const ts = [0, ...cuts ?? Array.from({ length: MAX_CUTS - 1 }, (_, j) => (j + 1) / MAX_CUTS), 1];
     if (line) {
       for (const t of ts.slice(1, -1)) out.push(anchor(move(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))));
-      if (i < n - 1) out.push(anchor(move(b.x, b.y)));
+      if (i2 < n - 1) out.push(anchor(move(b.x, b.y)));
       continue;
     }
     for (let j = 1; j < ts.length; j++) {
       const s = splitCubic(q, ts[j - 1], ts[j]);
       const from = out.at(-1);
-      const to = j < ts.length - 1 ? anchor(move(s.x1, s.y1)) : i === n - 1 ? out[0] : anchor(move(b.x, b.y));
+      const to = j < ts.length - 1 ? anchor(move(s.x1, s.y1)) : i2 === n - 1 ? out[0] : anchor(move(b.x, b.y));
       if (to !== out[0]) out.push(to);
       const near2 = cuts ? { x: (s.x0 + 3 * s.c1x + 3 * s.c2x + s.x1) / 8, y: (s.y0 + 3 * s.c1y + 3 * s.c2y + s.y1) / 8 } : void 0;
       const c1 = move(s.c1x, s.c1y, near2), c2 = move(s.c2x, s.c2y, near2);
@@ -8146,9 +8146,9 @@ function sampleTrack(keys, t) {
   if (keys.length === 0) return void 0;
   const first = keys[0];
   if (t <= first.time) return first.value;
-  for (let i = 0; i < keys.length - 1; i++) {
-    const a = keys[i];
-    const b = keys[i + 1];
+  for (let i2 = 0; i2 < keys.length - 1; i2++) {
+    const a = keys[i2];
+    const b = keys[i2 + 1];
     if (t < b.time) {
       const span = b.time - a.time;
       const p = span <= 0 ? 1 : (t - a.time) / span;
@@ -8189,8 +8189,8 @@ function applyDrawing(out, anim, t, held = heldTime(out, t, anim.duration)) {
   if (cam) applyAnimation(out, { ...anim, tracks: anim.tracks.filter((tr) => tr.nodeId === cam.id) }, t);
 }
 function upsertKey(track, key) {
-  const i = track.keys.findIndex((k) => Math.abs(k.time - key.time) < 1e-6);
-  if (i >= 0) track.keys[i] = key;
+  const i2 = track.keys.findIndex((k) => Math.abs(k.time - key.time) < 1e-6);
+  if (i2 >= 0) track.keys[i2] = key;
   else {
     track.keys.push(key);
     track.keys.sort((a, b) => a.time - b.time);
@@ -8200,7 +8200,7 @@ function repeatKeys(keys, until, mode) {
   const t0 = keys[0].time;
   const span = keys[keys.length - 1].time - t0;
   const forward = keys.map((k) => ({ at: k.time - t0, value: k.value, ease: k.ease }));
-  const backward = [...keys].reverse().map((k, i, r) => ({ at: t0 + span - k.time, value: k.value, ease: reverseEase(r[i + 1]?.ease ?? k.ease) }));
+  const backward = [...keys].reverse().map((k, i2, r) => ({ at: t0 + span - k.time, value: k.value, ease: reverseEase(r[i2 + 1]?.ease ?? k.ease) }));
   const out = keys.map((k) => ({ ...k, value: clone(k.value) }));
   for (let c = 1; ; c++) {
     const copy = mode === "pingpong" && c % 2 === 1 ? backward : forward;
@@ -8241,7 +8241,7 @@ function traceContours(ctx, contours) {
   for (const { points, closed: closed2 } of contours) {
     if (!points.length) continue;
     ctx.moveTo(points[0].x, points[0].y);
-    forEachSegment(points, closed2, (_a3, c1x, c1y, c2x, c2y, b) => ctx.bezierCurveTo(c1x, c1y, c2x, c2y, b.x, b.y));
+    forEachSegment(points, closed2, (_a4, c1x, c1y, c2x, c2y, b) => ctx.bezierCurveTo(c1x, c1y, c2x, c2y, b.x, b.y));
     if (closed2) ctx.closePath();
   }
 }
@@ -8506,7 +8506,7 @@ function exportSvg(doc, time3 = 0, animation) {
       const l = textLayout(n);
       const anchor3 = n.align === "left" ? "start" : n.align === "right" ? "end" : "middle";
       const fam = n.fontFamily.includes(",") ? n.fontFamily : `'${n.fontFamily}', sans-serif`;
-      return `<text ${attrs} font-family="${esc(fam)}" font-size="${n.fontSize}" font-weight="${n.fontWeight}" letter-spacing="${n.letterSpacing}" text-anchor="${anchor3}" dominant-baseline="central" fill="${svgPaint(n.fill, defs, `${n.id}-fill`)}"${stroke}>${l.lines.map((ln) => `<tspan x="${f3(ln.x)}" y="${f3(ln.y)}">${esc(ln.text)}</tspan>`).join("")}</text>`;
+      return `<text ${attrs} font-family="${esc(fam)}" font-size="${n.fontSize}" font-weight="${n.fontWeight}" letter-spacing="${n.letterSpacing}" text-anchor="${anchor3}" dominant-baseline="central" fill="${svgPaint(n.fill, defs, `${n.id}-fill`)}"${stroke}>${l.lines.map((ln2) => `<tspan x="${f3(ln2.x)}" y="${f3(ln2.y)}">${esc(ln2.text)}</tspan>`).join("")}</text>`;
     }
     const contours = nodeContours(n);
     const closed2 = contours.some((c) => c.closed);
@@ -8526,7 +8526,7 @@ function colorVec(c) {
   return [r3(r / 255), r3(g / 255), r3(b / 255), r3(a)];
 }
 function trackFor(ctx, nodeId, prop2) {
-  const t = ctx.anim?.tracks.find((x) => x.nodeId === nodeId && x.prop === prop2);
+  const t = ctx.anim?.tracks.find((x2) => x2.nodeId === nodeId && x2.prop === prop2);
   return t && t.keys.length > 0 ? t : void 0;
 }
 function prop(ctx, dims, map2) {
@@ -8535,14 +8535,14 @@ function prop(ctx, dims, map2) {
   const at = (time3) => dims.map((d) => d.track ? sampleTrack(d.track.keys, time3) : d.value);
   if (tracks.length === 0) return { a: 0, k: wrap(map2(dims.map((d) => d.value))) };
   const times = tracks[0].keys.map((k) => k.time);
-  const aligned = tracks.every((t) => t.keys.length === times.length && t.keys.every((k, i) => Math.abs(k.time - times[i]) < 1e-6));
+  const aligned = tracks.every((t) => t.keys.length === times.length && t.keys.every((k, i2) => Math.abs(k.time - times[i2]) < 1e-6));
   const keys = [];
   if (aligned) {
-    times.forEach((time3, i) => {
+    times.forEach((time3, i2) => {
       const v = wrap(map2(at(time3)));
       const k = { t: r3(time3 * ctx.fps), s: Array.isArray(v) ? v : [v] };
-      if (i < times.length - 1) {
-        const eases = dims.map((d) => d.track ? easeToCubic(d.track.keys[i].ease) : [0, 0, 1, 1]);
+      if (i2 < times.length - 1) {
+        const eases = dims.map((d) => d.track ? easeToCubic(d.track.keys[i2].ease) : [0, 0, 1, 1]);
         if (eases.some((e) => e === null)) k.h = 1;
         else {
           const e = eases;
@@ -8569,9 +8569,9 @@ function colorProp(ctx, track, value) {
   if (!track) return { a: 0, k: colorVec(value) };
   return {
     a: 1,
-    k: track.keys.map((key, i) => {
+    k: track.keys.map((key, i2) => {
       const k = { t: r3(key.time * ctx.fps), s: colorVec(key.value) };
-      if (i < track.keys.length - 1) {
+      if (i2 < track.keys.length - 1) {
         const e = easeToCubic(key.ease);
         if (!e) k.h = 1;
         else {
@@ -8601,7 +8601,7 @@ function gradient(p) {
     k.push(r3(s.offset), r, g, b);
   }
   const alphas = stops.map((s) => colorVec(s.color)[3]);
-  if (alphas.some((a) => a < 1)) stops.forEach((s, i) => k.push(r3(s.offset), alphas[i]));
+  if (alphas.some((a) => a < 1)) stops.forEach((s, i2) => k.push(r3(s.offset), alphas[i2]));
   const geo = p.type === "linear" ? { t: 1, s: { a: 0, k: [p.from.x, p.from.y] }, e: { a: 0, k: [p.to.x, p.to.y] } } : { t: 2, s: { a: 0, k: [p.center.x, p.center.y] }, e: { a: 0, k: [p.center.x + p.radius, p.center.y] }, h: { a: 0, k: 0 }, a: { a: 0, k: 0 } };
   return { ...geo, g: { p: stops.length, k: { a: 0, k } } };
 }
@@ -8637,7 +8637,7 @@ function geometryItems(ctx, node2) {
   const main2 = geometryItem(ctx, node2);
   if (!main2) return [];
   if (node2.type !== "path") return [main2];
-  return [main2, ...node2.subpaths.filter((c) => c.points.length > 1).map((c, i) => ({ ty: "sh", nm: `Path ${i + 2}`, d: 1, ks: { a: 0, k: shapeData(c.points, c.closed) } }))];
+  return [main2, ...node2.subpaths.filter((c) => c.points.length > 1).map((c, i2) => ({ ty: "sh", nm: `Path ${i2 + 2}`, d: 1, ks: { a: 0, k: shapeData(c.points, c.closed) } }))];
 }
 function geometryItem(ctx, node2) {
   const tr = (prop2, value) => ({ track: trackFor(ctx, node2.id, prop2), value });
@@ -8668,10 +8668,10 @@ function geometryItem(ctx, node2) {
       const t = trackFor(ctx, node2.id, "points");
       const ks = t ? {
         a: 1,
-        k: t.keys.map((key, i) => {
+        k: t.keys.map((key, i2) => {
           const pts = key.value;
           const k = { t: r3(key.time * ctx.fps), s: [shapeData(pts.length === node2.points.length ? pts : node2.points, node2.closed)] };
-          if (i < t.keys.length - 1) {
+          if (i2 < t.keys.length - 1) {
             const e = easeToCubic(key.ease);
             if (!e) k.h = 1;
             else {
@@ -8804,7 +8804,7 @@ function styled(doc, anim, warnings) {
     }
   const cam = cameraGroup(doc)?.id;
   const last = Math.round(anim.duration * doc.fps);
-  const baked = (t) => cadence === 1 || t.nodeId === cam ? t.keys : [...Array.from({ length: Math.floor(last / cadence) + 1 }, (_, i) => i * cadence), ...last % cadence ? [last] : []].map((f) => ({ time: f / doc.fps, value: sampleTrack(t.keys, f / doc.fps), ease: "hold" }));
+  const baked = (t) => cadence === 1 || t.nodeId === cam ? t.keys : [...Array.from({ length: Math.floor(last / cadence) + 1 }, (_, i2) => i2 * cadence), ...last % cadence ? [last] : []].map((f) => ({ time: f / doc.fps, value: sampleTrack(t.keys, f / doc.fps), ease: "hold" }));
   const track = (t) => {
     const node2 = doc.nodes[t.nodeId];
     const color = node2 && toneColor(tone, node2, t.prop);
@@ -8831,16 +8831,16 @@ function inkMayChange(node2, tracks) {
   const reach = (t) => {
     const keys = t.keys.map((k) => k.value);
     if (t.prop !== "stroke.width") return keys;
-    const over = t.keys.slice(0, -1).flatMap((k, i) => {
+    const over = t.keys.slice(0, -1).flatMap((k, i2) => {
       const c = easeToCubic(k.ease);
-      const [a, b] = [k.value, t.keys[i + 1].value];
+      const [a, b] = [k.value, t.keys[i2 + 1].value];
       return c ? [Math.min(0, c[1], c[3]), Math.max(1, c[1], c[3])].map((p) => a + (b - a) * p) : [];
     });
     return [...keys, ...over];
   };
   const values = tracks.map((t) => [...new Set(reach(t).map((v) => JSON.stringify(v)))].map((v) => JSON.parse(v)));
   if (values.reduce((n, v) => n * (v.length + 1), 1) > INK_POSES) return true;
-  const poses = tracks.reduce((ps, t, i) => ps.flatMap((n) => [n, ...values[i].map((v) => keyed(n, t.prop, v))]), [node2]);
+  const poses = tracks.reduce((ps, t, i2) => ps.flatMap((n) => [n, ...values[i2].map((v) => keyed(n, t.prop, v))]), [node2]);
   return poses.some((n) => inkChoice(n) !== inkChoice(node2));
 }
 function keyed(node2, prop2, value) {
@@ -8863,7 +8863,7 @@ function pingpong(anim, fps) {
   const d = anim.duration;
   const op = Math.round(2 * d * fps);
   const perFrame = (keys2) => Array.from({ length: op + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys2, f / fps <= d ? f / fps : 2 * d - f / fps), ease: "linear" }));
-  const keys = (k) => k.length < 2 ? k : (k.some((x) => x.time > d + 1e-9) ? null : mirrored(k, d, fps)) ?? perFrame(k);
+  const keys = (k) => k.length < 2 ? k : (k.some((x2) => x2.time > d + 1e-9) ? null : mirrored(k, d, fps)) ?? perFrame(k);
   return { ...anim, duration: 2 * d, tracks: anim.tracks.map((t) => ({ ...t, keys: keys(t.keys) })) };
 }
 var HOLD_LAG = 0.01;
@@ -8874,8 +8874,8 @@ function holdSwitch(frame) {
 }
 function mirrored(keys, d, fps) {
   const back = [];
-  for (let i = keys.length - 1; i > 0; i--) {
-    const [a, b] = [keys[i - 1], keys[i]];
+  for (let i2 = keys.length - 1; i2 > 0; i2--) {
+    const [a, b] = [keys[i2 - 1], keys[i2]];
     const at = 2 * d - b.time;
     if (a.ease !== "hold") {
       back.push({ time: at, value: b.value, ease: reverseEase(a.ease) });
@@ -8887,11 +8887,14 @@ function mirrored(keys, d, fps) {
   }
   const ahead = keys.at(-1).time >= d - 1e-9 ? keys.slice(0, -1) : keys;
   const all = [...ahead, ...back, { time: 2 * d - keys[0].time, value: keys[0].value, ease: "hold" }];
-  return all.filter((k, i) => !(i >= ahead.length && k.ease === "hold" && all[i - 1].ease === "hold" && JSON.stringify(k.value) === JSON.stringify(all[i - 1].value)));
+  return all.filter((k, i2) => !(i2 >= ahead.length && k.ease === "hold" && all[i2 - 1].ease === "hold" && JSON.stringify(k.value) === JSON.stringify(all[i2 - 1].value)));
 }
 function exportLottie(source, animId, warnings = []) {
   const picked = source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null;
   unexported(source, picked, warnings);
+  return exportLottieClip(source, picked, warnings);
+}
+function exportLottieClip(source, picked, warnings = []) {
   const { doc, anim: forward } = styled(source, picked, warnings);
   const anim = forward?.loop === "pingpong" ? pingpong(forward, doc.fps) : forward;
   const duration3 = anim?.duration ?? 1;
@@ -8955,6 +8958,742 @@ function exportLottie(source, animId, warnings = []) {
     bm: 0
   });
   return { v: "5.7.4", fr: doc.fps, ip: 0, op: frames, w: doc.width, h: doc.height, nm: anim ? `${doc.name} - ${anim.name}` : doc.name, ddd: 0, assets, layers, meta: { g: "RaveAnima" } };
+}
+
+// ../../node_modules/fflate/esm/index.mjs
+import { createRequire } from "module";
+var require2 = createRequire("/");
+var _a;
+var Worker;
+var isMarkedAsUntransferable;
+try {
+  _a = require2("worker_threads"), Worker = _a.Worker, isMarkedAsUntransferable = _a.isMarkedAsUntransferable;
+} catch (e) {
+}
+var u8 = Uint8Array;
+var u16 = Uint16Array;
+var i32 = Int32Array;
+var fleb = new u8([
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  1,
+  1,
+  2,
+  2,
+  2,
+  2,
+  3,
+  3,
+  3,
+  3,
+  4,
+  4,
+  4,
+  4,
+  5,
+  5,
+  5,
+  5,
+  0,
+  /* unused */
+  0,
+  0,
+  /* impossible */
+  0
+]);
+var fdeb = new u8([
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  2,
+  2,
+  3,
+  3,
+  4,
+  4,
+  5,
+  5,
+  6,
+  6,
+  7,
+  7,
+  8,
+  8,
+  9,
+  9,
+  10,
+  10,
+  11,
+  11,
+  12,
+  12,
+  13,
+  13,
+  /* unused */
+  0,
+  0
+]);
+var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
+var freb = function(eb, start) {
+  var b = new u16(31);
+  for (var i2 = 0; i2 < 31; ++i2) {
+    b[i2] = start += 1 << eb[i2 - 1];
+  }
+  var r = new i32(b[30]);
+  for (var i2 = 1; i2 < 30; ++i2) {
+    for (var j = b[i2]; j < b[i2 + 1]; ++j) {
+      r[j] = j - b[i2] << 5 | i2;
+    }
+  }
+  return { b, r };
+};
+var _a = freb(fleb, 2);
+var fl = _a.b;
+var revfl = _a.r;
+fl[28] = 258, revfl[258] = 28;
+var _b = freb(fdeb, 0);
+var fd = _b.b;
+var revfd = _b.r;
+var rev = new u16(32768);
+for (i = 0; i < 32768; ++i) {
+  x = (i & 43690) >> 1 | (i & 21845) << 1;
+  x = (x & 52428) >> 2 | (x & 13107) << 2;
+  x = (x & 61680) >> 4 | (x & 3855) << 4;
+  rev[i] = ((x & 65280) >> 8 | (x & 255) << 8) >> 1;
+}
+var x;
+var i;
+var hMap = (function(cd, mb, r) {
+  var s = cd.length;
+  var i2 = 0;
+  var l = new u16(mb);
+  for (; i2 < s; ++i2) {
+    if (cd[i2])
+      ++l[cd[i2] - 1];
+  }
+  var le = new u16(mb);
+  for (i2 = 1; i2 < mb; ++i2) {
+    le[i2] = le[i2 - 1] + l[i2 - 1] << 1;
+  }
+  var co;
+  if (r) {
+    co = new u16(1 << mb);
+    var rvb = 15 - mb;
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        var sv = i2 << 4 | cd[i2];
+        var r_1 = mb - cd[i2];
+        var v = le[cd[i2] - 1]++ << r_1;
+        for (var m = v | (1 << r_1) - 1; v <= m; ++v) {
+          co[rev[v] >> rvb] = sv;
+        }
+      }
+    }
+  } else {
+    co = new u16(s);
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        co[i2] = rev[le[cd[i2] - 1]++] >> 15 - cd[i2];
+      }
+    }
+  }
+  return co;
+});
+var flt = new u8(288);
+for (i = 0; i < 144; ++i)
+  flt[i] = 8;
+var i;
+for (i = 144; i < 256; ++i)
+  flt[i] = 9;
+var i;
+for (i = 256; i < 280; ++i)
+  flt[i] = 7;
+var i;
+for (i = 280; i < 288; ++i)
+  flt[i] = 8;
+var i;
+var fdt = new u8(32);
+for (i = 0; i < 32; ++i)
+  fdt[i] = 5;
+var i;
+var flm = /* @__PURE__ */ hMap(flt, 9, 0);
+var fdm = /* @__PURE__ */ hMap(fdt, 5, 0);
+var shft = function(p) {
+  return (p + 7) / 8 | 0;
+};
+var slc = function(v, s, e) {
+  if (s == null || s < 0)
+    s = 0;
+  if (e == null || e > v.length)
+    e = v.length;
+  return new u8(v.subarray(s, e));
+};
+var ec = [
+  "unexpected EOF",
+  "invalid block type",
+  "invalid length/literal",
+  "invalid distance",
+  "stream finished",
+  "no stream handler",
+  ,
+  // determined by compression function
+  "no callback",
+  "invalid UTF-8 data",
+  "extra field too long",
+  "date not in range 1980-2099",
+  "filename too long",
+  "stream finishing",
+  "invalid zip data"
+  // determined by unknown compression method
+];
+var err = function(ind, msg, nt) {
+  var e = new Error(msg || ec[ind]);
+  e.code = ind;
+  if (Error.captureStackTrace)
+    Error.captureStackTrace(e, err);
+  if (!nt)
+    throw e;
+  return e;
+};
+var wbits = function(d, p, v) {
+  v <<= p & 7;
+  var o = p / 8 | 0;
+  d[o] |= v;
+  d[o + 1] |= v >> 8;
+};
+var wbits16 = function(d, p, v) {
+  v <<= p & 7;
+  var o = p / 8 | 0;
+  d[o] |= v;
+  d[o + 1] |= v >> 8;
+  d[o + 2] |= v >> 16;
+};
+var hTree = function(d, mb) {
+  var t = [];
+  for (var i2 = 0; i2 < d.length; ++i2) {
+    if (d[i2])
+      t.push({ s: i2, f: d[i2] });
+  }
+  var s = t.length;
+  var t2 = t.slice();
+  if (!s)
+    return { t: et, l: 0 };
+  if (s == 1) {
+    var v = new u8(t[0].s + 1);
+    v[t[0].s] = 1;
+    return { t: v, l: 1 };
+  }
+  t.sort(function(a, b) {
+    return a.f - b.f;
+  });
+  t.push({ s: -1, f: 25001 });
+  var l = t[0], r = t[1], i0 = 0, i1 = 1, i22 = 2;
+  t[0] = { s: -1, f: l.f + r.f, l, r };
+  while (i1 != s - 1) {
+    l = t[t[i0].f < t[i22].f ? i0++ : i22++];
+    r = t[i0 != i1 && t[i0].f < t[i22].f ? i0++ : i22++];
+    t[i1++] = { s: -1, f: l.f + r.f, l, r };
+  }
+  var maxSym = t2[0].s;
+  for (var i2 = 1; i2 < s; ++i2) {
+    if (t2[i2].s > maxSym)
+      maxSym = t2[i2].s;
+  }
+  var tr = new u16(maxSym + 1);
+  var mbt = ln(t[i1 - 1], tr, 0);
+  if (mbt > mb) {
+    var i2 = 0, dt = 0;
+    var lft = mbt - mb, cst = 1 << lft;
+    t2.sort(function(a, b) {
+      return tr[b.s] - tr[a.s] || a.f - b.f;
+    });
+    for (; i2 < s; ++i2) {
+      var i2_1 = t2[i2].s;
+      if (tr[i2_1] > mb) {
+        dt += cst - (1 << mbt - tr[i2_1]);
+        tr[i2_1] = mb;
+      } else
+        break;
+    }
+    dt >>= lft;
+    while (dt > 0) {
+      var i2_2 = t2[i2].s;
+      if (tr[i2_2] < mb)
+        dt -= 1 << mb - tr[i2_2]++ - 1;
+      else
+        ++i2;
+    }
+    for (; i2 >= 0 && dt; --i2) {
+      var i2_3 = t2[i2].s;
+      if (tr[i2_3] == mb) {
+        --tr[i2_3];
+        ++dt;
+      }
+    }
+    mbt = mb;
+  }
+  return { t: new u8(tr), l: mbt };
+};
+var ln = function(n, l, d) {
+  return n.s == -1 ? Math.max(ln(n.l, l, d + 1), ln(n.r, l, d + 1)) : l[n.s] = d;
+};
+var lc = function(c) {
+  var s = c.length;
+  while (s && !c[--s])
+    ;
+  var cl = new u16(++s);
+  var cli = 0, cln = c[0], cls = 1;
+  var w = function(v) {
+    cl[cli++] = v;
+  };
+  for (var i2 = 1; i2 <= s; ++i2) {
+    if (c[i2] == cln && i2 != s)
+      ++cls;
+    else {
+      if (!cln && cls > 2) {
+        for (; cls > 138; cls -= 138)
+          w(32754);
+        if (cls > 2) {
+          w(cls > 10 ? cls - 11 << 5 | 28690 : cls - 3 << 5 | 12305);
+          cls = 0;
+        }
+      } else if (cls > 3) {
+        w(cln), --cls;
+        for (; cls > 6; cls -= 6)
+          w(8304);
+        if (cls > 2)
+          w(cls - 3 << 5 | 8208), cls = 0;
+      }
+      while (cls--)
+        w(cln);
+      cls = 1;
+      cln = c[i2];
+    }
+  }
+  return { c: cl.subarray(0, cli), n: s };
+};
+var clen = function(cf, cl) {
+  var l = 0;
+  for (var i2 = 0; i2 < cl.length; ++i2)
+    l += cf[i2] * cl[i2];
+  return l;
+};
+var wfblk = function(out, pos, dat) {
+  var s = dat.length;
+  var o = shft(pos + 2);
+  out[o] = s & 255;
+  out[o + 1] = s >> 8;
+  out[o + 2] = out[o] ^ 255;
+  out[o + 3] = out[o + 1] ^ 255;
+  for (var i2 = 0; i2 < s; ++i2)
+    out[o + i2 + 4] = dat[i2];
+  return (o + 4 + s) * 8;
+};
+var wblk = function(dat, out, final, syms, lf, df, eb, li, bs, bl, p) {
+  wbits(out, p++, final);
+  ++lf[256];
+  var _a4 = hTree(lf, 15), dlt = _a4.t, mlb = _a4.l;
+  var _b2 = hTree(df, 15), ddt = _b2.t, mdb = _b2.l;
+  var _c = lc(dlt), lclt = _c.c, nlc = _c.n;
+  var _d = lc(ddt), lcdt = _d.c, ndc = _d.n;
+  var lcfreq = new u16(19);
+  for (var i2 = 0; i2 < lclt.length; ++i2)
+    ++lcfreq[lclt[i2] & 31];
+  for (var i2 = 0; i2 < lcdt.length; ++i2)
+    ++lcfreq[lcdt[i2] & 31];
+  var _e = hTree(lcfreq, 7), lct = _e.t, mlcb = _e.l;
+  var nlcc = 19;
+  for (; nlcc > 4 && !lct[clim[nlcc - 1]]; --nlcc)
+    ;
+  var flen = bl + 5 << 3;
+  var ftlen = clen(lf, flt) + clen(df, fdt) + eb;
+  var dtlen = clen(lf, dlt) + clen(df, ddt) + eb + 14 + 3 * nlcc + clen(lcfreq, lct) + 2 * lcfreq[16] + 3 * lcfreq[17] + 7 * lcfreq[18];
+  if (bs >= 0 && flen <= ftlen && flen <= dtlen)
+    return wfblk(out, p, dat.subarray(bs, bs + bl));
+  var lm, ll, dm, dl;
+  wbits(out, p, 1 + (dtlen < ftlen)), p += 2;
+  if (dtlen < ftlen) {
+    lm = hMap(dlt, mlb, 0), ll = dlt, dm = hMap(ddt, mdb, 0), dl = ddt;
+    var llm = hMap(lct, mlcb, 0);
+    wbits(out, p, nlc - 257);
+    wbits(out, p + 5, ndc - 1);
+    wbits(out, p + 10, nlcc - 4);
+    p += 14;
+    for (var i2 = 0; i2 < nlcc; ++i2)
+      wbits(out, p + 3 * i2, lct[clim[i2]]);
+    p += 3 * nlcc;
+    var lcts = [lclt, lcdt];
+    for (var it = 0; it < 2; ++it) {
+      var clct = lcts[it];
+      for (var i2 = 0; i2 < clct.length; ++i2) {
+        var len2 = clct[i2] & 31;
+        wbits(out, p, llm[len2]), p += lct[len2];
+        if (len2 > 15)
+          wbits(out, p, clct[i2] >> 5 & 127), p += clct[i2] >> 12;
+      }
+    }
+  } else {
+    lm = flm, ll = flt, dm = fdm, dl = fdt;
+  }
+  for (var i2 = 0; i2 < li; ++i2) {
+    var sym = syms[i2];
+    if (sym > 255) {
+      var len2 = sym >> 18 & 31;
+      wbits16(out, p, lm[len2 + 257]), p += ll[len2 + 257];
+      if (len2 > 7)
+        wbits(out, p, sym >> 23 & 31), p += fleb[len2];
+      var dst = sym & 31;
+      wbits16(out, p, dm[dst]), p += dl[dst];
+      if (dst > 3)
+        wbits16(out, p, sym >> 5 & 8191), p += fdeb[dst];
+    } else {
+      wbits16(out, p, lm[sym]), p += ll[sym];
+    }
+  }
+  wbits16(out, p, lm[256]);
+  return p + ll[256];
+};
+var deo = /* @__PURE__ */ new i32([65540, 131080, 131088, 131104, 262176, 1048704, 1048832, 2114560, 2117632]);
+var et = /* @__PURE__ */ new u8(0);
+var dflt = function(dat, lvl, plvl, pre, post, st) {
+  var s = st.z || dat.length;
+  var o = new u8(pre + s + 5 * (1 + Math.ceil(s / 7e3)) + post);
+  var w = o.subarray(pre, o.length - post);
+  var lst = st.l;
+  var pos = (st.r || 0) & 7;
+  if (lvl) {
+    if (pos)
+      w[0] = st.r >> 3;
+    var opt = deo[lvl - 1];
+    var n = opt >> 13, c = opt & 8191;
+    var msk_1 = (1 << plvl) - 1;
+    var prev = st.p || new u16(32768), head = st.h || new u16(msk_1 + 1);
+    var bs1_1 = Math.ceil(plvl / 3), bs2_1 = 2 * bs1_1;
+    var hsh = function(i3) {
+      return (dat[i3] ^ dat[i3 + 1] << bs1_1 ^ dat[i3 + 2] << bs2_1) & msk_1;
+    };
+    var syms = new i32(25e3);
+    var lf = new u16(288), df = new u16(32);
+    var lc_1 = 0, eb = 0, i2 = st.i || 0, li = 0, wi = st.w || 0, bs = 0;
+    for (; i2 + 2 < s; ++i2) {
+      var hv = hsh(i2);
+      var imod = i2 & 32767, pimod = head[hv];
+      prev[imod] = pimod;
+      head[hv] = imod;
+      if (wi <= i2) {
+        var rem = s - i2;
+        if ((lc_1 > 7e3 || li > 24576) && (rem > 423 || !lst)) {
+          pos = wblk(dat, w, 0, syms, lf, df, eb, li, bs, i2 - bs, pos);
+          li = lc_1 = eb = 0, bs = i2;
+          for (var j = 0; j < 286; ++j)
+            lf[j] = 0;
+          for (var j = 0; j < 30; ++j)
+            df[j] = 0;
+        }
+        var l = 2, d = 0, ch_1 = c, dif = imod - pimod & 32767;
+        if (rem > 2 && hv == hsh(i2 - dif)) {
+          var maxn = Math.min(n, rem) - 1;
+          var maxd = Math.min(32767, i2);
+          var ml = Math.min(258, rem);
+          while (dif <= maxd && --ch_1 && imod != pimod) {
+            if (dat[i2 + l] == dat[i2 + l - dif]) {
+              var nl = 0;
+              for (; nl < ml && dat[i2 + nl] == dat[i2 + nl - dif]; ++nl)
+                ;
+              if (nl > l) {
+                l = nl, d = dif;
+                if (nl > maxn)
+                  break;
+                var mmd = Math.min(dif, nl - 2);
+                var md = 0;
+                for (var j = 0; j < mmd; ++j) {
+                  var ti = i2 - dif + j & 32767;
+                  var pti = prev[ti];
+                  var cd = ti - pti & 32767;
+                  if (cd > md)
+                    md = cd, pimod = ti;
+                }
+              }
+            }
+            imod = pimod, pimod = prev[imod];
+            dif += imod - pimod & 32767;
+          }
+        }
+        if (d) {
+          syms[li++] = 268435456 | revfl[l] << 18 | revfd[d];
+          var lin2 = revfl[l] & 31, din = revfd[d] & 31;
+          eb += fleb[lin2] + fdeb[din];
+          ++lf[257 + lin2];
+          ++df[din];
+          wi = i2 + l;
+          ++lc_1;
+        } else {
+          syms[li++] = dat[i2];
+          ++lf[dat[i2]];
+        }
+      }
+    }
+    for (i2 = Math.max(i2, wi); i2 < s; ++i2) {
+      syms[li++] = dat[i2];
+      ++lf[dat[i2]];
+    }
+    pos = wblk(dat, w, lst, syms, lf, df, eb, li, bs, i2 - bs, pos);
+    if (!lst) {
+      st.r = pos & 7 | w[pos / 8 | 0] << 3;
+      pos -= 7;
+      st.h = head, st.p = prev, st.i = i2, st.w = wi;
+    }
+  } else {
+    for (var i2 = st.w || 0; i2 < s + lst; i2 += 65535) {
+      var e = i2 + 65535;
+      if (e >= s) {
+        w[pos / 8 | 0] = lst;
+        e = s;
+      }
+      pos = wfblk(w, pos + 1, dat.subarray(i2, e));
+    }
+    st.i = s;
+  }
+  return slc(o, 0, pre + shft(pos) + post);
+};
+var crct = /* @__PURE__ */ (function() {
+  var t = new Int32Array(256);
+  for (var i2 = 0; i2 < 256; ++i2) {
+    var c = i2, k = 9;
+    while (--k)
+      c = (c & 1 && -306674912) ^ c >>> 1;
+    t[i2] = c;
+  }
+  return t;
+})();
+var crc = function() {
+  var c = -1;
+  return {
+    p: function(d) {
+      var cr = c;
+      for (var i2 = 0; i2 < d.length; ++i2)
+        cr = crct[cr & 255 ^ d[i2]] ^ cr >>> 8;
+      c = cr;
+    },
+    d: function() {
+      return ~c;
+    }
+  };
+};
+var dopt = function(dat, opt, pre, post, st) {
+  if (!st) {
+    st = { l: 1 };
+    if (opt.dictionary) {
+      var dict = opt.dictionary.subarray(-32768);
+      var newDat = new u8(dict.length + dat.length);
+      newDat.set(dict);
+      newDat.set(dat, dict.length);
+      dat = newDat;
+      st.w = dict.length;
+    }
+  }
+  return dflt(dat, opt.level == null ? 6 : opt.level, opt.mem == null ? st.l ? Math.ceil(Math.max(8, Math.min(13, Math.log(dat.length))) * 1.5) : 20 : 12 + opt.mem, pre, post, st);
+};
+var mrg = function(a, b) {
+  var o = {};
+  for (var k in a)
+    o[k] = a[k];
+  for (var k in b)
+    o[k] = b[k];
+  return o;
+};
+var wbytes = function(d, b, v) {
+  for (; v; ++b)
+    d[b] = v, v >>>= 8;
+};
+function deflateSync(data, opts) {
+  return dopt(data, opts || {}, 0, 0);
+}
+var fltn = function(d, p, t, o) {
+  for (var k in d) {
+    var val = d[k], n = p + k, op = o;
+    if (Array.isArray(val))
+      op = mrg(o, val[1]), val = val[0];
+    if (ArrayBuffer.isView(val))
+      t[n] = [val, op];
+    else {
+      t[n += "/"] = [new u8(0), op];
+      fltn(val, n, t, o);
+    }
+  }
+};
+var te = typeof TextEncoder != "undefined" && /* @__PURE__ */ new TextEncoder();
+var td = typeof TextDecoder != "undefined" && /* @__PURE__ */ new TextDecoder();
+var tds = 0;
+try {
+  td.decode(et, { stream: true });
+  tds = 1;
+} catch (e) {
+}
+function strToU8(str, latin1) {
+  if (latin1) {
+    var ar_1 = new u8(str.length);
+    for (var i2 = 0; i2 < str.length; ++i2)
+      ar_1[i2] = str.charCodeAt(i2);
+    return ar_1;
+  }
+  if (te)
+    return te.encode(str);
+  var l = str.length;
+  var ar = new u8(str.length + (str.length >> 1));
+  var ai = 0;
+  var w = function(v) {
+    ar[ai++] = v;
+  };
+  for (var i2 = 0; i2 < l; ++i2) {
+    if (ai + 5 > ar.length) {
+      var n = new u8(ai + 8 + (l - i2 << 1));
+      n.set(ar);
+      ar = n;
+    }
+    var c = str.charCodeAt(i2);
+    if (c < 128 || latin1)
+      w(c);
+    else if (c < 2048)
+      w(192 | c >> 6), w(128 | c & 63);
+    else if (c > 55295 && c < 57344)
+      c = 65536 + (c & 1023 << 10) | str.charCodeAt(++i2) & 1023, w(240 | c >> 18), w(128 | c >> 12 & 63), w(128 | c >> 6 & 63), w(128 | c & 63);
+    else
+      w(224 | c >> 12), w(128 | c >> 6 & 63), w(128 | c & 63);
+  }
+  return slc(ar, 0, ai);
+}
+var exfl = function(ex) {
+  var le = 0;
+  if (ex) {
+    for (var k in ex) {
+      var l = ex[k].length;
+      if (l > 65535)
+        err(9);
+      le += l + 4;
+    }
+  }
+  return le;
+};
+var wzh = function(d, b, f, fn, u, c, ce, co) {
+  var fl2 = fn.length, ex = f.extra, col = co && co.length;
+  var exl = exfl(ex);
+  wbytes(d, b, ce != null ? 33639248 : 67324752), b += 4;
+  if (ce != null)
+    d[b++] = 20, d[b++] = f.os;
+  d[b] = 20, b += 2;
+  d[b++] = f.flag << 1 | (c < 0 && 8), d[b++] = u && 8;
+  d[b++] = f.compression & 255, d[b++] = f.compression >> 8;
+  var dt = new Date(f.mtime == null ? Date.now() : f.mtime), y = dt.getFullYear() - 1980;
+  if (y < 0 || y > 119)
+    err(10);
+  wbytes(d, b, y << 25 | dt.getMonth() + 1 << 21 | dt.getDate() << 16 | dt.getHours() << 11 | dt.getMinutes() << 5 | dt.getSeconds() >> 1), b += 4;
+  if (c != -1) {
+    wbytes(d, b, f.crc);
+    wbytes(d, b + 4, c < 0 ? -c - 2 : c);
+    wbytes(d, b + 8, f.size);
+  }
+  wbytes(d, b + 12, fl2);
+  wbytes(d, b + 14, exl), b += 16;
+  if (ce != null) {
+    wbytes(d, b, col);
+    wbytes(d, b + 6, f.attrs);
+    wbytes(d, b + 10, ce), b += 14;
+  }
+  d.set(fn, b);
+  b += fl2;
+  if (exl) {
+    for (var k in ex) {
+      var exf = ex[k], l = exf.length;
+      wbytes(d, b, +k);
+      wbytes(d, b + 2, l);
+      d.set(exf, b + 4), b += 4 + l;
+    }
+  }
+  if (col)
+    d.set(co, b), b += col;
+  return b;
+};
+var wzf = function(o, b, c, d, e) {
+  wbytes(o, b, 101010256);
+  wbytes(o, b + 8, c);
+  wbytes(o, b + 10, c);
+  wbytes(o, b + 12, d);
+  wbytes(o, b + 16, e);
+};
+function zipSync(data, opts) {
+  if (!opts)
+    opts = {};
+  var r = {};
+  var files = [];
+  fltn(data, "", r, opts);
+  var o = 0;
+  var tot = 0;
+  for (var fn in r) {
+    var _a4 = r[fn], file2 = _a4[0], p = _a4[1];
+    var compression = p.level == 0 ? 0 : 8;
+    var f = strToU8(fn), s = f.length;
+    var com = p.comment, m = com && strToU8(com), ms = m && m.length;
+    var exl = exfl(p.extra);
+    if (s > 65535)
+      err(11);
+    var d = compression ? deflateSync(file2, p) : file2, l = d.length;
+    var c = crc();
+    c.p(file2);
+    files.push(mrg(p, {
+      size: file2.length,
+      crc: c.d(),
+      c: d,
+      f,
+      m,
+      u: s != fn.length || m && com.length != ms,
+      o,
+      compression
+    }));
+    o += 30 + s + exl + l;
+    tot += 76 + 2 * (s + exl) + (ms || 0) + l;
+  }
+  var out = new u8(tot + 22), oe = o, cdl = tot - o;
+  for (var i2 = 0; i2 < files.length; ++i2) {
+    var f = files[i2];
+    wzh(out, f.o, f, f.f, f.u, f.c.length);
+    var badd = 30 + f.f.length + exfl(f.extra);
+    out.set(f.c, f.o + badd);
+    wzh(out, o, f, f.f, f.u, f.c.length, f.o, f.m), o += 16 + badd + (f.m ? f.m.length : 0);
+  }
+  wzf(out, o, files.length, cdl, oe);
+  return out;
+}
+
+// ../core/src/dotlottie.ts
+var REST_POSE = "rest";
+var ZIP_EPOCH = new Date(1980, 0, 1);
+function exportDotLottie(doc, warnings = []) {
+  const found = [];
+  const files = {};
+  const clips = doc.animations.length ? doc.animations : [null];
+  const ids = clips.map((a) => a?.id ?? REST_POSE);
+  const bad = ids.find((id) => !/^[\w-]+$/.test(id));
+  if (bad !== void 0) throw new Error(`Animation id "${bad}" cannot name a dotLottie file: use letters, digits, _ and -`);
+  clips.forEach((anim, i2) => files[`a/${ids[i2]}.json`] = strToU8(JSON.stringify(exportLottieClip(doc, anim, found))));
+  const initial = doc.animations.find((a) => a.id === doc.activeAnimation)?.id ?? ids[0];
+  const manifest = { version: "2", generator: "RaveAnima", animations: ids.map((id) => ({ id })), initial: { animation: initial } };
+  for (const sm of doc.stateMachines) found.push(`state machine "${sm.name}" not exported`);
+  for (const a of doc.animations)
+    if (a.loop === "none") found.push(`"${a.name}" plays once, but dotLottie keeps loop settings only in state machines: the player's loop setting decides`);
+  warnings.push(...new Set(found));
+  return zipSync({ "manifest.json": strToU8(JSON.stringify(manifest)), ...files }, { level: 9, mtime: ZIP_EPOCH });
 }
 
 // ../../node_modules/zod/v4/classic/external.js
@@ -9784,8 +10523,8 @@ function promiseAllObject(promisesObj) {
   const promises = keys.map((key) => promisesObj[key]);
   return Promise.all(promises).then((results) => {
     const resolvedObj = {};
-    for (let i = 0; i < keys.length; i++) {
-      resolvedObj[keys[i]] = results[i];
+    for (let i2 = 0; i2 < keys.length; i2++) {
+      resolvedObj[keys[i2]] = results[i2];
     }
     return resolvedObj;
   });
@@ -9793,7 +10532,7 @@ function promiseAllObject(promisesObj) {
 function randomString(length = 10) {
   const chars = "abcdefghijklmnopqrstuvwxyz";
   let str = "";
-  for (let i = 0; i < length; i++) {
+  for (let i2 = 0; i2 < length; i2++) {
     str += chars[Math.floor(Math.random() * chars.length)];
   }
   return str;
@@ -10097,21 +10836,21 @@ function required(Class2, schema, mask) {
   ));
   return clone2(schema, mergeDefs(schema._zod.def, { shape: newShape }));
 }
-function aborted(x, startIndex = 0) {
-  if (x.aborted === true)
+function aborted(x2, startIndex = 0) {
+  if (x2.aborted === true)
     return true;
-  for (let i = startIndex; i < x.issues.length; i++) {
-    if (x.issues[i]?.continue !== true) {
+  for (let i2 = startIndex; i2 < x2.issues.length; i2++) {
+    if (x2.issues[i2]?.continue !== true) {
       return true;
     }
   }
   return false;
 }
-function explicitlyAborted(x, startIndex = 0) {
-  if (x.aborted === true)
+function explicitlyAborted(x2, startIndex = 0) {
+  if (x2.aborted === true)
     return true;
-  for (let i = startIndex; i < x.issues.length; i++) {
-    if (x.issues[i]?.continue === false) {
+  for (let i2 = startIndex; i2 < x2.issues.length; i2++) {
+    if (x2.issues[i2]?.continue === false) {
       return true;
     }
   }
@@ -10119,8 +10858,8 @@ function explicitlyAborted(x, startIndex = 0) {
 }
 function prefixIssues(path, issues) {
   return issues.map((iss) => {
-    var _a3;
-    (_a3 = iss).path ?? (_a3.path = []);
+    var _a4;
+    (_a4 = iss).path ?? (_a4.path = []);
     iss.path.unshift(path);
     return iss;
   });
@@ -10141,17 +10880,17 @@ function sizeCaps(defChecks) {
   return caps;
 }
 function attachSchema(issues, start, inst) {
-  var _a3;
-  for (let i = start; i < issues.length; i++) {
-    (_a3 = issues[i]).schema ?? (_a3.schema = inst);
+  var _a4;
+  for (let i2 = start; i2 < issues.length; i2++) {
+    (_a4 = issues[i2]).schema ?? (_a4.schema = inst);
   }
 }
 function finalizeIssue(iss, ctx, config2) {
-  var _a3;
+  var _a4;
   const traits = iss.inst?._zod?.traits;
   if (traits?.has("$ZodType")) {
     if (traits.has("$ZodCheck"))
-      (_a3 = iss).schema ?? (_a3.schema = iss.inst);
+      (_a4 = iss).schema ?? (_a4.schema = iss.inst);
     else
       iss.schema = iss.inst;
   }
@@ -10185,10 +10924,10 @@ function codePointLength(str) {
   if (!highSurrogate.test(str))
     return units;
   let count = units;
-  for (let i = 0; i < units - 1; i++) {
-    if ((str.charCodeAt(i) & 64512) === 55296 && (str.charCodeAt(i + 1) & 64512) === 56320) {
+  for (let i2 = 0; i2 < units - 1; i2++) {
+    if ((str.charCodeAt(i2) & 64512) === 55296 && (str.charCodeAt(i2 + 1) & 64512) === 56320) {
       count--;
-      i++;
+      i2++;
     }
   }
   return count;
@@ -10241,15 +10980,15 @@ function cleanEnum(obj) {
 function base64ToUint8Array(base643) {
   const binaryString = atob(base643);
   const bytes = new Uint8Array(binaryString.length);
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
+  for (let i2 = 0; i2 < binaryString.length; i2++) {
+    bytes[i2] = binaryString.charCodeAt(i2);
   }
   return bytes;
 }
 function uint8ArrayToBase64(bytes) {
   let binaryString = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binaryString += String.fromCharCode(bytes[i]);
+  for (let i2 = 0; i2 < bytes.length; i2++) {
+    binaryString += String.fromCharCode(bytes[i2]);
   }
   return btoa(binaryString);
 }
@@ -10267,8 +11006,8 @@ function hexToUint8Array(hex4) {
     throw new Error("Invalid hex string length");
   }
   const bytes = new Uint8Array(cleanHex.length / 2);
-  for (let i = 0; i < cleanHex.length; i += 2) {
-    bytes[i / 2] = Number.parseInt(cleanHex.slice(i, i + 2), 16);
+  for (let i2 = 0; i2 < cleanHex.length; i2 += 2) {
+    bytes[i2 / 2] = Number.parseInt(cleanHex.slice(i2, i2 + 2), 16);
   }
   return bytes;
 }
@@ -10357,10 +11096,10 @@ function defineLazyInternal(inst, key, compute) {
           Object.defineProperty(this, key, { configurable: true, writable: true, value });
         broke = broke || outer;
         return value;
-      } catch (err) {
+      } catch (err2) {
         delete this[key];
         broke = broke || outer;
-        throw err;
+        throw err2;
       }
     },
     set(value) {
@@ -10394,7 +11133,7 @@ function constantCatch(value) {
 }
 
 // ../../node_modules/zod/v4/core/core.js
-var _a;
+var _a2;
 var NEVER = /* @__PURE__ */ Object.freeze({
   status: "aborted"
 });
@@ -10507,7 +11246,7 @@ var $ZodEncodeError = class extends Error {
     this.name = "ZodEncodeError";
   }
 };
-(_a = globalThis).__zod_globalConfig ?? (_a.__zod_globalConfig = {});
+(_a2 = globalThis).__zod_globalConfig ?? (_a2.__zod_globalConfig = {});
 var globalConfig = globalThis.__zod_globalConfig;
 function config(newConfig) {
   if (newConfig)
@@ -10597,14 +11336,14 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
           let curr = fieldErrors;
-          let i = 0;
-          while (i < fullpath.length) {
-            const el = fullpath[i];
-            const terminal = i === fullpath.length - 1;
+          let i2 = 0;
+          while (i2 < fullpath.length) {
+            const el = fullpath[i2];
+            const terminal = i2 === fullpath.length - 1;
             if (el === "_errors") {
               if (terminal)
                 curr._errors.push(mapper(issue2));
-              i++;
+              i2++;
               continue;
             }
             if (!Object.prototype.hasOwnProperty.call(curr, el)) {
@@ -10620,7 +11359,7 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
               node2._errors.push(mapper(issue2));
             }
             curr = node2;
-            i++;
+            i2++;
           }
         }
       }
@@ -10632,7 +11371,7 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
   const processError = (error63, path = []) => {
-    var _a3;
+    var _a4;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
         issue2.errors.map((issues) => processError({ issues }, [...path, ...issue2.path]));
@@ -10647,10 +11386,10 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
           continue;
         }
         let curr = result;
-        let i = 0;
-        while (i < fullpath.length) {
-          const el = fullpath[i];
-          const terminal = i === fullpath.length - 1;
+        let i2 = 0;
+        while (i2 < fullpath.length) {
+          const el = fullpath[i2];
+          const terminal = i2 === fullpath.length - 1;
           if (typeof el === "string") {
             curr.properties ?? (curr.properties = {});
             if (!Object.prototype.hasOwnProperty.call(curr.properties, el)) {
@@ -10664,13 +11403,13 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
             curr = curr.properties[el];
           } else {
             curr.items ?? (curr.items = []);
-            (_a3 = curr.items)[el] ?? (_a3[el] = { errors: [] });
+            (_a4 = curr.items)[el] ?? (_a4[el] = { errors: [] });
             curr = curr.items[el];
           }
           if (terminal) {
             curr.errors.push(mapper(issue2));
           }
-          i++;
+          i2++;
         }
       }
     }
@@ -11041,10 +11780,10 @@ var sha512_base64url = /* @__PURE__ */ fixedBase64url(86);
 
 // ../../node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
-  var _a3;
+  var _a4;
   inst._zod ?? (inst._zod = {});
   inst._zod.def = def;
-  (_a3 = inst._zod).onattach ?? (_a3.onattach = []);
+  (_a4 = inst._zod).onattach ?? (_a4.onattach = []);
 });
 var _whenHasSize = (payload) => {
   const val = payload.value;
@@ -11217,9 +11956,9 @@ var $ZodCheckBigIntFormat = /* @__PURE__ */ $constructor("$ZodCheckBigIntFormat"
   };
 });
 var $ZodCheckMaxSize = /* @__PURE__ */ $constructor("$ZodCheckMaxSize", (inst, def) => {
-  var _a3;
+  var _a4;
   $ZodCheck.init(inst, def);
-  (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasSize);
+  (_a4 = inst._zod.def).when ?? (_a4.when = _whenHasSize);
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const size = input2.size;
@@ -11237,9 +11976,9 @@ var $ZodCheckMaxSize = /* @__PURE__ */ $constructor("$ZodCheckMaxSize", (inst, d
   };
 });
 var $ZodCheckMinSize = /* @__PURE__ */ $constructor("$ZodCheckMinSize", (inst, def) => {
-  var _a3;
+  var _a4;
   $ZodCheck.init(inst, def);
-  (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasSize);
+  (_a4 = inst._zod.def).when ?? (_a4.when = _whenHasSize);
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const size = input2.size;
@@ -11257,9 +11996,9 @@ var $ZodCheckMinSize = /* @__PURE__ */ $constructor("$ZodCheckMinSize", (inst, d
   };
 });
 var $ZodCheckSizeEquals = /* @__PURE__ */ $constructor("$ZodCheckSizeEquals", (inst, def) => {
-  var _a3;
+  var _a4;
   $ZodCheck.init(inst, def);
-  (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasSize);
+  (_a4 = inst._zod.def).when ?? (_a4.when = _whenHasSize);
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const size = input2.size;
@@ -11278,9 +12017,9 @@ var $ZodCheckSizeEquals = /* @__PURE__ */ $constructor("$ZodCheckSizeEquals", (i
   };
 });
 var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (inst, def) => {
-  var _a3;
+  var _a4;
   $ZodCheck.init(inst, def);
-  (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasLength);
+  (_a4 = inst._zod.def).when ?? (_a4.when = _whenHasLength);
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
@@ -11300,9 +12039,9 @@ var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (ins
   };
 });
 var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (inst, def) => {
-  var _a3;
+  var _a4;
   $ZodCheck.init(inst, def);
-  (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasLength);
+  (_a4 = inst._zod.def).when ?? (_a4.when = _whenHasLength);
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
@@ -11322,9 +12061,9 @@ var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (ins
   };
 });
 var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals", (inst, def) => {
-  var _a3;
+  var _a4;
   $ZodCheck.init(inst, def);
-  (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasLength);
+  (_a4 = inst._zod.def).when ?? (_a4.when = _whenHasLength);
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
@@ -11345,10 +12084,10 @@ var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals"
   };
 });
 var $ZodCheckStringFormat = /* @__PURE__ */ $constructor("$ZodCheckStringFormat", (inst, def) => {
-  var _a3, _b;
+  var _a4, _b2;
   $ZodCheck.init(inst, def);
   if (def.pattern)
-    (_a3 = inst._zod).check ?? (_a3.check = (payload) => {
+    (_a4 = inst._zod).check ?? (_a4.check = (payload) => {
       def.pattern.lastIndex = 0;
       if (def.pattern.test(payload.value))
         return;
@@ -11363,7 +12102,7 @@ var $ZodCheckStringFormat = /* @__PURE__ */ $constructor("$ZodCheckStringFormat"
       });
     });
   else
-    (_b = inst._zod).check ?? (_b.check = () => {
+    (_b2 = inst._zod).check ?? (_b2.check = () => {
     });
 });
 var $ZodCheckRegex = /* @__PURE__ */ $constructor("$ZodCheckRegex", (inst, def) => {
@@ -11539,9 +12278,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
-    const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines = content.split("\n").filter((x2) => x2);
+    const minIndent = Math.min(...lines.map((x2) => x2.length - x2.trimStart().length));
+    const dedented = lines.map((x2) => x2.slice(minIndent)).map((x2) => " ".repeat(this.indent * 2) + x2);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -11565,7 +12304,7 @@ var version = {
 
 // ../../node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
-  var _a3;
+  var _a4;
   inst ?? (inst = {});
   inst._zod.def = def;
   inst._zod.bag = inst._zod.bag || {};
@@ -11578,7 +12317,7 @@ var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
     }
   }
   if (checks.length === 0) {
-    (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
+    (_a4 = inst._zod).deferred ?? (_a4.deferred = []);
     inst._zod.deferred?.push(() => {
       inst._zod.run = inst._zod.parse;
     });
@@ -12057,12 +12796,12 @@ var $ZodCreditCard = /* @__PURE__ */ $constructor("$ZodCreditCard", (inst, def) 
 function isIso7064Mod97(iban3) {
   let remainder = 0;
   const len2 = iban3.length;
-  for (let i = 4; i < len2; i++) {
-    const code = iban3.charCodeAt(i);
+  for (let i2 = 4; i2 < len2; i2++) {
+    const code = iban3.charCodeAt(i2);
     remainder = (code >= 65 ? remainder * 100 + (code - 55) : remainder * 10 + (code - 48)) % 97;
   }
-  for (let i = 0; i < 4; i++) {
-    const code = iban3.charCodeAt(i);
+  for (let i2 = 0; i2 < 4; i2++) {
+    const code = iban3.charCodeAt(i2);
     remainder = (code >= 65 ? remainder * 100 + (code - 55) : remainder * 10 + (code - 48)) % 97;
   }
   return remainder === 1;
@@ -12365,16 +13104,16 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     payload.value = memo3 ? memo3.alloc(inst, payload, Array(input2.length), ctx) : Array(input2.length);
     const proms = [];
     const abortEarly = ctx?.abortEarly;
-    for (let i = 0; i < input2.length; i++) {
-      const item = input2[i];
+    for (let i2 = 0; i2 < input2.length; i2++) {
+      const item = input2[i2];
       const result = def.element._zod.run({
         value: item,
         issues: []
       }, ctx);
       if (result instanceof Promise) {
-        proms.push(result.then((result2) => handleArrayResult(result2, payload, i)));
+        proms.push(result.then((result2) => handleArrayResult(result2, payload, i2)));
       } else {
-        handleArrayResult(result, payload, i);
+        handleArrayResult(result, payload, i2);
         if (abortEarly && result.issues.length !== 0 && aborted(result))
           break;
       }
@@ -12759,9 +13498,9 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
 });
 function handleExclusiveUnionResults(results, final, inst, ctx) {
   const matches = [];
-  for (let i = 0; i < results.length; i++) {
-    if (results[i].issues.length === 0)
-      matches.push(i);
+  for (let i2 = 0; i2 < results.length; i2++) {
+    if (results[i2].issues.length === 0)
+      matches.push(i2);
   }
   if (matches.length === 1) {
     final.value = results[matches[0]].value;
@@ -12871,10 +13610,10 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
       propValues[zod.def.discriminator]?.delete(void 0);
     return propValues;
   });
-  def.options.forEach((option, i) => {
+  def.options.forEach((option, i2) => {
     const propShape = rawShape(option._zod.def);
     if (propShape && !Object.prototype.hasOwnProperty.call(propShape, def.discriminator)) {
-      throw new Error(`Invalid discriminated union option at index "${i}"`);
+      throw new Error(`Invalid discriminated union option at index "${i2}"`);
     }
   });
   const disc = cached(() => discriminatorMap(def));
@@ -13070,20 +13809,20 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
     const itemResults = new Array(items.length);
     const abortEarly = def.rest ? ctx?.abortEarly : void 0;
     let itemAborted = false;
-    for (let i = 0; i < items.length; i++) {
-      const r = items[i]._zod.run({ value: input2[i], issues: [] }, ctx);
+    for (let i2 = 0; i2 < items.length; i2++) {
+      const r = items[i2]._zod.run({ value: input2[i2], issues: [] }, ctx);
       if (r instanceof Promise) {
         proms.push(r.then((rr) => {
-          itemResults[i] = rr;
+          itemResults[i2] = rr;
         }));
       } else {
-        itemResults[i] = r;
+        itemResults[i2] = r;
         if (abortEarly && !itemAborted && r.issues.length)
           itemAborted = aborted(r);
       }
     }
     if (def.rest && !itemAborted) {
-      let i = items.length - 1;
+      let i2 = items.length - 1;
       const rest = input2.slice(items.length);
       let seen = payload.issues.length;
       for (const el of rest) {
@@ -13092,12 +13831,12 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
             break;
           seen = payload.issues.length;
         }
-        i++;
+        i2++;
         const result = def.rest._zod.run({ value: el, issues: [] }, ctx);
         if (result instanceof Promise) {
-          proms.push(result.then((r) => handleTupleResult(r, payload, i)));
+          proms.push(result.then((r) => handleTupleResult(r, payload, i2)));
         } else {
-          handleTupleResult(result, payload, i);
+          handleTupleResult(result, payload, i2);
         }
       }
     }
@@ -13108,10 +13847,10 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
   };
 });
 function getTupleOptStart(items, key) {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+  for (let i2 = items.length - 1; i2 >= 0; i2--) {
+    const omittable = key === "optin" ? items[i2]._zod.optin !== void 0 : items[i2]._zod.optout === "optional";
     if (!omittable)
-      return i + 1;
+      return i2 + 1;
   }
   return 0;
 }
@@ -13122,25 +13861,25 @@ function handleTupleResult(result, final, index) {
   final.value[index] = result.value;
 }
 function handleTupleResults(itemResults, final, items, input2, optoutStart) {
-  for (let i = 0; i < items.length; i++) {
-    const r = itemResults[i];
-    const isPresent = i < input2.length;
-    if (!isPresent && i >= optoutStart && items[i]._zod.optin === "optional") {
-      final.value.length = i;
+  for (let i2 = 0; i2 < items.length; i2++) {
+    const r = itemResults[i2];
+    const isPresent = i2 < input2.length;
+    if (!isPresent && i2 >= optoutStart && items[i2]._zod.optin === "optional") {
+      final.value.length = i2;
       break;
     }
     if (r.issues.length) {
-      if (!isPresent && i >= optoutStart) {
-        final.value.length = i;
+      if (!isPresent && i2 >= optoutStart) {
+        final.value.length = i2;
         break;
       }
-      final.issues.push(...prefixIssues(i, r.issues));
+      final.issues.push(...prefixIssues(i2, r.issues));
     }
-    final.value[i] = r.value;
+    final.value[i2] = r.value;
   }
-  for (let i = final.value.length - 1; i >= input2.length; i--) {
-    if (items[i]._zod.optout === "optional" && final.value[i] === void 0) {
-      final.value.length = i;
+  for (let i2 = final.value.length - 1; i2 >= input2.length; i2--) {
+    if (items[i2]._zod.optout === "optional" && final.value[i2] === void 0) {
+      final.value.length = i2;
     } else {
       break;
     }
@@ -13595,7 +14334,7 @@ var $ZodNonOptional = /* @__PURE__ */ $constructor("$ZodNonOptional", (inst, def
   $ZodType.init(inst, def);
   defineLazyInternal(inst, "values", (zod) => {
     const v = zod.def.innerType._zod.values;
-    return v ? new Set([...v].filter((x) => x !== void 0)) : void 0;
+    return v ? new Set([...v].filter((x2) => x2 !== void 0)) : void 0;
   });
   inst._zod.parse = (payload, ctx) => {
     const result = def.innerType._zod.run(payload, ctx);
@@ -14186,8 +14925,8 @@ var memo = {
     return empty;
   },
   guard(inst) {
-    var _a3;
-    (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
+    var _a4;
+    (_a4 = inst._zod).deferred ?? (_a4.deferred = []);
     inst._zod.deferred.push(() => {
       const base = inst._zod.parse;
       const wrapped = (payload, ctx) => {
@@ -14201,12 +14940,12 @@ var memo = {
     });
   },
   attach(inst) {
-    var _a3;
+    var _a4;
     let isRecursiveInst;
     let rechecked = false;
     let lastCtx;
     let lastBucket;
-    (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
+    (_a4 = inst._zod).deferred ?? (_a4.deferred = []);
     inst._zod.deferred.push(() => {
       const base = inst._zod.parse;
       const wrapped = (payload, ctx) => {
@@ -21850,7 +22589,7 @@ function yo_default() {
 }
 
 // ../../node_modules/zod/v4/core/registries.js
-var _a2;
+var _a3;
 var $output = /* @__PURE__ */ Symbol("ZodOutput");
 var $input = /* @__PURE__ */ Symbol("ZodInput");
 var $ZodRegistry = class {
@@ -21896,7 +22635,7 @@ var $ZodRegistry = class {
 function registry() {
   return new $ZodRegistry();
 }
-(_a2 = globalThis).__zod_globalRegistry ?? (_a2.__zod_globalRegistry = registry());
+(_a3 = globalThis).__zod_globalRegistry ?? (_a3.__zod_globalRegistry = registry());
 var globalRegistry = globalThis.__zod_globalRegistry;
 
 // ../../node_modules/zod/v4/core/compile.js
@@ -21928,9 +22667,9 @@ function compile(schema, options) {
     const clone3 = withParser(schema, parser);
     clone3._zod.bag.validator = compileValidator(schema, parser);
     return clone3;
-  } catch (err) {
+  } catch (err2) {
     if (options?.strict)
-      throw err;
+      throw err2;
     return schema;
   }
 }
@@ -22020,8 +22759,8 @@ ${code}
   try {
     const factory = new F(...constantNames, factoryCode);
     fn = factory(...constantValues);
-  } catch (err) {
-    throw new ZodCompileUnsupportedError(`this schema (generated code failed to evaluate: ${err.message})`);
+  } catch (err2) {
+    throw new ZodCompileUnsupportedError(`this schema (generated code failed to evaluate: ${err2.message})`);
   }
   if (options?.debug) {
     fn.code = fullCode;
@@ -22059,9 +22798,9 @@ function compileChild(doc, ctx, schema, accessor, needsValue = true) {
   const varCounter = ctx.varCounter;
   try {
     return generateCheck(doc, ctx, schema, accessor, needsValue);
-  } catch (err) {
-    if (!(err instanceof ZodCompileUnsupportedError) || !err.islandable)
-      throw err;
+  } catch (err2) {
+    if (!(err2 instanceof ZodCompileUnsupportedError) || !err2.islandable)
+      throw err2;
     doc.content.length = contentLen;
     if (ctx.constants.size > constantCount) {
       const trailing = Array.from(ctx.constants.keys()).slice(constantCount);
@@ -23067,22 +23806,22 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
   }
   const outputVar = newVar(ctx);
   doc.write(`const ${outputVar} = [];`);
-  for (let i = 0; i < items.length; i++) {
-    const itemSchema = items[i];
-    if (i >= optoutStart) {
-      doc.write(`if (${outputVar}.length === ${i}) {`);
+  for (let i2 = 0; i2 < items.length; i2++) {
+    const itemSchema = items[i2];
+    if (i2 >= optoutStart) {
+      doc.write(`if (${outputVar}.length === ${i2}) {`);
       doc.indented((d) => {
-        d.write(`if (${i} < ${accessor}.length) {`);
+        d.write(`if (${i2} < ${accessor}.length) {`);
         d.indented((d2) => {
           const elemVar = newVar(ctx);
-          d2.write(`const ${elemVar} = ${accessor}[${i}];`);
+          d2.write(`const ${elemVar} = ${accessor}[${i2}];`);
           const elemOutput = compileChild(d2, ctx, itemSchema, elemVar);
-          d2.write(`${outputVar}[${i}] = ${elemOutput};`);
+          d2.write(`${outputVar}[${i2}] = ${elemOutput};`);
         });
         d.write(`} else {`);
         d.indented((d2) => {
           if (dropsWhenAbsent(itemSchema)) {
-            d2.write(`${outputVar}.length = ${i};`);
+            d2.write(`${outputVar}.length = ${i2};`);
             return;
           }
           const elemVar = newVar(ctx);
@@ -23094,17 +23833,17 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
             d3.write(`return ${elemOutput};`);
           });
           d2.write(`})();`);
-          d2.write(`if (${branchVar} === INVALID || ${branchVar} === undefined) ${outputVar}.length = ${i};`);
-          d2.write(`else ${outputVar}[${i}] = ${branchVar};`);
+          d2.write(`if (${branchVar} === INVALID || ${branchVar} === undefined) ${outputVar}.length = ${i2};`);
+          d2.write(`else ${outputVar}[${i2}] = ${branchVar};`);
         });
         d.write(`}`);
       });
       doc.write(`}`);
     } else {
       const elemVar = newVar(ctx);
-      doc.write(`const ${elemVar} = ${accessor}[${i}];`);
+      doc.write(`const ${elemVar} = ${accessor}[${i2}];`);
       const elemOutput = compileChild(doc, ctx, itemSchema, elemVar);
-      doc.write(`${outputVar}[${i}] = ${elemOutput};`);
+      doc.write(`${outputVar}[${i2}] = ${elemOutput};`);
     }
   }
   if (rest) {
@@ -23121,10 +23860,10 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
   return outputVar;
 }
 function getTupleOptStart2(items, key) {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+  for (let i2 = items.length - 1; i2 >= 0; i2--) {
+    const omittable = key === "optin" ? items[i2]._zod.optin !== void 0 : items[i2]._zod.optout === "optional";
     if (!omittable)
-      return i + 1;
+      return i2 + 1;
   }
   return 0;
 }
@@ -23153,9 +23892,9 @@ function generateUnionCheck(doc, ctx, schema, accessor) {
   }
   const outputVar = newVar(ctx);
   doc.write(`let ${outputVar};`);
-  for (let i = 0; i < options.length; i++) {
-    const opt = options[i];
-    if (i === 0) {
+  for (let i2 = 0; i2 < options.length; i2++) {
+    const opt = options[i2];
+    if (i2 === 0) {
       doc.write(`${outputVar} = (() => {`);
     } else {
       doc.write(`if (${outputVar} === INVALID) ${outputVar} = (() => {`);
@@ -24614,7 +25353,7 @@ function handleUnrepresentable(schema, ctx, json2, params, message) {
   return true;
 }
 function processSchema(schema, ctx, _params = { path: [], schemaPath: [] }) {
-  var _a3;
+  var _a4;
   const def = schema._zod.def;
   const seen = ctx.seen.get(schema);
   if (seen) {
@@ -24664,7 +25403,7 @@ function processSchema(schema, ctx, _params = { path: [], schemaPath: [] }) {
     delete result.schema.default;
   }
   if (ctx.io === "input" && "_prefault" in result.schema)
-    (_a3 = result.schema).default ?? (_a3.default = result.schema._prefault);
+    (_a4 = result.schema).default ?? (_a4.default = result.schema._prefault);
   delete result.schema._prefault;
   const _result = ctx.seen.get(schema);
   return _result.schema;
@@ -25474,9 +26213,9 @@ var objectProcessor = (schema, ctx, _json, params) => {
 var unionProcessor = (schema, ctx, json2, params) => {
   const def = schema._zod.def;
   const isExclusive = def.inclusive === false;
-  const options = def.options.map((x, i) => processSchema(x, ctx, {
+  const options = def.options.map((x2, i2) => processSchema(x2, ctx, {
     ...params,
-    path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
+    path: [...params.path, isExclusive ? "oneOf" : "anyOf", i2]
   }));
   if (isExclusive) {
     json2.oneOf = options;
@@ -25508,9 +26247,9 @@ var tupleProcessor = (schema, ctx, _json, params) => {
   json2.type = "array";
   const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
   const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
-  const prefixItems = def.items.map((x, i) => processSchema(x, ctx, {
+  const prefixItems = def.items.map((x2, i2) => processSchema(x2, ctx, {
     ...params,
-    path: [...params.path, prefixPath, i]
+    path: [...params.path, prefixPath, i2]
   }));
   const rest = def.rest ? processSchema(def.rest, ctx, {
     ...params,
@@ -25582,7 +26321,7 @@ function stringifyKeyNames(bySchema, json2, visited) {
     if (!Array.isArray(branches))
       continue;
     const mapped = branches.map((branch) => stringifyKeyNames(bySchema, branch, visited));
-    if (mapped.some((branch, i) => branch !== branches[i]))
+    if (mapped.some((branch, i2) => branch !== branches[i2]))
       json2 = { ...json2, [keyword]: mapped };
   }
   const types = Array.isArray(json2.type) ? json2.type : [json2.type];
@@ -27969,20 +28708,20 @@ function checkArrayGuards(arraySchema, guards) {
       return;
     if (guards.uniqueItems === true) {
       const firstSeen = /* @__PURE__ */ new Map();
-      for (let i = 0; i < items.length; i++) {
-        const key = canonicalKey(items[i], /* @__PURE__ */ new Set());
+      for (let i2 = 0; i2 < items.length; i2++) {
+        const key = canonicalKey(items[i2], /* @__PURE__ */ new Set());
         if (key === null)
           continue;
         const first = firstSeen.get(key);
         if (first === void 0) {
-          firstSeen.set(key, i);
+          firstSeen.set(key, i2);
           continue;
         }
         payload.issues.push({
           code: "custom",
-          message: `Array items must be unique: element at index ${i} duplicates the one at index ${first}`,
+          message: `Array items must be unique: element at index ${i2} duplicates the one at index ${first}`,
           input: items,
-          path: [i],
+          path: [i2],
           continue: true
         });
       }
@@ -28238,8 +28977,8 @@ function convertBaseSchema(schema, ctx) {
           zodSchema = schemasToIntersect[0];
         } else {
           let result = z.intersection(schemasToIntersect[0], schemasToIntersect[1]);
-          for (let i = 2; i < schemasToIntersect.length; i++) {
-            result = z.intersection(result, schemasToIntersect[i]);
+          for (let i2 = 2; i2 < schemasToIntersect.length; i2++) {
+            result = z.intersection(result, schemasToIntersect[i2]);
           }
           zodSchema = result;
         }
@@ -28370,8 +29109,8 @@ function convertSchema(schema, ctx) {
     } else {
       let result = hasExplicitType ? baseSchema : convertSchema(schema.allOf[0], ctx);
       const startIdx = hasExplicitType ? 0 : 1;
-      for (let i = startIdx; i < schema.allOf.length; i++) {
-        result = z.intersection(result, convertSchema(schema.allOf[i], ctx));
+      for (let i2 = startIdx; i2 < schema.allOf.length; i2++) {
+        result = z.intersection(result, convertSchema(schema.allOf[i2], ctx));
       }
       baseSchema = result;
     }
@@ -28689,7 +29428,7 @@ var solid2 = (color) => ({ type: "solid", color });
 function shapeError(expected) {
   return (iss) => {
     if (iss.code !== "invalid_union") return void 0;
-    const detail = iss.errors.flat().find((i) => i.path.length > 0 || i.code !== "invalid_type" && i.code !== "invalid_union");
+    const detail = iss.errors.flat().find((i2) => i2.path.length > 0 || i2.code !== "invalid_type" && i2.code !== "invalid_union");
     if (!detail) return `expects ${expected}`;
     return `expects ${expected} (${detail.path.length ? `${detail.path.join(".")}: ` : ""}${detail.message})`;
   };
@@ -28805,7 +29544,7 @@ var Editor = class {
   command(id) {
     const c = this.registry.get(id);
     if (!c) {
-      const near2 = this.commands(id.split(".")[0]).map((x) => x.id);
+      const near2 = this.commands(id.split(".")[0]).map((x2) => x2.id);
       throw new Error(`Unknown command "${id}".${near2.length ? ` Did you mean: ${near2.slice(0, 8).join(", ")}?` : ""}`);
     }
     return c;
@@ -28814,7 +29553,7 @@ var Editor = class {
     const def = this.command(id);
     const parsed = def.params.safeParse(params ?? {});
     if (!parsed.success) {
-      const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "params"}: ${i.message}`).join("; ");
+      const issues = parsed.error.issues.map((i2) => `${i2.path.join(".") || "params"}: ${i2.message}`).join("; ");
       throw new Error(`${id}: invalid params. ${issues}`);
     }
     if (!def.mutates) {
@@ -28827,10 +29566,10 @@ var Editor = class {
     let result;
     try {
       result = def.run({ editor: this, doc: this.state.doc }, parsed.data);
-    } catch (err) {
+    } catch (err2) {
       this.state.doc = snapshot.doc;
       this.state.selection = snapshot.selection;
-      throw err;
+      throw err2;
     }
     const top = this.undoStack[this.undoStack.length - 1];
     if (!(opts.historyKey && top?.key === opts.historyKey)) {
@@ -28851,12 +29590,12 @@ var Editor = class {
     const undoLen = this.undoStack.length;
     try {
       for (const s of steps) results.push(this.execute(s.command, s.params ?? {}, { historyKey: key }));
-    } catch (err) {
+    } catch (err2) {
       this.state.doc = snapshot.doc;
       this.state.selection = snapshot.selection;
       this.undoStack.length = undoLen;
       this.emit("batch");
-      throw err;
+      throw err2;
     }
     if (this.undoStack.length > undoLen) this.undoStack.splice(undoLen, this.undoStack.length - undoLen, snapshot);
     return results;
@@ -28868,7 +29607,7 @@ var Editor = class {
       const out = fn();
       if (typeof out?.then === "function") throw new Error("Editor.atomic needs a synchronous function: an async one cannot be rolled back");
       return out;
-    } catch (err) {
+    } catch (err2) {
       this.state.doc = saved.doc;
       this.state.selection = saved.selection;
       this.undoStack = saved.undo;
@@ -28881,7 +29620,7 @@ var Editor = class {
           throw listenerErr;
         });
       }
-      throw err;
+      throw err2;
     }
   }
   undo() {
@@ -29239,8 +29978,8 @@ var coreCommands = [
     mutates: true,
     run: ({ doc }, p) => {
       const list = siblingsOf(doc, getNode(doc, p.id));
-      const i = list.indexOf(p.id);
-      const to = p.to === "up" ? i + 1 : p.to === "down" ? i - 1 : p.to === "top" ? list.length - 1 : p.to === "bottom" ? 0 : p.to;
+      const i2 = list.indexOf(p.id);
+      const to = p.to === "up" ? i2 + 1 : p.to === "down" ? i2 - 1 : p.to === "top" ? list.length - 1 : p.to === "bottom" ? 0 : p.to;
       reorderIn(list, p.id, to);
       return { index: list.indexOf(p.id) };
     }
@@ -29384,7 +30123,7 @@ var coreCommands = [
     mutates: true,
     run: ({ doc }, p) => {
       const a = getAnimation(doc, p.id);
-      doc.animations = doc.animations.filter((x) => x !== a);
+      doc.animations = doc.animations.filter((x2) => x2 !== a);
       for (const sm of doc.stateMachines) for (const st of sm.states) if (st.animation === a.id) st.animation = null;
       if (doc.activeAnimation === a.id) doc.activeAnimation = doc.animations[0]?.id ?? null;
       return { deleted: a.id };
@@ -29569,8 +30308,25 @@ var coreCommands = [
       const lottie = exportLottie(doc, p.animation, warnings);
       return { lottie, warnings: [...new Set(warnings)] };
     }
+  }),
+  defineCommand({
+    id: "export.dotlottie",
+    title: "Export dotLottie",
+    description: "dotLottie v2 (.lottie zip, base64) with every animation, the active one initial; plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter.",
+    params: external_exports.object({}),
+    mutates: false,
+    run: ({ doc }) => {
+      const warnings = [];
+      const zip = exportDotLottie(doc, warnings);
+      return { dotlottie: toBase64(zip), bytes: zip.length, warnings };
+    }
   })
 ];
+function toBase64(bytes) {
+  let s = "";
+  for (let i2 = 0; i2 < bytes.length; i2 += 32768) s += String.fromCharCode(...bytes.subarray(i2, i2 + 32768));
+  return btoa(s);
+}
 
 // ../core/src/svg-import.ts
 var NAME_RE = /[^\s/>=]+/y;
@@ -29599,28 +30355,28 @@ function parseXml(src, warn) {
     if (e < 0) warn(`Unterminated ${what}`);
     return e;
   };
-  let i = 0;
-  while (i < n) {
-    const lt = src.indexOf("<", i);
+  let i2 = 0;
+  while (i2 < n) {
+    const lt = src.indexOf("<", i2);
     if (lt < 0) {
-      top().text += decodeEntities(src.slice(i), ents);
+      top().text += decodeEntities(src.slice(i2), ents);
       break;
     }
-    if (lt > i) top().text += decodeEntities(src.slice(i, lt), ents);
+    if (lt > i2) top().text += decodeEntities(src.slice(i2, lt), ents);
     if (src.startsWith("<!--", lt)) {
       const e = find("-->", lt + 4, "comment");
-      i = e < 0 ? n : e + 3;
+      i2 = e < 0 ? n : e + 3;
       continue;
     }
     if (src.startsWith("<![CDATA[", lt)) {
       const e = find("]]>", lt + 9, "CDATA section");
       top().text += src.slice(lt + 9, e < 0 ? n : e);
-      i = e < 0 ? n : e + 3;
+      i2 = e < 0 ? n : e + 3;
       continue;
     }
     if (src.startsWith("<?", lt)) {
       const e = find("?>", lt + 2, "processing instruction");
-      i = e < 0 ? n : e + 2;
+      i2 = e < 0 ? n : e + 2;
       continue;
     }
     if (src.startsWith("<!", lt)) {
@@ -29639,13 +30395,13 @@ function parseXml(src, warn) {
       }
       if (j2 >= n) warn("Unterminated declaration");
       for (const m of src.slice(lt, j2).matchAll(/<!ENTITY\s+([^\s%]+)\s+(?:"([^"]*)"|'([^']*)')\s*>/g)) ents[m[1]] = m[2] ?? m[3];
-      i = j2 + 1;
+      i2 = j2 + 1;
       continue;
     }
     if (src[lt + 1] === "/") {
       const e = find(">", lt, "closing tag");
       const name = src.slice(lt + 2, e < 0 ? n : e).trim();
-      i = e < 0 ? n : e + 1;
+      i2 = e < 0 ? n : e + 1;
       if (open2.get(name)) {
         let k = stack.length - 1;
         while (stack[k].tag !== name) k--;
@@ -29658,7 +30414,7 @@ function parseXml(src, warn) {
     const nm = NAME_RE.exec(src);
     if (!nm) {
       top().text += "<";
-      i = lt + 1;
+      i2 = lt + 1;
       continue;
     }
     const el = { tag: nm[0], attrs: {}, children: [], text: "", parent: top() };
@@ -29708,7 +30464,7 @@ function parseXml(src, warn) {
       el.attrs[an[0]] = decodeEntities(value, ents);
     }
     if (!ended) warn(`Unterminated tag <${clip(el.tag)}>`);
-    i = j;
+    i2 = j;
     top().children.push(el);
     if (!selfClose) {
       stack.push(el);
@@ -29756,8 +30512,8 @@ function mul(m, n) {
   ];
 }
 var det = (m) => m[0] * m[3] - m[1] * m[2];
-var translate = (x, y) => [1, 0, 0, 1, x, y];
-var apply2 = (m, x, y) => ({ x: m[0] * x + m[2] * y + m[4] || 0, y: m[1] * x + m[3] * y + m[5] || 0 });
+var translate = (x2, y) => [1, 0, 0, 1, x2, y];
+var apply2 = (m, x2, y) => ({ x: m[0] * x2 + m[2] * y + m[4] || 0, y: m[1] * x2 + m[3] * y + m[5] || 0 });
 function cosSin(deg) {
   const r = deg * Math.PI / 180;
   const snap = (v) => Math.abs(v) < 1e-12 ? 0 : Math.abs(Math.abs(v) - 1) < 1e-12 ? Math.sign(v) : v;
@@ -29768,32 +30524,32 @@ function parseTransform(s, warn) {
   const re = /(?<![a-zA-Z])([a-zA-Z]+)\s*\(([^()]*)\)/g;
   for (const t of s.matchAll(re)) {
     const a = parseNumbers(t[2]);
-    let x = null;
+    let x2 = null;
     switch (t[1]) {
       case "matrix":
-        if (a.length === 6) x = [a[0], a[1], a[2], a[3], a[4], a[5]];
+        if (a.length === 6) x2 = [a[0], a[1], a[2], a[3], a[4], a[5]];
         break;
       case "translate":
-        if (a.length >= 1) x = translate(a[0], a[1] ?? 0);
+        if (a.length >= 1) x2 = translate(a[0], a[1] ?? 0);
         break;
       case "scale":
-        if (a.length >= 1) x = [a[0], 0, 0, a[1] ?? a[0], 0, 0];
+        if (a.length >= 1) x2 = [a[0], 0, 0, a[1] ?? a[0], 0, 0];
         break;
       case "rotate":
         if (a.length >= 1) {
           const [c, sn] = cosSin(a[0]);
-          x = [c, sn, -sn, c, 0, 0];
-          if (a.length >= 3) x = mul(translate(a[1], a[2]), mul(x, translate(-a[1], -a[2])));
+          x2 = [c, sn, -sn, c, 0, 0];
+          if (a.length >= 3) x2 = mul(translate(a[1], a[2]), mul(x2, translate(-a[1], -a[2])));
         }
         break;
       case "skewX":
-        if (a.length >= 1) x = [1, 0, Math.tan(a[0] * Math.PI / 180), 1, 0, 0];
+        if (a.length >= 1) x2 = [1, 0, Math.tan(a[0] * Math.PI / 180), 1, 0, 0];
         break;
       case "skewY":
-        if (a.length >= 1) x = [1, Math.tan(a[0] * Math.PI / 180), 0, 1, 0, 0];
+        if (a.length >= 1) x2 = [1, Math.tan(a[0] * Math.PI / 180), 0, 1, 0, 0];
         break;
     }
-    if (x) m = mul(m, x);
+    if (x2) m = mul(m, x2);
     else warn(`Invalid transform "${clip(t[0])}" ignored`);
   }
   return m;
@@ -29813,7 +30569,7 @@ function hexToRgba(h) {
   if (!/^[0-9a-f]+$/.test(h)) return null;
   if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
   if (h.length !== 6 && h.length !== 8) return null;
-  const v = (i) => parseInt(h.slice(i, i + 2), 16);
+  const v = (i2) => parseInt(h.slice(i2, i2 + 2), 16);
   return [v(0), v(2), v(4), h.length === 8 ? v(6) / 255 : 1];
 }
 function parseColor2(input2) {
@@ -29883,12 +30639,12 @@ function parseSelector(s) {
     pending = " ";
     const c = { tag: m[1] && m[1] !== "*" ? m[1].replace(/^.*\|/, "") : null, id: null, classes: [] };
     if (c.tag) spec += 1;
-    for (const x of (m[2] ?? "").matchAll(/([.#])([\w-]+)/g)) {
-      if (x[1] === "#") {
-        c.id = x[2];
+    for (const x2 of (m[2] ?? "").matchAll(/([.#])([\w-]+)/g)) {
+      if (x2[1] === "#") {
+        c.id = x2[2];
         spec += 1e4;
       } else {
-        c.classes.push(x[2]);
+        c.classes.push(x2[2]);
         spec += 100;
       }
     }
@@ -29898,25 +30654,25 @@ function parseSelector(s) {
 }
 function stripCssComments(css) {
   let out = "";
-  let i = 0;
-  for (let a = css.indexOf("/*"); a >= 0; a = css.indexOf("/*", i)) {
+  let i2 = 0;
+  for (let a = css.indexOf("/*"); a >= 0; a = css.indexOf("/*", i2)) {
     const b = css.indexOf("*/", a + 2);
     if (b < 0) break;
-    out += css.slice(i, a);
-    i = b + 2;
+    out += css.slice(i2, a);
+    i2 = b + 2;
   }
-  return out + css.slice(i);
+  return out + css.slice(i2);
 }
 var CSS_MAX_NESTING = 4;
 var CSS_TOO_DEEP = `CSS blocks nested more than ${CSS_MAX_NESTING} deep were ignored`;
 function parseCss(css, rules, warn, depth = 1) {
   css = stripCssComments(css);
   const n = css.length;
-  let i = 0;
-  while (i < n) {
-    const brace = css.indexOf("{", i);
+  let i2 = 0;
+  while (i2 < n) {
+    const brace = css.indexOf("{", i2);
     if (brace < 0) break;
-    let prelude = css.slice(i, brace).trim();
+    let prelude = css.slice(i2, brace).trim();
     while (prelude.startsWith("@")) {
       const semi = prelude.indexOf(";");
       if (semi < 0) break;
@@ -29930,7 +30686,7 @@ function parseCss(css, rules, warn, depth = 1) {
       j++;
     }
     const body = css.slice(brace + 1, open2 ? j : j - 1);
-    i = j;
+    i2 = j;
     if (prelude.startsWith("@")) {
       if (!/^@media\b/i.test(prelude)) continue;
       if (depth >= CSS_MAX_NESTING) warn(CSS_TOO_DEEP);
@@ -29955,7 +30711,7 @@ function matchCompound(st, c, el) {
       spendText(st, el.attrs.class ?? "");
       st.classes.set(el, cls = new Set((el.attrs.class ?? "").split(/\s+/)));
     }
-    for (const x of c.classes) if (!cls.has(x)) return false;
+    for (const x2 of c.classes) if (!cls.has(x2)) return false;
   }
   return true;
 }
@@ -29965,51 +30721,51 @@ function ruleMatches(st, r, el) {
   const self = r.parts.map(() => /* @__PURE__ */ new Map());
   const up = r.parts.map(() => /* @__PURE__ */ new Map());
   const isEl = (p) => !!p && p.tag !== "#document";
-  const at = (i, e) => {
-    let v = self[i].get(e);
+  const at = (i2, e) => {
+    let v = self[i2].get(e);
     if (v === void 0) {
       spend(st, 1);
       const p = e.parent;
-      v = matchCompound(st, r.parts[i], e) && (i === 0 || isEl(p) && (r.combs[i - 1] === ">" ? at(i - 1, p) : within(i - 1, p)));
-      self[i].set(e, v);
+      v = matchCompound(st, r.parts[i2], e) && (i2 === 0 || isEl(p) && (r.combs[i2 - 1] === ">" ? at(i2 - 1, p) : within(i2 - 1, p)));
+      self[i2].set(e, v);
     }
     return v;
   };
-  const within = (i, e) => {
-    let v = up[i].get(e);
+  const within = (i2, e) => {
+    let v = up[i2].get(e);
     if (v === void 0) {
       spend(st, 1);
       const p = e.parent;
-      v = at(i, e) || isEl(p) && within(i, p);
-      up[i].set(e, v);
+      v = at(i2, e) || isEl(p) && within(i2, p);
+      up[i2].set(e, v);
     }
     return v;
   };
   return at(r.parts.length - 1, el);
 }
 var KAPPA2 = 0.5522847498;
-var pt2 = (x, y) => ({ x, y, inX: 0, inY: 0, outX: 0, outY: 0 });
+var pt2 = (x2, y) => ({ x: x2, y, inX: 0, inY: 0, outX: 0, outY: 0 });
 var near = (a, b) => Math.abs(a.x - b.x) <= 1e-9 * Math.max(1, Math.abs(a.x)) && Math.abs(a.y - b.y) <= 1e-9 * Math.max(1, Math.abs(a.y));
 var Builder = class {
   contours = [];
   cur = null;
-  moveTo(x, y) {
-    this.cur = { points: [pt2(x, y)], closed: false };
+  moveTo(x2, y) {
+    this.cur = { points: [pt2(x2, y)], closed: false };
     this.contours.push(this.cur);
   }
   /** Drawing after Z (or without a current subpath) starts a new contour at the current point. */
-  ensure(x, y) {
-    if (!this.cur || this.cur.closed) this.moveTo(x, y);
+  ensure(x2, y) {
+    if (!this.cur || this.cur.closed) this.moveTo(x2, y);
   }
-  lineTo(x, y) {
-    this.cur.points.push(pt2(x, y));
+  lineTo(x2, y) {
+    this.cur.points.push(pt2(x2, y));
   }
-  cubicTo(x1, y1, x2, y2, x, y) {
+  cubicTo(x1, y1, x2, y2, x3, y) {
     const pts = this.cur.points;
     const last = pts[pts.length - 1];
     last.outX = x1 - last.x;
     last.outY = y1 - last.y;
-    pts.push({ x, y, inX: x2 - x, inY: y2 - y, outX: 0, outY: 0 });
+    pts.push({ x: x3, y, inX: x2 - x3, inY: y2 - y, outX: 0, outY: 0 });
   }
   close() {
     const c = this.cur;
@@ -30081,52 +30837,52 @@ var BAD_PATH = { bad: true };
 function parsePath(d, warn) {
   const b = new Builder();
   const n = d.length;
-  let i = 0;
+  let i2 = 0;
   let cmd = "";
   let prev = "";
-  let x = 0;
+  let x2 = 0;
   let y = 0;
   let sx = 0;
   let sy = 0;
   let qx = 0;
   let qy = 0;
   const ws = () => {
-    while (i < n) {
-      const c = d.charCodeAt(i);
-      if (c === 32 || c === 9 || c === 10 || c === 13 || c === 12 || c === 44) i++;
+    while (i2 < n) {
+      const c = d.charCodeAt(i2);
+      if (c === 32 || c === 9 || c === 10 || c === 13 || c === 12 || c === 44) i2++;
       else break;
     }
   };
   const num = () => {
     ws();
-    NUM_Y.lastIndex = i;
+    NUM_Y.lastIndex = i2;
     const m = NUM_Y.exec(d);
     if (!m) throw BAD_PATH;
-    i = NUM_Y.lastIndex;
+    i2 = NUM_Y.lastIndex;
     return parseFloat(m[0]);
   };
   const flag = () => {
     ws();
-    const c = d[i];
+    const c = d[i2];
     if (c !== "0" && c !== "1") throw BAD_PATH;
-    i++;
+    i2++;
     return c === "1";
   };
   try {
     for (; ; ) {
       ws();
-      if (i >= n) break;
-      const c = d[i];
+      if (i2 >= n) break;
+      const c = d[i2];
       if (PATH_CMDS.includes(c)) {
         cmd = c;
-        i++;
+        i2++;
       } else if (!cmd || cmd === "Z" || cmd === "z") throw BAD_PATH;
       if (!prev && cmd !== "M" && cmd !== "m") {
         warn("Path data must begin with a moveto; path ignored");
         break;
       }
       const rel = cmd !== cmd.toUpperCase();
-      const ox = rel ? x : 0;
+      const ox = rel ? x2 : 0;
       const oy = rel ? y : 0;
       const up = cmd.toUpperCase();
       switch (up) {
@@ -30134,7 +30890,7 @@ function parsePath(d, warn) {
           const nx = num() + ox;
           const ny = num() + oy;
           b.moveTo(nx, ny);
-          x = sx = nx;
+          x2 = sx = nx;
           y = sy = ny;
           cmd = rel ? "l" : "L";
           break;
@@ -30142,52 +30898,52 @@ function parsePath(d, warn) {
         case "L": {
           const nx = num() + ox;
           const ny = num() + oy;
-          b.ensure(x, y);
+          b.ensure(x2, y);
           b.lineTo(nx, ny);
-          x = nx;
+          x2 = nx;
           y = ny;
           break;
         }
         case "H": {
           const nx = num() + ox;
-          b.ensure(x, y);
+          b.ensure(x2, y);
           b.lineTo(nx, y);
-          x = nx;
+          x2 = nx;
           break;
         }
         case "V": {
           const ny = num() + oy;
-          b.ensure(x, y);
-          b.lineTo(x, ny);
+          b.ensure(x2, y);
+          b.lineTo(x2, ny);
           y = ny;
           break;
         }
         case "C": {
           const x1 = num() + ox;
           const y1 = num() + oy;
-          const x2 = num() + ox;
+          const x22 = num() + ox;
           const y2 = num() + oy;
           const nx = num() + ox;
           const ny = num() + oy;
-          b.ensure(x, y);
-          b.cubicTo(x1, y1, x2, y2, nx, ny);
-          qx = x2;
+          b.ensure(x2, y);
+          b.cubicTo(x1, y1, x22, y2, nx, ny);
+          qx = x22;
           qy = y2;
-          x = nx;
+          x2 = nx;
           y = ny;
           break;
         }
         case "S": {
-          const x2 = num() + ox;
+          const x22 = num() + ox;
           const y2 = num() + oy;
           const nx = num() + ox;
           const ny = num() + oy;
           const smooth2 = prev === "C" || prev === "S";
-          b.ensure(x, y);
-          b.cubicTo(smooth2 ? 2 * x - qx : x, smooth2 ? 2 * y - qy : y, x2, y2, nx, ny);
-          qx = x2;
+          b.ensure(x2, y);
+          b.cubicTo(smooth2 ? 2 * x2 - qx : x2, smooth2 ? 2 * y - qy : y, x22, y2, nx, ny);
+          qx = x22;
           qy = y2;
-          x = nx;
+          x2 = nx;
           y = ny;
           break;
         }
@@ -30200,16 +30956,16 @@ function parsePath(d, warn) {
             y1 = num() + oy;
           } else {
             const smooth2 = prev === "Q" || prev === "T";
-            x1 = smooth2 ? 2 * x - qx : x;
+            x1 = smooth2 ? 2 * x2 - qx : x2;
             y1 = smooth2 ? 2 * y - qy : y;
           }
           const nx = num() + ox;
           const ny = num() + oy;
-          b.ensure(x, y);
-          b.cubicTo(x + 2 / 3 * (x1 - x), y + 2 / 3 * (y1 - y), nx + 2 / 3 * (x1 - nx), ny + 2 / 3 * (y1 - ny), nx, ny);
+          b.ensure(x2, y);
+          b.cubicTo(x2 + 2 / 3 * (x1 - x2), y + 2 / 3 * (y1 - y), nx + 2 / 3 * (x1 - nx), ny + 2 / 3 * (y1 - ny), nx, ny);
           qx = x1;
           qy = y1;
-          x = nx;
+          x2 = nx;
           y = ny;
           break;
         }
@@ -30221,15 +30977,15 @@ function parsePath(d, warn) {
           const fs = flag();
           const nx = num() + ox;
           const ny = num() + oy;
-          b.ensure(x, y);
-          arcTo(b, x, y, rx, ry, rot, fa, fs, nx, ny);
-          x = nx;
+          b.ensure(x2, y);
+          arcTo(b, x2, y, rx, ry, rot, fa, fs, nx, ny);
+          x2 = nx;
           y = ny;
           break;
         }
         case "Z":
           b.close();
-          x = sx;
+          x2 = sx;
           y = sy;
           break;
       }
@@ -30257,22 +31013,22 @@ function mergeCoincident(pts) {
   }
   return out;
 }
-function rectContour2(x, y, w, h, rx, ry) {
-  if (rx <= 0 || ry <= 0) return { points: [pt2(x, y), pt2(x + w, y), pt2(x + w, y + h), pt2(x, y + h)], closed: true };
+function rectContour2(x2, y, w, h, rx, ry) {
+  if (rx <= 0 || ry <= 0) return { points: [pt2(x2, y), pt2(x2 + w, y), pt2(x2 + w, y + h), pt2(x2, y + h)], closed: true };
   const kx = rx * KAPPA2;
   const ky = ry * KAPPA2;
   const p = (px, py, inX, inY, outX, outY) => ({ x: px, y: py, inX, inY, outX, outY });
   return {
     closed: true,
     points: mergeCoincident([
-      p(x + rx, y, -kx, 0, 0, 0),
-      p(x + w - rx, y, 0, 0, kx, 0),
-      p(x + w, y + ry, 0, -ky, 0, 0),
-      p(x + w, y + h - ry, 0, 0, 0, ky),
-      p(x + w - rx, y + h, kx, 0, 0, 0),
-      p(x + rx, y + h, 0, 0, -kx, 0),
-      p(x, y + h - ry, 0, ky, 0, 0),
-      p(x, y + ry, 0, 0, 0, -ky)
+      p(x2 + rx, y, -kx, 0, 0, 0),
+      p(x2 + w - rx, y, 0, 0, kx, 0),
+      p(x2 + w, y + ry, 0, -ky, 0, 0),
+      p(x2 + w, y + h - ry, 0, 0, 0, ky),
+      p(x2 + w - rx, y + h, kx, 0, 0, 0),
+      p(x2 + rx, y + h, 0, 0, -kx, 0),
+      p(x2, y + h - ry, 0, ky, 0, 0),
+      p(x2, y + ry, 0, 0, 0, -ky)
     ])
   };
 }
@@ -30310,10 +31066,10 @@ function bounds(cs) {
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-  const add = (x, y) => {
-    x0 = Math.min(x0, x);
+  const add = (x2, y) => {
+    x0 = Math.min(x0, x2);
     y0 = Math.min(y0, y);
-    x1 = Math.max(x1, x);
+    x1 = Math.max(x1, x2);
     y1 = Math.max(y1, y);
   };
   const at = (p, t) => {
@@ -30324,9 +31080,9 @@ function bounds(cs) {
     const p = c.points;
     for (const q of p) add(q.x, q.y);
     const segs = c.closed ? p.length : p.length - 1;
-    for (let i = 0; i < segs; i++) {
-      const a = p[i];
-      const b = p[(i + 1) % p.length];
+    for (let i2 = 0; i2 < segs; i2++) {
+      const a = p[i2];
+      const b = p[(i2 + 1) % p.length];
       const xs = [a.x, a.x + a.outX, b.x + b.inX, b.x];
       const ys = [a.y, a.y + a.outY, b.y + b.inY, b.y];
       for (const t of [...cubicExtrema(xs[0], xs[1], xs[2], xs[3]), ...cubicExtrema(ys[0], ys[1], ys[2], ys[3])]) add(at(xs, t), at(ys, t));
@@ -30629,7 +31385,7 @@ function shapeContours(st, el, tag) {
       const v = parseNumbers(a.points ?? "");
       if (v.length % 2) st.warn(`<${tag}> has an odd number of coordinates; the last one was ignored`);
       const pts = [];
-      for (let i = 0; i + 1 < v.length; i += 2) pts.push(pt2(v[i], v[i + 1]));
+      for (let i2 = 0; i2 + 1 < v.length; i2 += 2) pts.push(pt2(v[i2], v[i2 + 1]));
       const closed2 = tag === "polygon";
       if (closed2 && pts.length > 2 && near(pts[0], pts[pts.length - 1])) pts.pop();
       return pts.length > 1 ? [{ points: pts, closed: closed2 }] : [];
@@ -30957,9 +31713,9 @@ var editCommands = [
     params: external_exports.object({ ids: external_exports.array(Id2).min(1), align: external_exports.enum(["left", "center", "right", "top", "middle", "bottom"]), to: external_exports.enum(["selection", "artboard"]).optional() }),
     mutates: true,
     run: ({ doc }, p) => {
-      const items = p.ids.map((id) => ({ n: getNode(doc, id), b: nodeBounds(doc, id) })).filter((x) => x.b);
+      const items = p.ids.map((id) => ({ n: getNode(doc, id), b: nodeBounds(doc, id) })).filter((x2) => x2.b);
       const to = p.to ?? (items.length > 1 ? "selection" : "artboard");
-      const t = to === "artboard" ? { x: 0, y: 0, width: doc.width, height: doc.height } : union2(items.map((i) => i.b));
+      const t = to === "artboard" ? { x: 0, y: 0, width: doc.width, height: doc.height } : union2(items.map((i2) => i2.b));
       for (const { n, b } of items) {
         const dx = p.align === "left" ? t.x - b.x : p.align === "right" ? t.x + t.width - b.x - b.width : p.align === "center" ? t.x + t.width / 2 - b.x - b.width / 2 : 0;
         const dy = p.align === "top" ? t.y - b.y : p.align === "bottom" ? t.y + t.height - b.y - b.height : p.align === "middle" ? t.y + t.height / 2 - b.y - b.height / 2 : 0;
@@ -30976,11 +31732,11 @@ var editCommands = [
     mutates: true,
     run: ({ doc }, p) => {
       const h = p.axis === "horizontal";
-      const items = p.ids.map((id) => ({ n: getNode(doc, id), b: nodeBounds(doc, id) })).filter((x) => x.b);
+      const items = p.ids.map((id) => ({ n: getNode(doc, id), b: nodeBounds(doc, id) })).filter((x2) => x2.b);
       items.sort((a, b) => h ? a.b.x - b.b.x : a.b.y - b.b.y);
       const first = items[0].b, last = items[items.length - 1].b;
       const span = h ? last.x + last.width - first.x : last.y + last.height - first.y;
-      const total = items.reduce((s, i) => s + (h ? i.b.width : i.b.height), 0);
+      const total = items.reduce((s, i2) => s + (h ? i2.b.width : i2.b.height), 0);
       const gap = (span - total) / (items.length - 1);
       let cur = h ? first.x : first.y;
       for (const { n, b } of items) {
@@ -31081,7 +31837,7 @@ var editCommands = [
         if (getProp(n, prop2) === void 0) throw new Error(`Preset "${p.preset}" needs "${prop2}", which a ${n.type} node does not have`);
         for (const [f, v, e] of frames) setKey(doc, p.animation, n.id, prop2, t0 + f * d, v, e ?? "easeInOut");
       };
-      const { x, y, rotation: r, scaleX: sx, scaleY: sy } = n.transform;
+      const { x: x2, y, rotation: r, scaleX: sx, scaleY: sy } = n.transform;
       const o = n.opacity;
       const dist = p.distance;
       switch (p.preset) {
@@ -31107,7 +31863,7 @@ var editCommands = [
           const s = dist ?? 240;
           const horiz = p.preset === "slideInLeft" || p.preset === "slideInRight";
           const sign = p.preset === "slideInLeft" || p.preset === "slideInUp" ? -1 : 1;
-          k(horiz ? "transform.x" : "transform.y", [[0, (horiz ? x : y) + sign * s, "easeOut"], [1, horiz ? x : y]]);
+          k(horiz ? "transform.x" : "transform.y", [[0, (horiz ? x2 : y) + sign * s, "easeOut"], [1, horiz ? x2 : y]]);
           k("opacity", [[0, 0, "easeOut"], [0.6, o]]);
           break;
         }
@@ -31128,7 +31884,7 @@ var editCommands = [
           break;
         case "shake": {
           const s = dist ?? 14;
-          k("transform.x", [[0, x], [0.15, x + s], [0.3, x - s], [0.45, x + s * 0.7], [0.6, x - s * 0.7], [0.8, x + s * 0.3], [1, x]]);
+          k("transform.x", [[0, x2], [0.15, x2 + s], [0.3, x2 - s], [0.45, x2 + s * 0.7], [0.6, x2 - s * 0.7], [0.8, x2 + s * 0.3], [1, x2]]);
           break;
         }
         case "spin":
@@ -31182,7 +31938,7 @@ var editCommands = [
       }
       if (p.style) applyPatch(g, p.style);
       insertNode(doc, g, p.parent ?? null, p.index);
-      svgToNodes(doc, res.nodes, g.id, (x, y) => ({ x: ox + (x - vx) * scale, y: oy + (y - vy) * scale }), scale);
+      svgToNodes(doc, res.nodes, g.id, (x2, y) => ({ x: ox + (x2 - vx) * scale, y: oy + (y - vy) * scale }), scale);
       editor.state.selection = [g.id];
       return { id: g.id, nodes: Object.keys(doc.nodes).length, warnings: res.warnings };
     }
@@ -31226,8 +31982,8 @@ var Abort = class extends Error {
 };
 var hasLongValue = (decls, lim) => Object.values(decls).some((v) => v.length > lim.maxAttrLength);
 function hasDigitRun(s, max) {
-  for (let i = 0, run = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
+  for (let i2 = 0, run = 0; i2 < s.length; i2++) {
+    const c = s.charCodeAt(i2);
     run = c >= 48 && c <= 57 ? run + 1 : 0;
     if (run > max) return true;
   }
@@ -31238,28 +31994,28 @@ function vetSvg(src, limits = {}) {
   const lim = { ...SVG_VET_LIMITS, ...limits };
   const stats = { bytes: new TextEncoder().encode(src).length, elements: 0, depth: 0, paths: 0, points: 0 };
   const errors = /* @__PURE__ */ new Set();
-  const err = (m) => errors.add(m);
+  const err2 = (m) => errors.add(m);
   const done = () => {
     const all = [...errors];
     return { ok: all.length === 0, errors: all.length > MAX_ERRORS ? [...all.slice(0, MAX_ERRORS), `... and ${all.length - MAX_ERRORS} more`] : all, stats };
   };
-  if (stats.bytes > lim.maxBytes) err(`size: ${stats.bytes} bytes exceeds ${lim.maxBytes}`);
-  else if (/<!DOCTYPE|<!ENTITY/i.test(src)) err("dtd: DOCTYPE/ENTITY declarations are not allowed");
-  else if (/<\?xml-stylesheet/i.test(src)) err("external: <?xml-stylesheet?> is not allowed");
-  else if (hasDigitRun(src, lim.maxDigitRun)) err(`number: a run of more than ${lim.maxDigitRun} digits`);
+  if (stats.bytes > lim.maxBytes) err2(`size: ${stats.bytes} bytes exceeds ${lim.maxBytes}`);
+  else if (/<!DOCTYPE|<!ENTITY/i.test(src)) err2("dtd: DOCTYPE/ENTITY declarations are not allowed");
+  else if (/<\?xml-stylesheet/i.test(src)) err2("external: <?xml-stylesheet?> is not allowed");
+  else if (hasDigitRun(src, lim.maxDigitRun)) err2(`number: a run of more than ${lim.maxDigitRun} digits`);
   if (errors.size) return done();
   try {
-    vetTree(src, lim, stats, err, errors);
+    vetTree(src, lim, stats, err2, errors);
   } catch (e) {
-    err(`internal: vetting failed: ${e instanceof Error ? e.message : String(e)}`);
+    err2(`internal: vetting failed: ${e instanceof Error ? e.message : String(e)}`);
   }
   return done();
 }
-function vetTree(src, lim, stats, err, errors) {
-  const doc = parseXml(src, (m) => err(`xml: ${m}`));
+function vetTree(src, lim, stats, err2, errors) {
+  const doc = parseXml(src, (m) => err2(`xml: ${m}`));
   const roots = doc.children;
-  if (roots.length !== 1 || lowerLocal(roots[0].tag) !== "svg") err(`xml: expected one <svg> root element, found ${roots.map((r) => `<${r.tag}>`).join(", ") || "none"}`);
-  if (doc.text.trim()) err("xml: text outside the root element");
+  if (roots.length !== 1 || lowerLocal(roots[0].tag) !== "svg") err2(`xml: expected one <svg> root element, found ${roots.map((r) => `<${r.tag}>`).join(", ") || "none"}`);
+  if (doc.text.trim()) err2("xml: text outside the root element");
   const [, , vw, vh] = roots.length ? rootViewport(roots[0], () => {
   }).viewBox : [0, 0, 300, 150];
   const ids = /* @__PURE__ */ new Map();
@@ -31273,60 +32029,60 @@ function vetTree(src, lim, stats, err, errors) {
     const decl = Object.entries(el.attrs).filter(([k]) => k.startsWith("xmlns:"));
     const ns = decl.length ? { ...parentNs, ...Object.fromEntries(decl.map(([k, v]) => [k.slice(6), v])) } : parentNs;
     const prefix = el.tag.includes(":") ? el.tag.slice(0, el.tag.indexOf(":")) : "";
-    if (prefix && prefix !== "svg" && SVG_NS.has(ns[prefix] ?? "")) err(`namespace: ${at} binds prefix "${prefix}" to the SVG/XHTML namespace`);
-    if (el.text.trim() && el.children.length) err(`xml: ${at} mixes text and element content`);
+    if (prefix && prefix !== "svg" && SVG_NS.has(ns[prefix] ?? "")) err2(`namespace: ${at} binds prefix "${prefix}" to the SVG/XHTML namespace`);
+    if (el.text.trim() && el.children.length) err2(`xml: ${at} mixes text and element content`);
     if (el.attrs.id && !ids.has(el.attrs.id)) ids.set(el.attrs.id, el);
-    if (ACTIVE.has(tag)) err(`active: ${at} is not allowed`);
-    if (RASTER.has(tag)) err(`raster: ${at} embeds a raster image`);
-    if (UNSUPPORTED.has(tag) || tag === "svg" && el.parent !== doc) err(`unsupported: ${at} is not allowed`);
+    if (ACTIVE.has(tag)) err2(`active: ${at} is not allowed`);
+    if (RASTER.has(tag)) err2(`raster: ${at} embeds a raster image`);
+    if (UNSUPPORTED.has(tag) || tag === "svg" && el.parent !== doc) err2(`unsupported: ${at} is not allowed`);
     if (tag === "style") {
-      checkCss(el.text, at, lim, err, true);
-      parseCss(el.text, cssRules, (m2) => m2 === CSS_TOO_DEEP && err(`css: ${at}: ${m2}`));
+      checkCss(el.text, at, lim, err2, true);
+      parseCss(el.text, cssRules, (m2) => m2 === CSS_TOO_DEEP && err2(`css: ${at}: ${m2}`));
     }
-    if (/gradient$/.test(tag) && el.children.filter((c) => lowerLocal(c.tag) === "stop").length > lim.maxGradientStops) err(`elements: ${at} has more than ${lim.maxGradientStops} stops`);
+    if (/gradient$/.test(tag) && el.children.filter((c) => lowerLocal(c.tag) === "stop").length > lim.maxGradientStops) err2(`elements: ${at} has more than ${lim.maxGradientStops} stops`);
     for (const [name, value] of Object.entries(el.attrs)) {
-      if (value.length > lim.maxAttrLength && !LONG_ATTRS.has(lowerLocal(name))) err(`size: ${at} ${name} is longer than ${lim.maxAttrLength} characters`);
-      if (lowerLocal(name) === "style" && hasLongValue(parseDecls(value), lim)) err(`size: ${at} style has a declaration value longer than ${lim.maxAttrLength} characters`);
-      checkAttr(name, value, at, lim, err);
+      if (value.length > lim.maxAttrLength && !LONG_ATTRS.has(lowerLocal(name))) err2(`size: ${at} ${name} is longer than ${lim.maxAttrLength} characters`);
+      if (lowerLocal(name) === "style" && hasLongValue(parseDecls(value), lim)) err2(`size: ${at} style has a declaration value longer than ${lim.maxAttrLength} characters`);
+      checkAttr(name, value, at, lim, err2);
     }
-    let m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
+    let m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err2(`transform: ${at}: ${t}`)) : null;
     if (tag === "use") m = mul(m ?? IDENTITY3, [1, 0, 0, 1, parseLength(el.attrs.x, vw) ?? 0, parseLength(el.attrs.y, vh) ?? 0]);
     const bytes = Object.entries(el.attrs).reduce((n, [k, v]) => n + k.length + v.length, el.text.length);
-    info.set(el, { at, tag, m, bytes, shape: shapeOf(el, tag, vw, vh, (t) => err(`path: ${at}: ${t}`)) });
-    for (let i = el.children.length - 1; i >= 0; i--) stack.push({ el: el.children[i], ns });
+    info.set(el, { at, tag, m, bytes, shape: shapeOf(el, tag, vw, vh, (t) => err2(`path: ${at}: ${t}`)) });
+    for (let i2 = el.children.length - 1; i2 >= 0; i2--) stack.push({ el: el.children[i2], ns });
   }
-  if (cssRules.some((r) => hasLongValue(r.decls, lim))) err(`size: a CSS declaration value is longer than ${lim.maxAttrLength} characters`);
+  if (cssRules.some((r) => hasLongValue(r.decls, lim))) err2(`size: a CSS declaration value is longer than ${lim.maxAttrLength} characters`);
   const selectors = cssRules.reduce((n, r) => n + r.parts.length, 0);
-  if (selectors > lim.maxCssSelectors) err(`css: ${selectors} compound selectors exceed ${lim.maxCssSelectors}`);
+  if (selectors > lim.maxCssSelectors) err2(`css: ${selectors} compound selectors exceed ${lim.maxCssSelectors}`);
   const simple = (c) => (c.tag ? 1 : 0) + (c.id ? 1 : 0) + c.classes.length;
-  if (cssRules.some((r) => r.parts.some((c) => simple(c) > lim.maxSimpleSelectors))) err(`css: a compound selector has more than ${lim.maxSimpleSelectors} simple selectors`);
+  if (cssRules.some((r) => r.parts.some((c) => simple(c) > lim.maxSimpleSelectors))) err2(`css: a compound selector has more than ${lim.maxSimpleSelectors} simple selectors`);
   try {
-    for (const r of roots) walkRendered(r, info, ids, lim, stats, err);
+    for (const r of roots) walkRendered(r, info, ids, lim, stats, err2);
   } catch (e) {
     if (!(e instanceof Abort)) throw e;
-    err(e.message);
+    err2(e.message);
   }
-  if (!errors.size) checkImported(src, lim, err);
+  if (!errors.size) checkImported(src, lim, err2);
 }
-function checkImported(src, lim, err) {
+function checkImported(src, lim, err2) {
   let res;
   try {
     res = parseSvg(src, { maxWork: lim.maxImportWork });
   } catch (e) {
-    err(e instanceof SvgWorkLimitError ? `work: ${e.message}` : `import: the importer failed: ${e instanceof Error ? e.message : String(e)}`);
+    err2(e instanceof SvgWorkLimitError ? `work: ${e.message}` : `import: the importer failed: ${e instanceof Error ? e.message : String(e)}`);
     return;
   }
   const [vx, vy, vw] = res.viewBox;
   const k = res.width / vw;
   const ok = (v) => Math.abs(v) <= lim.maxAbsCoord;
-  const pt3 = (x, y) => ok((x - vx) * k) && ok((y - vy) * k);
+  const pt3 = (x2, y) => ok((x2 - vx) * k) && ok((y - vy) * k);
   const paintOk = (p) => p.type === "linear" ? pt3(p.from.x, p.from.y) && pt3(p.to.x, p.to.y) : p.type === "radial" ? pt3(p.center.x, p.center.y) && ok(p.radius * k) : true;
   const visit2 = (n) => {
     if (n.kind === "group") return n.children.forEach(visit2);
     const inside = n.contours.every((c) => c.points.every((p) => pt3(p.x, p.y) && pt3(p.x + p.inX, p.y + p.inY) && pt3(p.x + p.outX, p.y + p.outY))) && paintOk(n.fill) && (!n.stroke || ok(n.stroke.width * k) && paintOk(n.stroke.paint));
-    if (!inside) err(`number: imported "${n.name.slice(0, 40)}" has a coordinate, stroke width or gradient outside \xB1${lim.maxAbsCoord}`);
+    if (!inside) err2(`number: imported "${n.name.slice(0, 40)}" has a coordinate, stroke width or gradient outside \xB1${lim.maxAbsCoord}`);
   };
-  if (!(ok(res.width) && ok(res.height))) err(`number: viewport ${res.width} x ${res.height} is outside \xB1${lim.maxAbsCoord}`);
+  if (!(ok(res.width) && ok(res.height))) err2(`number: viewport ${res.width} x ${res.height} is outside \xB1${lim.maxAbsCoord}`);
   res.nodes.forEach(visit2);
 }
 function shapeOf(el, tag, vw, vh, warn) {
@@ -31335,7 +32091,7 @@ function shapeOf(el, tag, vw, vh, warn) {
   const handles = anchors.flatMap((p) => [{ x: p.x + p.inX, y: p.y + p.inY }, { x: p.x + p.outX, y: p.y + p.outY }]);
   return { count: anchors.length, pts: [...anchors, ...handles] };
 }
-function walkRendered(root, info, ids, lim, stats, err) {
+function walkRendered(root, info, ids, lim, stats, err2) {
   const using = /* @__PURE__ */ new Set();
   let bytes = 0;
   const visit2 = (el, depth, parent) => {
@@ -31345,13 +32101,13 @@ function walkRendered(root, info, ids, lim, stats, err) {
     const { at, tag, m: own2, shape: shape3, bytes: size } = info.get(el);
     if ((bytes += size) > lim.maxExpandedBytes) throw new Abort(`size: more than ${lim.maxExpandedBytes} attribute bytes, counting <use> expansion`);
     const m = own2 ? mul(parent, own2) : parent;
-    if (m !== parent) checkMatrix(m, at, lim, err);
+    if (m !== parent) checkMatrix(m, at, lim, err2);
     if (shape3) {
       if (++stats.paths > lim.maxPaths) throw new Abort(`paths: more than ${lim.maxPaths}, counting <use> expansion`);
       stats.points += shape3.count;
       if (stats.points > lim.maxPoints) throw new Abort(`points: more than ${lim.maxPoints}, counting <use> expansion`);
       const outside = (p) => !(Math.abs(m[0] * p.x + m[2] * p.y + m[4]) <= lim.maxAbsCoord && Math.abs(m[1] * p.x + m[3] * p.y + m[5]) <= lim.maxAbsCoord);
-      if (shape3.pts.some(outside)) err(`number: ${at} reaches a point outside \xB1${lim.maxAbsCoord}`);
+      if (shape3.pts.some(outside)) err2(`number: ${at} reaches a point outside \xB1${lim.maxAbsCoord}`);
     }
     for (const c of el.children) visit2(c, depth + 1, m);
     const href = (el.attrs.href ?? el.attrs["xlink:href"] ?? "").trim();
@@ -31364,46 +32120,46 @@ function walkRendered(root, info, ids, lim, stats, err) {
   };
   visit2(root, 1, IDENTITY3);
 }
-function checkAttr(name, value, at, lim, err) {
+function checkAttr(name, value, at, lim, err2) {
   const local = lowerLocal(name);
   const where = `${at} ${name}`;
-  if (local.startsWith("on")) err(`active: ${at} has event handler ${name}`);
-  if (/^\s*javascript:/i.test(value)) err(`active: ${where} is a javascript: URL`);
-  else if ((local === "href" || local === "src") && !value.trim().startsWith("#")) err(`external: ${where}="${value.slice(0, 60)}" is not a local #fragment`);
-  if (local === "stroke-dasharray") checkDash(value, where, lim, err);
+  if (local.startsWith("on")) err2(`active: ${at} has event handler ${name}`);
+  if (/^\s*javascript:/i.test(value)) err2(`active: ${where} is a javascript: URL`);
+  else if ((local === "href" || local === "src") && !value.trim().startsWith("#")) err2(`external: ${where}="${value.slice(0, 60)}" is not a local #fragment`);
+  if (local === "stroke-dasharray") checkDash(value, where, lim, err2);
   if ((local === "transform" || local === "gradienttransform") && (value.match(/(?<![a-z])[a-z]+\s*\(/gi)?.length ?? 0) > lim.maxTransformOps) {
-    err(`transform: ${where} has more than ${lim.maxTransformOps} operations`);
+    err2(`transform: ${where} has more than ${lim.maxTransformOps} operations`);
   }
-  checkCss(value, where, lim, err, !NO_NUMBERS.has(local));
+  checkCss(value, where, lim, err2, !NO_NUMBERS.has(local));
 }
-function checkCss(s, where, lim, err, numbers) {
-  if (s.includes("\\")) err(`css: ${where} contains a backslash escape`);
+function checkCss(s, where, lim, err2, numbers) {
+  if (s.includes("\\")) err2(`css: ${where} contains a backslash escape`);
   const banned = CSS_BANNED.exec(s);
-  if (banned) err(`external: ${where} uses CSS ${banned[0]}`);
-  if (/\)\s*url\(/i.test(stripCssComments(s))) err(`css: ${where} chains url() fallbacks`);
+  if (banned) err2(`external: ${where} uses CSS ${banned[0]}`);
+  if (/\)\s*url\(/i.test(stripCssComments(s))) err2(`css: ${where} chains url() fallbacks`);
   for (const m of s.matchAll(URL_START)) {
     LOCAL_URL.lastIndex = m.index;
-    if (!LOCAL_URL.test(s)) err(`external: ${where} ${s.slice(m.index, m.index + 60)} is not url(#fragment)`);
+    if (!LOCAL_URL.test(s)) err2(`external: ${where} ${s.slice(m.index, m.index + 60)} is not url(#fragment)`);
   }
-  for (const m of s.matchAll(DASH_CSS)) checkDash(m[1], where, lim, err);
+  for (const m of s.matchAll(DASH_CSS)) checkDash(m[1], where, lim, err2);
   if (!numbers) return;
   const t = s.replace(/#[\w-]+|(?<!\d)\.[A-Za-z_][\w-]*/g, "");
-  if (/\b(nan|inf|infinity)\b/i.test(t)) err(`number: ${where} contains a non-finite value`);
+  if (/\b(nan|inf|infinity)\b/i.test(t)) err2(`number: ${where} contains a non-finite value`);
   for (const m of t.matchAll(NUM_G2)) {
     if (!(Math.abs(Number(m[0])) <= lim.maxAbsCoord)) {
-      err(`number: ${where} value ${m[0]} is outside \xB1${lim.maxAbsCoord}`);
+      err2(`number: ${where} value ${m[0]} is outside \xB1${lim.maxAbsCoord}`);
       break;
     }
   }
 }
-function checkDash(value, where, lim, err) {
-  if ((value.match(NUM_G2) ?? []).map(Number).some((n) => n !== 0 && !(Math.abs(n) >= lim.minDash))) err(`number: ${where} has a dash shorter than ${lim.minDash}`);
+function checkDash(value, where, lim, err2) {
+  if ((value.match(NUM_G2) ?? []).map(Number).some((n) => n !== 0 && !(Math.abs(n) >= lim.minDash))) err2(`number: ${where} has a dash shorter than ${lim.minDash}`);
 }
-function checkMatrix(m, at, lim, err) {
+function checkMatrix(m, at, lim, err2) {
   const scale = Math.max(Math.abs(m[0]), Math.abs(m[1]), Math.abs(m[2]), Math.abs(m[3]));
   const area = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
   if (!(scale <= lim.maxScale && area >= 1 / lim.maxScale && Math.abs(m[4]) <= lim.maxAbsCoord && Math.abs(m[5]) <= lim.maxAbsCoord)) {
-    err(`transform: ${at} accumulated transform exceeds scale ${lim.maxScale} or offset \xB1${lim.maxAbsCoord}`);
+    err2(`transform: ${at} accumulated transform exceeds scale ${lim.maxScale} or offset \xB1${lim.maxAbsCoord}`);
   }
 }
 
@@ -31479,7 +32235,7 @@ var StateMachineRuntime = class {
   constructor(doc, ref) {
     this.doc = doc;
     this.sm = findStateMachine(doc, ref);
-    for (const i of this.sm.inputs) this.inputs.set(i.name, i.type === "trigger" ? false : i.value);
+    for (const i2 of this.sm.inputs) this.inputs.set(i2.name, i2.type === "trigger" ? false : i2.value);
     const first = this.sm.states.find((s) => s.id === this.sm.initial) ?? this.sm.states[0];
     if (!first) throw new Error(`State machine "${this.sm.name}" has no states`);
     this.current = { state: first, time: 0 };
@@ -31497,8 +32253,8 @@ var StateMachineRuntime = class {
   /** Names of states entered, oldest first (for agents and tests). */
   history = [];
   input(name) {
-    const def = this.sm.inputs.find((i) => i.name === name);
-    if (!def) throw new Error(`Unknown input "${name}" (inputs: ${this.sm.inputs.map((i) => i.name).join(", ") || "none"})`);
+    const def = this.sm.inputs.find((i2) => i2.name === name);
+    if (!def) throw new Error(`Unknown input "${name}" (inputs: ${this.sm.inputs.map((i2) => i2.name).join(", ") || "none"})`);
     return def;
   }
   setInput(name, value) {
@@ -31552,7 +32308,7 @@ var StateMachineRuntime = class {
   }
   /** Take every transition that is ready now (bounded to avoid cycles), then consume triggers. */
   settle() {
-    for (let i = 0; i < 8; i++) {
+    for (let i2 = 0; i2 < 8; i2++) {
       const t = this.pick();
       if (!t) break;
       const to = this.sm.states.find((s) => s.id === t.to);
@@ -31628,7 +32384,7 @@ var StateMachineRuntime = class {
     for (const l of this.sm.listeners) {
       if (l.event !== event || !chain.has(l.nodeId)) continue;
       hit = true;
-      const def = this.sm.inputs.find((i) => i.name === l.input);
+      const def = this.sm.inputs.find((i2) => i2.name === l.input);
       if (!def) continue;
       if (l.action === "fire" || def.type === "trigger") this.fired.add(l.input);
       else if (l.action === "toggle") this.inputs.set(l.input, !this.inputs.get(l.input));
@@ -31665,7 +32421,7 @@ function summary2(sm) {
   };
 }
 function checkInput(sm, input2) {
-  if (!sm.inputs.some((i) => i.name === input2)) throw new Error(`No input "${input2}" (inputs: ${sm.inputs.map((i) => i.name).join(", ") || "none"}); run sm.addInput first`);
+  if (!sm.inputs.some((i2) => i2.name === input2)) throw new Error(`No input "${input2}" (inputs: ${sm.inputs.map((i2) => i2.name).join(", ") || "none"}); run sm.addInput first`);
 }
 var smCommands = [
   defineCommand({
@@ -31697,7 +32453,7 @@ var smCommands = [
     mutates: true,
     run: ({ doc }, p) => {
       const sm = findStateMachine(doc, p.sm);
-      if (sm.inputs.some((i) => i.name === p.name)) throw new Error(`Input "${p.name}" already exists`);
+      if (sm.inputs.some((i2) => i2.name === p.name)) throw new Error(`Input "${p.name}" already exists`);
       sm.inputs.push({ name: p.name, type: p.type, value: p.type === "trigger" ? false : p.type === "bool" ? Boolean(p.value ?? false) : Number(p.value ?? 0) });
       return summary2(sm);
     }
@@ -31729,7 +32485,7 @@ var smCommands = [
       const to = findState(sm, p.to).id;
       for (const c of p.conditions) {
         checkInput(sm, c.input);
-        const def = sm.inputs.find((i) => i.name === c.input);
+        const def = sm.inputs.find((i2) => i2.name === c.input);
         if (def.type === "trigger" !== (c.op === "fired")) throw new Error(def.type === "trigger" ? `"${c.input}" is a trigger: use op "fired"` : `op "fired" only works with trigger inputs`);
       }
       if (!p.conditions.length && p.exitTime === null) throw new Error("Give the transition conditions, an exitTime, or both");
@@ -31748,7 +32504,7 @@ var smCommands = [
       const sm = findStateMachine(doc, p.sm);
       getNode(doc, p.nodeId);
       checkInput(sm, p.input);
-      const def = sm.inputs.find((i) => i.name === p.input);
+      const def = sm.inputs.find((i2) => i2.name === p.input);
       const action = p.action ?? (def.type === "trigger" ? "fire" : def.type === "bool" ? "toggle" : "set");
       if (action === "set" && p.value === void 0) throw new Error('action "set" needs a value');
       const l = { id: nextId(doc, "l"), nodeId: p.nodeId, event: p.event, input: p.input, action, value: p.value };
@@ -31792,7 +32548,7 @@ var smCommands = [
     run: ({ doc }, p) => {
       const sm = findStateMachine(doc, p.sm);
       if (p.kind === "input") {
-        sm.inputs = sm.inputs.filter((i) => i.name !== p.ref);
+        sm.inputs = sm.inputs.filter((i2) => i2.name !== p.ref);
         sm.listeners = sm.listeners.filter((l) => l.input !== p.ref);
         for (const t of sm.transitions) t.conditions = t.conditions.filter((c) => c.input !== p.ref);
       } else if (p.kind === "state") {
@@ -31865,7 +32621,7 @@ function moveIntoCamera(doc, cam, time3) {
   const above = doc.root.slice(at + 1);
   if (!below.length && !above.length) return [];
   const camWorld = worldMatrix(evaluate(doc, time3), cam.id);
-  const exact = camWorld.every((v, i) => v === IDENTITY[i]);
+  const exact = camWorld.every((v, i2) => v === IDENTITY[i2]);
   if (!exact) refuseUnplaceable(doc, cam, [...below, ...above], camWorld);
   const move = (id, index) => {
     const node2 = getNode(doc, id);
@@ -31881,7 +32637,7 @@ function moveIntoCamera(doc, cam, time3) {
       keepWorld(doc, node2, world, camWorld);
     }
   };
-  below.forEach((id, i) => move(id, i));
+  below.forEach((id, i2) => move(id, i2));
   above.forEach((id) => move(id, cam.children.length));
   return [...below, ...above];
 }
@@ -31946,7 +32702,7 @@ function fillClasses(mode) {
   const m = INK_MODES[mode];
   return [...m.neutral ? ["neutral"] : [], ...m.accent ? ["accent"] : []];
 }
-var paintIssueKey = (i) => `${i.kind}|${i.nodeId ?? ""}|${i.role}|${i.paint}`;
+var paintIssueKey = (i2) => `${i2.kind}|${i2.nodeId ?? ""}|${i2.role}|${i2.paint}`;
 var DEFAULT_FILL = "#ff3b2e";
 var MAX_GRID_FRAMES = 600;
 var GEOMETRY = /* @__PURE__ */ new Set(["width", "height", "cornerRadius", "radius", "innerRadius", "sides", "points", "trimStart", "trimEnd", "trimOffset", "fontSize"]);
@@ -31963,12 +32719,12 @@ function paintSampleTimes(doc) {
   const times = doc.animations.flatMap((a) => {
     const tracks = a.tracks.filter((t) => paintTrack(t.prop));
     if (!tracks.length) return [{ anim: a.id, t: 0 }];
-    const keys = [.../* @__PURE__ */ new Set([0, ...tracks.flatMap((t) => t.keys.map((k) => k.time))])].sort((x, y) => x - y);
+    const keys = [.../* @__PURE__ */ new Set([0, ...tracks.flatMap((t) => t.keys.map((k) => k.time))])].sort((x2, y) => x2 - y);
     const count = doc.fps > 0 ? Math.floor(a.duration * doc.fps) + 1 : 0;
     if (count > MAX_GRID_FRAMES) capped.push(`${a.id}: ${count} frames strided to ${MAX_GRID_FRAMES}`);
-    const grid = count > MAX_GRID_FRAMES ? Array.from({ length: MAX_GRID_FRAMES }, (_, i) => i * a.duration / (MAX_GRID_FRAMES - 1)) : Array.from({ length: count }, (_, i) => i / doc.fps);
-    const all = [...new Set([...grid, a.duration, ...keys.flatMap((k, i) => i ? [(keys[i - 1] + k) / 2, k] : [k])].map((t) => +t.toFixed(6)))];
-    return all.sort((x, y) => x - y).map((t) => ({ anim: a.id, t }));
+    const grid = count > MAX_GRID_FRAMES ? Array.from({ length: MAX_GRID_FRAMES }, (_, i2) => i2 * a.duration / (MAX_GRID_FRAMES - 1)) : Array.from({ length: count }, (_, i2) => i2 / doc.fps);
+    const all = [...new Set([...grid, a.duration, ...keys.flatMap((k, i2) => i2 ? [(keys[i2 - 1] + k) / 2, k] : [k])].map((t) => +t.toFixed(6)))];
+    return all.sort((x2, y) => x2 - y).map((t) => ({ anim: a.id, t }));
   });
   return { times, capped };
 }
@@ -32037,11 +32793,11 @@ function checkPaintRoles(doc, mode, opts = {}) {
     const frame = evaluateFrame(view, t, anim);
     const label = anim ? `${anim}@${+t.toFixed(3)}` : "t=0";
     const scans = [{ doc: frame, at: label }, ...tone !== "color" ? [{ doc: toned(frame), at: `${label}, rendered in tone ${tone}` }] : []];
-    scans.forEach((s, i) => {
+    scans.forEach((s, i2) => {
       const out = { issues: [], uses: [], openFills: [] };
       scanFrame(s.doc, mode, classify, s.at, out);
-      out.issues.forEach((x) => issues.has(paintIssueKey(x)) || issues.set(paintIssueKey(x), x));
-      if (i > 0) return;
+      out.issues.forEach((x2) => issues.has(paintIssueKey(x2)) || issues.set(paintIssueKey(x2), x2));
+      if (i2 > 0) return;
       out.uses.forEach((u) => uses.set(`${u.nodeId}|${u.role}|${u.color}`, u));
       out.openFills.forEach((id) => openFills.add(id));
     });
@@ -32153,7 +32909,7 @@ Look: style.set {cadence: 1|2|3, tone: "color"|"mono"|"ink", boil: 0-50 drawing 
 2. command_batch with node.add steps (each returns {id}); ids are short: n1, n2...
 3. anim.new, then keyframe.set steps
 4. render_contact_sheet to see the motion, render_preview for one frame; fix and repeat
-5. export: .anima (editable), .json (Lottie), .svg, .png, .mp4, .webm, .gif
+5. export: .anima (editable), .json (Lottie, one clip), .lottie (dotLottie, every clip), .svg, .png, .mp4, .webm, .gif
 
 Editing: node.copy / node.paste (fragments with animation), node.align, node.distribute,
 node.convertToPath, path.setPoint / insertPoint / deletePoint, import.svg {svg} or the doc_import tool.
@@ -32264,10 +33020,10 @@ var OllamaClient = class {
         redirect: "error"
       });
       text2 = await res.text();
-    } catch (err) {
+    } catch (err2) {
       if (signal?.aborted) throw signal.reason;
       if (timeout.aborted) throw new Error(`Ollama ${path} did not answer within ${REQUEST_TIMEOUT_MS / 6e4} min.`);
-      throw new Error(`Ollama is not reachable at ${this.base} (${causeOf(err)}). Start it with "ollama serve".`);
+      throw new Error(`Ollama is not reachable at ${this.base} (${causeOf(err2)}). Start it with "ollama serve".`);
     } finally {
       dispose();
     }
@@ -32293,10 +33049,10 @@ function eitherSignal(a, b) {
   }
   return { signal: ctrl.signal, dispose: () => [a, b].forEach((s) => s.removeEventListener("abort", abort)) };
 }
-function causeOf(err) {
-  if (!(err instanceof Error)) return String(err);
-  const cause = err.cause instanceof Error ? `: ${err.cause.message}` : "";
-  return err.message + cause;
+function causeOf(err2) {
+  if (!(err2 instanceof Error)) return String(err2);
+  const cause = err2.cause instanceof Error ? `: ${err2.cause.message}` : "";
+  return err2.message + cause;
 }
 
 // ../agent/src/plan.ts
@@ -32326,14 +33082,14 @@ function flattenAlpha(img) {
   const src = img.data;
   const out = new Uint8ClampedArray(src.length);
   let alpha = false;
-  for (let i = 0; i < src.length; i += 4) {
-    const a = src[i + 3];
+  for (let i2 = 0; i2 < src.length; i2 += 4) {
+    const a = src[i2 + 3];
     if (a !== 255) alpha = true;
     for (let c = 0; c < 3; c++) {
-      const t = 255 * (255 - a) + src[i + c] * a + 128;
-      out[i + c] = (t >> 8) + t >> 8;
+      const t = 255 * (255 - a) + src[i2 + c] * a + 128;
+      out[i2 + c] = (t >> 8) + t >> 8;
     }
-    out[i + 3] = 255;
+    out[i2 + 3] = 255;
   }
   return { image: { width: img.width, height: img.height, data: out }, alpha };
 }
@@ -32343,10 +33099,10 @@ function containSize(width, height, size = USVG_SIZE) {
   if (ratio < 1) return { width: roundHalfEven(width / height * size), height: size };
   return { width: size, height: size };
 }
-function bicubic(x) {
-  if (x < 0) x = -x;
-  if (x < 1) return (1.5 * x - 2.5) * x * x + 1;
-  if (x < 2) return (((x - 5) * x + 8) * x - 4) * -0.5;
+function bicubic(x2) {
+  if (x2 < 0) x2 = -x2;
+  if (x2 < 1) return (1.5 * x2 - 2.5) * x2 * x2 + 1;
+  if (x2 < 2) return (((x2 - 5) * x2 + 8) * x2 - 4) * -0.5;
   return 0;
 }
 function coeffs(inSize, outSize) {
@@ -32363,13 +33119,13 @@ function coeffs(inSize, outSize) {
     const xmin = Math.max(Math.trunc(center - support + 0.5), 0);
     const xmax = Math.min(Math.trunc(center + support + 0.5), inSize) - xmin;
     let ww = 0;
-    for (let x = 0; x < xmax; x++) {
-      w[x] = bicubic((x + xmin - center + 0.5) * invFilterscale);
-      ww += w[x];
+    for (let x2 = 0; x2 < xmax; x2++) {
+      w[x2] = bicubic((x2 + xmin - center + 0.5) * invFilterscale);
+      ww += w[x2];
     }
-    for (let x = 0; x < xmax; x++) {
-      const v = (ww !== 0 ? w[x] / ww : w[x]) * (1 << PRECISION_BITS);
-      kk[xx * ksize + x] = Math.trunc(v < 0 ? v - 0.5 : v + 0.5);
+    for (let x2 = 0; x2 < xmax; x2++) {
+      const v = (ww !== 0 ? w[x2] / ww : w[x2]) * (1 << PRECISION_BITS);
+      kk[xx * ksize + x2] = Math.trunc(v < 0 ? v - 0.5 : v + 0.5);
     }
     bounds2[xx * 2] = xmin;
     bounds2[xx * 2 + 1] = xmax;
@@ -32387,9 +33143,9 @@ function horizontal(img, outW, rowOffset, rows, c) {
       const xmax = c.bounds[xx * 2 + 1];
       const k = xx * c.ksize;
       let s0 = 1 << PRECISION_BITS - 1, s1 = s0, s2 = s0;
-      for (let x = 0; x < xmax; x++) {
-        const p = inRow + (x + xmin) * 4;
-        const w = c.kk[k + x];
+      for (let x2 = 0; x2 < xmax; x2++) {
+        const p = inRow + (x2 + xmin) * 4;
+        const w = c.kk[k + x2];
         s0 += src[p] * w;
         s1 += src[p + 1] * w;
         s2 += src[p + 2] * w;
@@ -32442,17 +33198,17 @@ function resizeBicubic(img, width, height) {
   const vc = coeffs(img.height, height);
   const first = vc.bounds[0];
   const last = vc.bounds[height * 2 - 2] + vc.bounds[height * 2 - 1];
-  const bounds2 = vc.bounds.map((b, i) => i % 2 === 0 ? b - first : b);
+  const bounds2 = vc.bounds.map((b, i2) => i2 % 2 === 0 ? b - first : b);
   const h = needH ? horizontal(img, width, first, last - first, coeffs(img.width, width)) : img;
   return vertical(h, height, { ...vc, bounds: needH ? bounds2 : vc.bounds });
 }
-function pad(fitted, x, y) {
+function pad(fitted, x2, y) {
   const data = new Uint8ClampedArray(USVG_SIZE * USVG_SIZE * 4).fill(USVG_PAD);
-  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  for (let i2 = 3; i2 < data.length; i2 += 4) data[i2] = 255;
   const rowBytes = fitted.width * 4;
   for (let row = 0; row < fitted.height; row++) {
     const from = row * rowBytes;
-    data.set(fitted.data.subarray(from, from + rowBytes), ((row + y) * USVG_SIZE + x) * 4);
+    data.set(fitted.data.subarray(from, from + rowBytes), ((row + y) * USVG_SIZE + x2) * 4);
   }
   return { width: USVG_SIZE, height: USVG_SIZE, data };
 }
@@ -32493,16 +33249,16 @@ function prepareUnlimitedSvg(img) {
 
 // ../agent/src/usvg-input.ts
 var USVG_MAX_BYTES = 32 * 1024 * 1024;
-var tagAt = (b, at, tag) => [...tag].every((ch, i) => b[at + i] === ch.charCodeAt(0));
+var tagAt = (b, at, tag) => [...tag].every((ch, i2) => b[at + i2] === ch.charCodeAt(0));
 function jpegSize(b, v) {
-  let i = 2;
-  while (i + 9 <= b.length && b[i] === 255) {
-    const m = b[i + 1];
-    if (m === 255) i++;
-    else if (m >= 192 && m <= 207 && m !== 196 && m !== 200 && m !== 204) return { height: v.getUint16(i + 5), width: v.getUint16(i + 7) };
-    else if (m === 1 || m >= 208 && m <= 216) i += 2;
+  let i2 = 2;
+  while (i2 + 9 <= b.length && b[i2] === 255) {
+    const m = b[i2 + 1];
+    if (m === 255) i2++;
+    else if (m >= 192 && m <= 207 && m !== 196 && m !== 200 && m !== 204) return { height: v.getUint16(i2 + 5), width: v.getUint16(i2 + 7) };
+    else if (m === 1 || m >= 208 && m <= 216) i2 += 2;
     else if (m === 217 || m === 218) break;
-    else i += 2 + v.getUint16(i + 2);
+    else i2 += 2 + v.getUint16(i2 + 2);
   }
   throw new Error("The JPEG has no readable frame header.");
 }
@@ -32544,7 +33300,7 @@ function dataUrlBytes(src) {
   if (b64.length * 3 / 4 > USVG_MAX_BYTES + 3) throw new Error(`The image is over ${USVG_MAX_BYTES / 2 ** 20} MiB, the Unlimited-SVG limit.`);
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  for (let i2 = 0; i2 < bin.length; i2++) out[i2] = bin.charCodeAt(i2);
   return out;
 }
 
@@ -32601,24 +33357,24 @@ var DOCS = "See docs/UNLIMITED_SVG.md.";
 var FALLBACK = "Nothing was imported; use direct reconstruction instead.";
 var MAX_DETAIL = 400;
 var clip2 = (s) => s.length > MAX_DETAIL ? `${s.slice(0, MAX_DETAIL)}...` : s;
-var messageOf = (err) => clip2(err instanceof Error ? err.message : String(err));
-function toBase64(bytes) {
+var messageOf = (err2) => clip2(err2 instanceof Error ? err2.message : String(err2));
+function toBase642(bytes) {
   let s = "";
-  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  for (let i2 = 0; i2 < bytes.length; i2 += 32768) s += String.fromCharCode(...bytes.subarray(i2, i2 + 32768));
   return btoa(s);
 }
 function probeImage() {
   const data = new Uint8ClampedArray(USVG_SIZE * USVG_SIZE * 4).fill(USVG_PAD);
-  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  for (let i2 = 3; i2 < data.length; i2 += 4) data[i2] = 255;
   return { width: USVG_SIZE, height: USVG_SIZE, data };
 }
 async function generate(client, model, image, num_predict, { encodePng: encodePng2, signal }) {
-  const png = toBase64(await encodePng2(image));
+  const png = toBase642(await encodePng2(image));
   try {
     return await client.generate({ model, prompt: USVG_PROMPT, images: [png], options: { ...USVG_OPTIONS, num_predict } }, signal);
-  } catch (err) {
-    if (err instanceof ProjectorLoadError) throw new ProjectorLoadError(`${messageOf(err)} Unlimited-SVG needs the patched runtime. ${DOCS}`);
-    throw err;
+  } catch (err2) {
+    if (err2 instanceof ProjectorLoadError) throw new ProjectorLoadError(`${messageOf(err2)} Unlimited-SVG needs the patched runtime. ${DOCS}`);
+    throw err2;
   }
 }
 function tokenStatus(got, want) {
@@ -32643,18 +33399,18 @@ async function checkVectorRuntime(client, model, opts) {
   try {
     version2 = await client.version(opts.signal);
     check2 = await modelCheck(client, model, opts.signal);
-  } catch (err) {
-    if (opts.signal?.aborted) throw err;
-    return { status: "unreachable", message: messageOf(err) };
+  } catch (err2) {
+    if (opts.signal?.aborted) throw err2;
+    return { status: "unreachable", message: messageOf(err2) };
   }
   const { expected, ...found } = check2;
   if (found.status !== "ok" || !expected) return { ...found, version: version2 };
   let res;
   try {
     res = await generate(client, model, probeImage(), 1, opts);
-  } catch (err) {
-    if (opts.signal?.aborted) throw err;
-    return { ...found, version: version2, status: err instanceof ProjectorLoadError ? "unsupported" : "failed", message: messageOf(err) };
+  } catch (err2) {
+    if (opts.signal?.aborted) throw err2;
+    return { ...found, version: version2, status: err2 instanceof ProjectorLoadError ? "unsupported" : "failed", message: messageOf(err2) };
   }
   const status = tokenStatus(res.promptTokens, expected.promptTokens);
   const message = status === "ok" ? `Single 2048 view (${res.promptTokens} prompt tokens).` : tokenMessage(res.promptTokens, expected.promptTokens);
@@ -32686,9 +33442,9 @@ async function vectorize(client, model, rgba, opts) {
 async function vectorizeReference(client, model, rgba, opts) {
   try {
     return await vectorize(client, model, rgba, opts);
-  } catch (err) {
-    if (opts.signal?.aborted) throw err;
-    throw new Error(`${messageOf(err)} ${FALLBACK}`, { cause: err });
+  } catch (err2) {
+    if (opts.signal?.aborted) throw err2;
+    throw new Error(`${messageOf(err2)} ${FALLBACK}`, { cause: err2 });
   }
 }
 
@@ -32826,33 +33582,33 @@ async function renderContactSheet(doc, opts = {}) {
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#f6f6f4";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (let i = 0; i < n; i++) {
-    const t = times[i];
-    const x = pad2 + i % cols * (cw + pad2);
-    const y = pad2 + Math.floor(i / cols) * (ch + pad2 + label);
+  for (let i2 = 0; i2 < n; i2++) {
+    const t = times[i2];
+    const x2 = pad2 + i2 % cols * (cw + pad2);
+    const y = pad2 + Math.floor(i2 / cols) * (ch + pad2 + label);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x, y + label, cw, ch);
+    ctx.rect(x2, y + label, cw, ch);
     ctx.clip();
-    drawTo(ctx, doc, t, s, opts.animation, x, y + label);
+    drawTo(ctx, doc, t, s, opts.animation, x2, y + label);
     ctx.restore();
     ctx.strokeStyle = "#ececec";
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + label + 0.5, cw - 1, ch - 1);
+    ctx.strokeRect(x2 + 0.5, y + label + 0.5, cw - 1, ch - 1);
     ctx.fillStyle = "#6c6c74";
     ctx.font = "13px sans-serif";
-    ctx.fillText(`${t.toFixed(2)}s`, x, y + 15);
+    ctx.fillText(`${t.toFixed(2)}s`, x2, y + 15);
   }
   return canvas.toBuffer("image/png");
 }
 function sheetTimes(doc, dur, n, mode, animation) {
-  const even = Array.from({ length: n }, (_, i) => n === 1 ? 0 : dur * i / (n - 1));
+  const even = Array.from({ length: n }, (_, i2) => n === 1 ? 0 : dur * i2 / (n - 1));
   if (mode === "even" || !doc.animations.length) return even;
   const anim = getAnimation(doc, animation ?? doc.activeAnimation);
   const keys = [...new Set(anim.tracks.flatMap((t) => t.keys.map((k) => +k.time.toFixed(3))))].sort((a, b) => a - b);
-  const all = [...new Set(keys.flatMap((k, i) => i ? [+((keys[i - 1] + k) / 2).toFixed(3), k] : [k]))].sort((a, b) => a - b);
+  const all = [...new Set(keys.flatMap((k, i2) => i2 ? [+((keys[i2 - 1] + k) / 2).toFixed(3), k] : [k]))].sort((a, b) => a - b);
   if (all.length <= n) return all;
-  return Array.from({ length: n }, (_, i) => all[Math.round(i * (all.length - 1) / (n - 1))]);
+  return Array.from({ length: n }, (_, i2) => all[Math.round(i2 * (all.length - 1) / (n - 1))]);
 }
 async function renderVideo(doc, out, opts = {}) {
   const fps = opts.fps ?? doc.fps;
@@ -32907,8 +33663,9 @@ function writeDocument(path, doc) {
 function formatFromPath(path) {
   const ext = extname(path).slice(1).toLowerCase();
   if (ext === "json") return "lottie";
+  if (ext === "lottie") return "dotlottie";
   if (["anima", "svg", "png", "mp4", "webm", "mov", "gif", "html"].includes(ext)) return ext;
-  throw new Error(`Cannot tell the format from "${path}". Use .anima, .json (Lottie), .html (interactive web page), .svg, .png, .mp4, .webm, .mov or .gif`);
+  throw new Error(`Cannot tell the format from "${path}". Use .anima, .json (Lottie), .lottie (dotLottie, every clip), .html (interactive web page), .svg, .png, .mp4, .webm, .mov or .gif`);
 }
 async function exportTo(doc, path, opts = {}) {
   const format = formatFromPath(path);
@@ -32924,6 +33681,10 @@ async function exportTo(doc, path, opts = {}) {
     case "lottie": {
       const warnings = [];
       return { ...write(JSON.stringify(exportLottie(doc, opts.animation, warnings))), warnings };
+    }
+    case "dotlottie": {
+      const warnings = [];
+      return { ...write(exportDotLottie(doc, warnings)), warnings };
     }
     case "svg":
       return write(exportSvg(doc, opts.time ?? 0, opts.animation));
@@ -33136,14 +33897,14 @@ var ZodError2 = class _ZodError extends Error {
           fieldErrors._errors.push(mapper(issue2));
         } else {
           let curr = fieldErrors;
-          let i = 0;
-          while (i < issue2.path.length) {
-            const el = issue2.path[i];
-            const terminal = i === issue2.path.length - 1;
+          let i2 = 0;
+          while (i2 < issue2.path.length) {
+            const el = issue2.path[i2];
+            const terminal = i2 === issue2.path.length - 1;
             if (el === "_errors") {
               if (terminal)
                 curr._errors.push(mapper(issue2));
-              i++;
+              i2++;
               continue;
             }
             if (!Object.prototype.hasOwnProperty.call(curr, el)) {
@@ -33162,7 +33923,7 @@ var ZodError2 = class _ZodError extends Error {
             if (terminal) {
               curr._errors.push(mapper(issue2));
             }
-            i++;
+            i2++;
           }
         }
       }
@@ -33357,7 +34118,7 @@ function addIssueToContext(ctx, issueData) {
       // then global override map
       overrideMap === en_default2 ? void 0 : en_default2
       // then global default map
-    ].filter((x) => !!x)
+    ].filter((x2) => !!x2)
   });
   ctx.common.issues.push(issue2);
 }
@@ -33420,10 +34181,10 @@ var INVALID2 = Object.freeze({
 });
 var DIRTY = (value) => ({ status: "dirty", value });
 var OK = (value) => ({ status: "valid", value });
-var isAborted = (x) => x.status === "aborted";
-var isDirty = (x) => x.status === "dirty";
-var isValid = (x) => x.status === "valid";
-var isAsync = (x) => typeof Promise !== "undefined" && x instanceof Promise;
+var isAborted = (x2) => x2.status === "aborted";
+var isDirty = (x2) => x2.status === "dirty";
+var isValid = (x2) => x2.status === "valid";
+var isAsync = (x2) => typeof Promise !== "undefined" && x2 instanceof Promise;
 
 // ../../node_modules/zod/v3/helpers/errorUtil.js
 var errorUtil;
@@ -33577,8 +34338,8 @@ var ZodType2 = class {
         } : {
           issues: ctx.common.issues
         };
-      } catch (err) {
-        if (err?.message?.toLowerCase()?.includes("encountered")) {
+      } catch (err2) {
+        if (err2?.message?.toLowerCase()?.includes("encountered")) {
           this["~standard"].async = true;
         }
         ctx.common = {
@@ -35135,14 +35896,14 @@ var ZodArray2 = class _ZodArray extends ZodType2 {
       }
     }
     if (ctx.common.async) {
-      return Promise.all([...ctx.data].map((item, i) => {
-        return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i));
+      return Promise.all([...ctx.data].map((item, i2) => {
+        return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i2));
       })).then((result2) => {
         return ParseStatus.mergeArray(status, result2);
       });
     }
-    const result = [...ctx.data].map((item, i) => {
-      return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i));
+    const result = [...ctx.data].map((item, i2) => {
+      return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i2));
     });
     return ParseStatus.mergeArray(status, result);
   }
@@ -35875,7 +36636,7 @@ var ZodTuple2 = class _ZodTuple extends ZodType2 {
       if (!schema)
         return null;
       return schema._parse(new ParseInputLazyPath(ctx, item, ctx.path, itemIndex));
-    }).filter((x) => !!x);
+    }).filter((x2) => !!x2);
     if (ctx.common.async) {
       return Promise.all(items).then((results) => {
         return ParseStatus.mergeArray(status, results);
@@ -36074,7 +36835,7 @@ var ZodSet2 = class _ZodSet extends ZodType2 {
       }
       return { status: status.value, value: parsedSet };
     }
-    const elements = [...ctx.data.values()].map((item, i) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i)));
+    const elements = [...ctx.data.values()].map((item, i2) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i2)));
     if (ctx.common.async) {
       return Promise.all(elements).then((elements2) => finalizeSet(elements2));
     } else {
@@ -36128,7 +36889,7 @@ var ZodFunction2 = class _ZodFunction extends ZodType2 {
       return makeIssue({
         data: args,
         path: ctx.path,
-        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap2(), en_default2].filter((x) => !!x),
+        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap2(), en_default2].filter((x2) => !!x2),
         issueData: {
           code: ZodIssueCode2.invalid_arguments,
           argumentsError: error62
@@ -36139,7 +36900,7 @@ var ZodFunction2 = class _ZodFunction extends ZodType2 {
       return makeIssue({
         data: returns,
         path: ctx.path,
-        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap2(), en_default2].filter((x) => !!x),
+        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap2(), en_default2].filter((x2) => !!x2),
         issueData: {
           code: ZodIssueCode2.invalid_return_type,
           returnTypeError: error62
@@ -37006,11 +37767,11 @@ function getDotPath(path) {
 function getParseErrorMessage(error62) {
   if (error62 && typeof error62 === "object") {
     if ("issues" in error62 && Array.isArray(error62.issues) && error62.issues.length > 0) {
-      return error62.issues.map((i) => {
-        if (!i.path?.length) {
-          return i.message;
+      return error62.issues.map((i2) => {
+        if (!i2.path?.length) {
+          return i2.message;
         }
-        return `${i.message} at ${getDotPath(i.path)}`;
+        return `${i2.message} at ${getDotPath(i2.path)}`;
       }).join("\n");
     }
     if ("message" in error62 && typeof error62.message === "string") {
@@ -38674,12 +39435,12 @@ function setResponseValueAndErrors(res, key, value, errorMessage, refs) {
 
 // ../../node_modules/zod-to-json-schema/dist/esm/getRelativePath.js
 var getRelativePath = (pathA, pathB) => {
-  let i = 0;
-  for (; i < pathA.length && i < pathB.length; i++) {
-    if (pathA[i] !== pathB[i])
+  let i2 = 0;
+  for (; i2 < pathA.length && i2 < pathB.length; i2++) {
+    if (pathA[i2] !== pathB[i2])
       break;
   }
-  return [(pathA.length - i).toString(), ...pathB.slice(i)].join("/");
+  return [(pathA.length - i2).toString(), ...pathB.slice(i2)].join("/");
 };
 
 // ../../node_modules/zod-to-json-schema/dist/esm/parsers/any.js
@@ -38790,7 +39551,7 @@ function parseDateDef(def, refs, overrideDateStrategy) {
   const strategy = overrideDateStrategy ?? refs.dateStrategy;
   if (Array.isArray(strategy)) {
     return {
-      anyOf: strategy.map((item, i) => parseDateDef(def, refs, item))
+      anyOf: strategy.map((item, i2) => parseDateDef(def, refs, item))
     };
   }
   switch (strategy) {
@@ -38881,7 +39642,7 @@ function parseIntersectionDef(def, refs) {
       ...refs,
       currentPath: [...refs.currentPath, "allOf", "1"]
     })
-  ].filter((x) => !!x);
+  ].filter((x2) => !!x2);
   let unevaluatedProperties = refs.target === "jsonSchema2019-09" ? { unevaluatedProperties: false } : void 0;
   const mergedAllOf = [];
   allOf.forEach((schema) => {
@@ -39112,16 +39873,16 @@ function escapeLiteralCheckValue(literal2, refs) {
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
 function escapeNonAlphaNumeric(source) {
   let result = "";
-  for (let i = 0; i < source.length; i++) {
-    if (!ALPHA_NUMERIC.has(source[i])) {
+  for (let i2 = 0; i2 < source.length; i2++) {
+    if (!ALPHA_NUMERIC.has(source[i2])) {
       result += "\\";
     }
-    result += source[i];
+    result += source[i2];
   }
   return result;
 }
 function addFormat(schema, value, message, refs) {
-  if (schema.format || schema.anyOf?.some((x) => x.format)) {
+  if (schema.format || schema.anyOf?.some((x2) => x2.format)) {
     if (!schema.anyOf) {
       schema.anyOf = [];
     }
@@ -39149,7 +39910,7 @@ function addFormat(schema, value, message, refs) {
   }
 }
 function addPattern2(schema, regex, message, refs) {
-  if (schema.pattern || schema.allOf?.some((x) => x.pattern)) {
+  if (schema.pattern || schema.allOf?.some((x2) => x2.pattern)) {
     if (!schema.allOf) {
       schema.allOf = [];
     }
@@ -39191,55 +39952,55 @@ function stringifyRegExpWithFlags(regex, refs) {
   let isEscaped = false;
   let inCharGroup = false;
   let inCharRange = false;
-  for (let i = 0; i < source.length; i++) {
+  for (let i2 = 0; i2 < source.length; i2++) {
     if (isEscaped) {
-      pattern += source[i];
+      pattern += source[i2];
       isEscaped = false;
       continue;
     }
     if (flags.i) {
       if (inCharGroup) {
-        if (source[i].match(/[a-z]/)) {
+        if (source[i2].match(/[a-z]/)) {
           if (inCharRange) {
-            pattern += source[i];
-            pattern += `${source[i - 2]}-${source[i]}`.toUpperCase();
+            pattern += source[i2];
+            pattern += `${source[i2 - 2]}-${source[i2]}`.toUpperCase();
             inCharRange = false;
-          } else if (source[i + 1] === "-" && source[i + 2]?.match(/[a-z]/)) {
-            pattern += source[i];
+          } else if (source[i2 + 1] === "-" && source[i2 + 2]?.match(/[a-z]/)) {
+            pattern += source[i2];
             inCharRange = true;
           } else {
-            pattern += `${source[i]}${source[i].toUpperCase()}`;
+            pattern += `${source[i2]}${source[i2].toUpperCase()}`;
           }
           continue;
         }
-      } else if (source[i].match(/[a-z]/)) {
-        pattern += `[${source[i]}${source[i].toUpperCase()}]`;
+      } else if (source[i2].match(/[a-z]/)) {
+        pattern += `[${source[i2]}${source[i2].toUpperCase()}]`;
         continue;
       }
     }
     if (flags.m) {
-      if (source[i] === "^") {
+      if (source[i2] === "^") {
         pattern += `(^|(?<=[\r
 ]))`;
         continue;
-      } else if (source[i] === "$") {
+      } else if (source[i2] === "$") {
         pattern += `($|(?=[\r
 ]))`;
         continue;
       }
     }
-    if (flags.s && source[i] === ".") {
-      pattern += inCharGroup ? `${source[i]}\r
-` : `[${source[i]}\r
+    if (flags.s && source[i2] === ".") {
+      pattern += inCharGroup ? `${source[i2]}\r
+` : `[${source[i2]}\r
 ]`;
       continue;
     }
-    pattern += source[i];
-    if (source[i] === "\\") {
+    pattern += source[i2];
+    if (source[i2] === "\\") {
       isEscaped = true;
-    } else if (inCharGroup && source[i] === "]") {
+    } else if (inCharGroup && source[i2] === "]") {
       inCharGroup = false;
-    } else if (!inCharGroup && source[i] === "[") {
+    } else if (!inCharGroup && source[i2] === "[") {
       inCharGroup = true;
     }
   }
@@ -39375,17 +40136,17 @@ function parseUnionDef(def, refs) {
   if (refs.target === "openApi3")
     return asAnyOf(def, refs);
   const options = def.options instanceof Map ? Array.from(def.options.values()) : def.options;
-  if (options.every((x) => x._def.typeName in primitiveMappings && (!x._def.checks || !x._def.checks.length))) {
-    const types = options.reduce((types2, x) => {
-      const type = primitiveMappings[x._def.typeName];
+  if (options.every((x2) => x2._def.typeName in primitiveMappings && (!x2._def.checks || !x2._def.checks.length))) {
+    const types = options.reduce((types2, x2) => {
+      const type = primitiveMappings[x2._def.typeName];
       return type && !types2.includes(type) ? [...types2, type] : types2;
     }, []);
     return {
       type: types.length > 1 ? types : types[0]
     };
-  } else if (options.every((x) => x._def.typeName === "ZodLiteral" && !x.description)) {
-    const types = options.reduce((acc, x) => {
-      const type = typeof x._def.value;
+  } else if (options.every((x2) => x2._def.typeName === "ZodLiteral" && !x2.description)) {
+    const types = options.reduce((acc, x2) => {
+      const type = typeof x2._def.value;
       switch (type) {
         case "string":
         case "number":
@@ -39394,7 +40155,7 @@ function parseUnionDef(def, refs) {
         case "bigint":
           return [...acc, "integer"];
         case "object":
-          if (x._def.value === null)
+          if (x2._def.value === null)
             return [...acc, "null"];
         case "symbol":
         case "undefined":
@@ -39404,30 +40165,30 @@ function parseUnionDef(def, refs) {
       }
     }, []);
     if (types.length === options.length) {
-      const uniqueTypes = types.filter((x, i, a) => a.indexOf(x) === i);
+      const uniqueTypes = types.filter((x2, i2, a) => a.indexOf(x2) === i2);
       return {
         type: uniqueTypes.length > 1 ? uniqueTypes : uniqueTypes[0],
-        enum: options.reduce((acc, x) => {
-          return acc.includes(x._def.value) ? acc : [...acc, x._def.value];
+        enum: options.reduce((acc, x2) => {
+          return acc.includes(x2._def.value) ? acc : [...acc, x2._def.value];
         }, [])
       };
     }
-  } else if (options.every((x) => x._def.typeName === "ZodEnum")) {
+  } else if (options.every((x2) => x2._def.typeName === "ZodEnum")) {
     return {
       type: "string",
-      enum: options.reduce((acc, x) => [
+      enum: options.reduce((acc, x2) => [
         ...acc,
-        ...x._def.values.filter((x2) => !acc.includes(x2))
+        ...x2._def.values.filter((x3) => !acc.includes(x3))
       ], [])
     };
   }
   return asAnyOf(def, refs);
 }
 var asAnyOf = (def, refs) => {
-  const anyOf = (def.options instanceof Map ? Array.from(def.options.values()) : def.options).map((x, i) => parseDef(x._def, {
+  const anyOf = (def.options instanceof Map ? Array.from(def.options.values()) : def.options).map((x2, i2) => parseDef(x2._def, {
     ...refs,
-    currentPath: [...refs.currentPath, "anyOf", `${i}`]
-  })).filter((x) => !!x && (!refs.strictUnions || typeof x === "object" && Object.keys(x).length > 0));
+    currentPath: [...refs.currentPath, "anyOf", `${i2}`]
+  })).filter((x2) => !!x2 && (!refs.strictUnions || typeof x2 === "object" && Object.keys(x2).length > 0));
   return anyOf.length ? { anyOf } : void 0;
 };
 
@@ -39617,7 +40378,7 @@ var parsePipelineDef = (def, refs) => {
     currentPath: [...refs.currentPath, "allOf", a ? "1" : "0"]
   });
   return {
-    allOf: [a, b].filter((x) => x !== void 0)
+    allOf: [a, b].filter((x2) => x2 !== void 0)
   };
 };
 
@@ -39652,10 +40413,10 @@ function parseTupleDef(def, refs) {
     return {
       type: "array",
       minItems: def.items.length,
-      items: def.items.map((x, i) => parseDef(x._def, {
+      items: def.items.map((x2, i2) => parseDef(x2._def, {
         ...refs,
-        currentPath: [...refs.currentPath, "items", `${i}`]
-      })).reduce((acc, x) => x === void 0 ? acc : [...acc, x], []),
+        currentPath: [...refs.currentPath, "items", `${i2}`]
+      })).reduce((acc, x2) => x2 === void 0 ? acc : [...acc, x2], []),
       additionalItems: parseDef(def.rest._def, {
         ...refs,
         currentPath: [...refs.currentPath, "additionalItems"]
@@ -39666,10 +40427,10 @@ function parseTupleDef(def, refs) {
       type: "array",
       minItems: def.items.length,
       maxItems: def.items.length,
-      items: def.items.map((x, i) => parseDef(x._def, {
+      items: def.items.map((x2, i2) => parseDef(x2._def, {
         ...refs,
-        currentPath: [...refs.currentPath, "items", `${i}`]
-      })).reduce((acc, x) => x === void 0 ? acc : [...acc, x], [])
+        currentPath: [...refs.currentPath, "items", `${i2}`]
+      })).reduce((acc, x2) => x2 === void 0 ? acc : [...acc, x2], [])
     };
   }
 }
@@ -42624,14 +43385,14 @@ import { createCanvas as createCanvas2, ImageData, loadImage as loadImage2 } fro
 var REFERENCE_MAX_BYTES = 2 * 1024 * 1024;
 var REFERENCE_MIN_SIDE = 256;
 function readImageFile(path) {
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  const fd2 = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
-    const st = fstatSync(fd);
+    const st = fstatSync(fd2);
     if (!st.isFile()) throw new Error(`${path} is not a file.`);
     if (st.size > USVG_MAX_BYTES) throw new Error(`${path} is ${st.size} bytes; Unlimited-SVG takes at most ${USVG_MAX_BYTES / 2 ** 20} MiB.`);
-    return readFileSync3(fd);
+    return readFileSync3(fd2);
   } finally {
-    closeSync(fd);
+    closeSync(fd2);
   }
 }
 async function decodeImage(bytes) {
@@ -42664,9 +43425,9 @@ function placeViewBox(artboard, viewBox, p) {
   const height = vh * width / vw;
   return { x: p.x ?? (artboard.width - width) / 2, y: p.y ?? (artboard.height - height) / 2, width, height };
 }
-function checkPlacement({ width, x, y }) {
+function checkPlacement({ width, x: x2, y }) {
   if (width !== void 0 && !(width > 0 && Number.isFinite(width))) throw new Error(`width must be a positive number, got ${width}.`);
-  for (const [k, n] of Object.entries({ x, y })) if (n !== void 0 && !Number.isFinite(n)) throw new Error(`${k} must be a number, got ${n}.`);
+  for (const [k, n] of Object.entries({ x: x2, y })) if (n !== void 0 && !Number.isFinite(n)) throw new Error(`${k} must be a number, got ${n}.`);
 }
 async function runModel(client, model, bytes, opts) {
   checkImageHeader(bytes);
@@ -42793,11 +43554,11 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       description: "Import an .svg (becomes editable paths/groups) or a raster image (.png/.jpg/.webp, embedded as an image node) into the current document. Optional width (px) to fit, and x,y centre for images / top-left for SVG.",
       inputSchema: { path: external_exports.string(), width: external_exports.number().positive().optional(), x: external_exports.number().optional(), y: external_exports.number().optional() }
     },
-    guard(async ({ path, width, x, y }) => {
+    guard(async ({ path, width, x: x2, y }) => {
       const abs = safePath(path);
       if (abs.toLowerCase().endsWith(".svg")) {
         const svg = readFileSync4(abs, "utf8");
-        return text(await backend.execute("import.svg", { svg, width, x, y, name: basename2(abs).replace(/\.svg$/i, "") }));
+        return text(await backend.execute("import.svg", { svg, width, x: x2, y, name: basename2(abs).replace(/\.svg$/i, "") }));
       }
       const mime = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" }[abs.split(".").pop().toLowerCase()];
       if (!mime) throw new Error("Use .svg, .png, .jpg, .webp or .gif");
@@ -42807,14 +43568,14 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       const w = width ?? Math.min(img.width, doc.width * 0.8);
       const h = img.height / img.width * w;
       const src = `data:${mime};base64,${data.toString("base64")}`;
-      return text(await backend.execute("node.add", { type: "image", props: { name: basename2(abs), src, width: Math.round(w), height: Math.round(h), transform: { x: x ?? doc.width / 2, y: y ?? doc.height / 2 } } }));
+      return text(await backend.execute("node.add", { type: "image", props: { name: basename2(abs), src, width: Math.round(w), height: Math.round(h), transform: { x: x2 ?? doc.width / 2, y: y ?? doc.height / 2 } } }));
     })
   );
   server.registerTool(
     "export",
     {
       title: "Save / export",
-      description: "Write the document; the extension picks the format: .anima (editable source), .json (Lottie), .html (self-contained interactive page with the web player and state machines), .svg / .png (frame at `time`), .mp4 / .webm / .mov / .gif (rendered animation).",
+      description: "Write the document; the extension picks the format: .anima (editable source), .json (Lottie, one clip), .lottie (dotLottie: every clip, the active one initial), .html (self-contained interactive page with the web player and state machines), .svg / .png (frame at `time`), .mp4 / .webm / .mov / .gif (rendered animation).",
       inputSchema: {
         path: external_exports.string().describe("Absolute output path"),
         time: external_exports.number().optional(),
@@ -42892,7 +43653,7 @@ Usage ("anima" is an alias of "raveanima"):
   raveanima run <file.anima> <command> [json-params]      run one command and save the file
   raveanima batch <file.anima> <steps.json | ->           run [{command, params}] as one step and save
   raveanima export <file.anima> <out> [--time s] [--scale n] [--fps n] [--loops n]
-                                                          out: .json (Lottie) .html (interactive) .svg .png .mp4 .webm .mov .gif .anima
+                                                          out: .json (Lottie) .lottie (dotLottie) .html (interactive) .svg .png .mp4 .webm .mov .gif .anima
   raveanima sheet <file.anima> <out.png> [--frames 8] [--keys]
                                                           contact sheet (--keys: sample around keyframes)
   raveanima vectorize <file.anima> <image> --ollama <url> [--model name] [--name text] [--width px] [--x px] [--y px]
