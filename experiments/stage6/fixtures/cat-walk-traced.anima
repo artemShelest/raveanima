@@ -1,0 +1,1833 @@
+{
+  "format": "anima",
+  "version": 1,
+  "name": "cat.png",
+  "width": 1024,
+  "height": 683,
+  "background": "#ffffff",
+  "fps": 60,
+  "seq": 27,
+  "nodes": {
+    "n1": {
+      "id": "n1",
+      "name": "SVG",
+      "parent": null,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n2",
+        "n9"
+      ],
+      "clip": false
+    },
+    "n2": {
+      "id": "n2",
+      "name": "background",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n3"
+      ],
+      "clip": false
+    },
+    "n3": {
+      "id": "n3",
+      "name": "path",
+      "parent": "n2",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 512,
+        "y": 341.5,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f5f0e6"
+      },
+      "stroke": null,
+      "type": "path",
+      "points": [
+        {
+          "x": -512,
+          "y": -342,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 512,
+          "y": -342,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 512,
+          "y": 342,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": -512,
+          "y": 342,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n4": {
+      "id": "n4",
+      "name": "tail",
+      "parent": "n9",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 240,
+        "y": 350,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 240,
+        "originY": 350
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n5"
+      ],
+      "clip": false
+    },
+    "n5": {
+      "id": "n5",
+      "name": "path",
+      "parent": "n4",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 210.5,
+        "y": 291.5,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f89b38"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 5,
+        "join": "round",
+        "cap": "butt"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": 35.5,
+          "y": 62,
+          "inX": 0,
+          "inY": 0,
+          "outX": -26,
+          "outY": 0
+        },
+        {
+          "x": -1.5,
+          "y": 28,
+          "inX": -1,
+          "inY": 22,
+          "outX": 0,
+          "outY": -34
+        },
+        {
+          "x": 9.5,
+          "y": -74,
+          "inX": -10,
+          "inY": 22,
+          "outX": 3,
+          "outY": -7
+        },
+        {
+          "x": 21.5,
+          "y": -93,
+          "inX": 0,
+          "inY": 8,
+          "outX": 0,
+          "outY": -9
+        },
+        {
+          "x": 5.5,
+          "y": -102,
+          "inX": 8,
+          "inY": -4,
+          "outX": -36,
+          "outY": 15
+        },
+        {
+          "x": -35.5,
+          "y": 28,
+          "inX": 0,
+          "inY": -60,
+          "outX": -2,
+          "outY": 40
+        },
+        {
+          "x": 32.5,
+          "y": 102,
+          "inX": -45,
+          "inY": -4,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n7": {
+      "id": "n7",
+      "name": "far-leg-left",
+      "parent": "n9",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 330,
+        "y": 450,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": -12,
+        "originY": -57
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#d97b24"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 5,
+        "join": "round",
+        "cap": "butt"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": -26,
+          "y": -52.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 26,
+          "y": -37.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 26,
+          "y": 26.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 16
+        },
+        {
+          "x": 0,
+          "y": 52.5,
+          "inX": 15,
+          "inY": 0,
+          "outX": -15,
+          "outY": 0
+        },
+        {
+          "x": -26,
+          "y": 26.5,
+          "inX": 0,
+          "inY": 16,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n8": {
+      "id": "n8",
+      "name": "far-leg-right",
+      "parent": "n9",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 580,
+        "y": 450,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": -18.5,
+        "originY": -57
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#d97b24"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 5,
+        "join": "round",
+        "cap": "butt"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": -26.5,
+          "y": -37.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 26.5,
+          "y": -52.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 26.5,
+          "y": 26.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 16
+        },
+        {
+          "x": 0.5,
+          "y": 52.5,
+          "inX": 15,
+          "inY": 0,
+          "outX": -15,
+          "outY": 0
+        },
+        {
+          "x": -26.5,
+          "y": 26.5,
+          "inX": 0,
+          "inY": 16,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n9": {
+      "id": "n9",
+      "name": "body",
+      "parent": "n1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 470,
+        "y": 550,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 470,
+        "originY": 550
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n4",
+        "n7",
+        "n8",
+        "n10",
+        "n15",
+        "n24",
+        "n25"
+      ],
+      "clip": false
+    },
+    "n10": {
+      "id": "n10",
+      "name": "path",
+      "parent": "n9",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 477.5,
+        "y": 370,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f79e3c"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 5,
+        "join": "round",
+        "cap": "butt"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": 239.5,
+          "y": -0.5,
+          "inX": 0,
+          "inY": -60,
+          "outX": 0,
+          "outY": 66
+        },
+        {
+          "x": -0.5,
+          "y": 120.5,
+          "inX": 131,
+          "inY": 0,
+          "outX": -131,
+          "outY": 0
+        },
+        {
+          "x": -239.5,
+          "y": -0.5,
+          "inX": 0,
+          "inY": 67,
+          "outX": 0,
+          "outY": -60
+        },
+        {
+          "x": -0.5,
+          "y": -120.5,
+          "inX": -131,
+          "inY": 0,
+          "outX": 131,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n12": {
+      "id": "n12",
+      "name": "ear-left",
+      "parent": "n15",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 678.5,
+        "y": 153.5,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#d97b24"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 5,
+        "join": "round",
+        "cap": "butt"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": -38.5,
+          "y": 44,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 4.5,
+          "y": -44,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 38.5,
+          "y": 21,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n13": {
+      "id": "n13",
+      "name": "path",
+      "parent": "n26",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 780,
+        "y": 142,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f9a5a0"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 5,
+        "join": "round",
+        "cap": "butt"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": -28,
+          "y": 20.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": -3,
+          "y": -32.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 28,
+          "y": 32.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n14": {
+      "id": "n14",
+      "name": "path",
+      "parent": "n26",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 778.5,
+        "y": 142.5,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f9b16a"
+      },
+      "stroke": null,
+      "type": "path",
+      "points": [
+        {
+          "x": -21.5,
+          "y": 17,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": -1.5,
+          "y": -24,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 21.5,
+          "y": 24,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": -1.5,
+          "y": 14,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n15": {
+      "id": "n15",
+      "name": "head",
+      "parent": "n9",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 630,
+        "y": 300,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 630,
+        "originY": 300
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n12",
+        "n26",
+        "n16",
+        "n17",
+        "n21",
+        "n22"
+      ],
+      "clip": false
+    },
+    "n16": {
+      "id": "n16",
+      "name": "path",
+      "parent": "n15",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 742.5,
+        "y": 255.5,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f79e3c"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 5,
+        "join": "round",
+        "cap": "butt"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": 115.5,
+          "y": 4,
+          "inX": 0,
+          "inY": -57,
+          "outX": 0,
+          "outY": 46
+        },
+        {
+          "x": 3.5,
+          "y": 98,
+          "inX": 62,
+          "inY": 0,
+          "outX": -65,
+          "outY": 0
+        },
+        {
+          "x": -115.5,
+          "y": -2,
+          "inX": 0,
+          "inY": 56,
+          "outX": 0,
+          "outY": -54
+        },
+        {
+          "x": -2.5,
+          "y": -98,
+          "inX": -62,
+          "inY": 0,
+          "outX": 65,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n17": {
+      "id": "n17",
+      "name": "eye",
+      "parent": "n15",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 780,
+        "y": 250,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 780,
+        "originY": 250
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n18",
+        "n19"
+      ],
+      "clip": false
+    },
+    "n18": {
+      "id": "n18",
+      "name": "path",
+      "parent": "n17",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 785,
+        "y": 243,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#29251e"
+      },
+      "stroke": null,
+      "type": "path",
+      "points": [
+        {
+          "x": 15,
+          "y": 0.5,
+          "inX": 0,
+          "inY": -12,
+          "outX": 0,
+          "outY": 11
+        },
+        {
+          "x": 0,
+          "y": 20.5,
+          "inX": 9,
+          "inY": 0,
+          "outX": -8,
+          "outY": 0
+        },
+        {
+          "x": -15,
+          "y": 0.5,
+          "inX": 0,
+          "inY": 11,
+          "outX": 0,
+          "outY": -12
+        },
+        {
+          "x": 0,
+          "y": -20.5,
+          "inX": -8,
+          "inY": 0,
+          "outX": 9,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n19": {
+      "id": "n19",
+      "name": "path",
+      "parent": "n17",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 790,
+        "y": 233.5,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#fffdf5"
+      },
+      "stroke": null,
+      "type": "path",
+      "points": [
+        {
+          "x": 5,
+          "y": 0,
+          "inX": 0,
+          "inY": -4,
+          "outX": 0,
+          "outY": 4
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "inX": 3,
+          "inY": 0,
+          "outX": -3,
+          "outY": 0
+        },
+        {
+          "x": -5,
+          "y": 0,
+          "inX": 0,
+          "inY": 4,
+          "outX": 0,
+          "outY": -4
+        },
+        {
+          "x": 0,
+          "y": -6,
+          "inX": -3,
+          "inY": 0,
+          "outX": 3,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n21": {
+      "id": "n21",
+      "name": "whiskers",
+      "parent": "n15",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 845,
+        "y": 280,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": -39.5,
+        "originY": -9
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 3,
+        "join": "round",
+        "cap": "round"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": -37.5,
+          "y": 0.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 37.5,
+          "y": -8.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": false,
+      "subpaths": [
+        {
+          "closed": false,
+          "points": [
+            {
+              "x": -37.5,
+              "y": 0.5,
+              "inX": 0,
+              "inY": 0,
+              "outX": 0,
+              "outY": 0
+            },
+            {
+              "x": 37.5,
+              "y": 8.5,
+              "inX": 0,
+              "inY": 0,
+              "outX": 0,
+              "outY": 0
+            }
+          ]
+        }
+      ],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n22": {
+      "id": "n22",
+      "name": "nose",
+      "parent": "n15",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 840,
+        "y": 270,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": -11.5,
+        "originY": 10
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f5aaa0"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 4,
+        "join": "round",
+        "cap": "round"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": 11.5,
+          "y": -0.5,
+          "inX": 0,
+          "inY": -4,
+          "outX": 0,
+          "outY": 5
+        },
+        {
+          "x": -1.5,
+          "y": 8.5,
+          "inX": 7,
+          "inY": 0,
+          "outX": -6,
+          "outY": 0
+        },
+        {
+          "x": -11.5,
+          "y": -0.5,
+          "inX": 0,
+          "inY": 5,
+          "outX": 0,
+          "outY": -4
+        },
+        {
+          "x": -0.5,
+          "y": -8.5,
+          "inX": -6,
+          "inY": 0,
+          "outX": 7,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n24": {
+      "id": "n24",
+      "name": "near-leg-left",
+      "parent": "n9",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 380,
+        "y": 450,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": -12,
+        "originY": -28
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f89e3c"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 5,
+        "join": "round",
+        "cap": "butt"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": -27,
+          "y": -55.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": -16
+        },
+        {
+          "x": 0,
+          "y": -81.5,
+          "inX": -16,
+          "inY": 0,
+          "outX": 15,
+          "outY": 0
+        },
+        {
+          "x": 27,
+          "y": -55.5,
+          "inX": 0,
+          "inY": -16,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 27,
+          "y": 55.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 16
+        },
+        {
+          "x": 0,
+          "y": 81.5,
+          "inX": 16,
+          "inY": 0,
+          "outX": -15,
+          "outY": 0
+        },
+        {
+          "x": -27,
+          "y": 55.5,
+          "inX": 0,
+          "inY": 16,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n25": {
+      "id": "n25",
+      "name": "near-leg-right",
+      "parent": "n9",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 630,
+        "y": 450,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": -19.5,
+        "originY": -28
+      },
+      "fill": {
+        "type": "solid",
+        "color": "#f89e3c"
+      },
+      "stroke": {
+        "paint": {
+          "type": "solid",
+          "color": "#29251e"
+        },
+        "width": 5,
+        "join": "round",
+        "cap": "butt"
+      },
+      "type": "path",
+      "points": [
+        {
+          "x": -25.5,
+          "y": -55.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": -16
+        },
+        {
+          "x": 0.5,
+          "y": -81.5,
+          "inX": -15,
+          "inY": 0,
+          "outX": 16,
+          "outY": 0
+        },
+        {
+          "x": 25.5,
+          "y": -55.5,
+          "inX": 0,
+          "inY": -16,
+          "outX": 0,
+          "outY": 0
+        },
+        {
+          "x": 25.5,
+          "y": 55.5,
+          "inX": 0,
+          "inY": 0,
+          "outX": 0,
+          "outY": 16
+        },
+        {
+          "x": 0.5,
+          "y": 81.5,
+          "inX": 14,
+          "inY": 0,
+          "outX": -15,
+          "outY": 0
+        },
+        {
+          "x": -25.5,
+          "y": 55.5,
+          "inX": 0,
+          "inY": 16,
+          "outX": 0,
+          "outY": 0
+        }
+      ],
+      "closed": true,
+      "subpaths": [],
+      "fillRule": "nonzero",
+      "trimStart": 0,
+      "trimEnd": 1,
+      "trimOffset": 0
+    },
+    "n26": {
+      "id": "n26",
+      "name": "ear-right",
+      "parent": "n15",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blur": 0,
+      "shadow": null,
+      "transform": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "originX": 0,
+        "originY": 0
+      },
+      "fill": {
+        "type": "none"
+      },
+      "stroke": null,
+      "type": "group",
+      "children": [
+        "n13",
+        "n14"
+      ],
+      "clip": false
+    }
+  },
+  "root": [
+    "n1"
+  ],
+  "animations": [
+    {
+      "id": "a27",
+      "name": "Animation",
+      "duration": 6,
+      "loop": "none",
+      "tracks": [
+        {
+          "nodeId": "n24",
+          "prop": "transform.rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 6,
+              "value": -20,
+              "ease": "easeInOut"
+            }
+          ]
+        },
+        {
+          "nodeId": "n25",
+          "prop": "transform.rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 6,
+              "value": 20,
+              "ease": "easeInOut"
+            }
+          ]
+        },
+        {
+          "nodeId": "n7",
+          "prop": "transform.rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5.5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 6,
+              "value": 20,
+              "ease": "easeInOut"
+            }
+          ]
+        },
+        {
+          "nodeId": "n8",
+          "prop": "transform.rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5,
+              "value": -20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5.5,
+              "value": 20,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 6,
+              "value": -20,
+              "ease": "easeInOut"
+            }
+          ]
+        },
+        {
+          "nodeId": "n9",
+          "prop": "transform.y",
+          "keys": [
+            {
+              "time": 0,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.25,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.5,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 0.75,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1.25,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1.5,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1.75,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2.25,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2.5,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2.75,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3.25,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3.5,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3.75,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4.25,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4.5,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4.75,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5.25,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5.5,
+              "value": 550,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5.75,
+              "value": 540,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 6,
+              "value": 550,
+              "ease": "easeInOut"
+            }
+          ]
+        },
+        {
+          "nodeId": "n9",
+          "prop": "transform.x",
+          "keys": [
+            {
+              "time": 0,
+              "value": 470,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 6,
+              "value": 800,
+              "ease": "linear"
+            }
+          ]
+        },
+        {
+          "nodeId": "n4",
+          "prop": "transform.rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -15,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 1,
+              "value": 15,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 2,
+              "value": -15,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 3,
+              "value": 15,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 4,
+              "value": -15,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 5,
+              "value": 15,
+              "ease": "easeInOut"
+            },
+            {
+              "time": 6,
+              "value": -15,
+              "ease": "easeInOut"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "activeAnimation": "a27",
+  "stateMachines": []
+}

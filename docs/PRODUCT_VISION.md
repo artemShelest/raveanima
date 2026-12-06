@@ -108,6 +108,9 @@ Investigate 2.5D, pose deformation, more expressive morphing or viewpoint-aware 
 
 ### 6 — Portable vector animation (bonus)
 
+Researched on 2026-12-06, report only: no new format is warranted. Recommendation, measurements and ranked follow-ups:
+[experiments/stage6/REPORT.md](../experiments/stage6/REPORT.md).
+
 Evaluate existing .anima playback, Lottie/dotLottie, SVG-based animation and other relevant formats against vector fidelity, timeline semantics, camera, hand-drawn effects, playback portability, file size and (if needed later) audio synchronization. Distinguish an editable authoring project from a compact playback format. Existing raster video output remains useful but does not fulfill the vector-delivery goal. Only propose a new format if demonstrated shortcomings cannot reasonably be resolved with an existing format or a small extension. Do not block the cartoon editor on this research.
 
 ## Decisions intentionally open
