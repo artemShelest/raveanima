@@ -6,7 +6,6 @@ import { leafOrder, pixelDiff, rasterize, type PixelDiff, type Raster } from "./
 const PIXEL_THRESHOLD = 8;
 const PIXEL_BUDGET = 0;
 const MATRIX_EPS = 1e-6;
-const MOTION_PROPS = /^(transform\.|opacity$|visible$)/;
 const ARC_PROPS = new Set(["transform.rotation", "transform.scaleX", "transform.scaleY"]);
 const ALLOWED_REFERENCED = /^(name|parent|transform\.\w+)$/;
 const ALLOWED_TRACK_PROPS = new Set(["transform.x", "transform.y", "transform.originX", "transform.originY"]);
@@ -30,10 +29,10 @@ const chain = (doc: AnimaDocument, id: string): string[] => {
   return parent ? [id, ...chain(doc, parent)] : [id];
 };
 
-// keepWorld rewrites a moved node's rest transform, never its tracks, and the motion of the old and new
-// ancestors no longer composes the same way.
+// keepWorld rewrites a moved node's rest transform, never its tracks, and whatever the old and new ancestors
+// animate (motion, opacity, blur, ...) no longer composes the same way.
 function animatedMove(before: AnimaDocument, after: AnimaDocument, id: string): string | undefined {
-  const moving = [...chain(before, id), ...chain(after, id)].find((n) => before.nodes[n] && hasTracks(before, n, (p) => MOTION_PROPS.test(p)));
+  const moving = [...chain(before, id), ...chain(after, id)].find((n) => before.nodes[n] && hasTracks(before, n));
   return moving && `${id} would move between groups while ${moving} "${before.nodes[moving]!.name}" is animated`;
 }
 

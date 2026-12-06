@@ -4,8 +4,9 @@ import { applyRecognition, step } from "./gate.js";
 import { overlappingPairs } from "./sheet.js";
 
 // Back to front: a, b (overlaps a), group g (animated, holding c), d, then clip group k: mask m, hidden helper h,
-// content inside the mask; then clip groups k2 (animated mask, content) and k1 (static mask on the same spot, x, x2).
-function scene(): { ed: Editor; ids: Record<"a" | "b" | "c" | "d" | "g" | "m" | "h" | "x" | "k2", string> } {
+// content inside the mask; then clip groups k2 (animated mask, content) and k1 (static mask on the same spot, x, x2);
+// then e and group bg (blur animated, holding f).
+function scene(): { ed: Editor; ids: Record<"a" | "b" | "c" | "d" | "g" | "m" | "h" | "x" | "k2" | "e" | "bg", string> } {
   const ed = createEditor();
   ed.execute("doc.new", { name: "gate", width: 200, height: 200, background: "#ffffff" });
   const rect = (x: number, y: number, size = 40, visible = true) =>
@@ -27,10 +28,14 @@ function scene(): { ed: Editor; ids: Record<"a" | "b" | "c" | "d" | "g" | "m" | 
   const k2 = clip([m2, rect(150, 95, 10)]);
   const [m1, x] = [rect(150, 95, 20), rect(150, 95, 10)];
   clip([m1, x, rect(150, 95, 10)]);
+  const e = rect(5, 5, 10);
+  const bg = ed.execute<{ id: string }>("node.group", { ids: [rect(5, 185, 10)] }).id;
   ed.execute("anim.new", { name: "move", loop: "none", duration: 1 });
   ed.execute("keyframe.set", { nodeId: g, prop: "transform.x", time: 1, value: 10 });
   ed.execute("keyframe.set", { nodeId: m2, prop: "transform.y", time: 1, value: 60 });
-  return { ed, ids: { a, b, c, d, g, m, h, x, k2 } };
+  ed.execute("keyframe.set", { nodeId: bg, prop: "blur", time: 0, value: 0 });
+  ed.execute("keyframe.set", { nodeId: bg, prop: "blur", time: 1, value: 4 });
+  return { ed, ids: { a, b, c, d, g, m, h, x, k2, e, bg } };
 }
 
 describe("applyRecognition", () => {
@@ -39,6 +44,7 @@ describe("applyRecognition", () => {
     ["lifting a shape over an animated one it clears at rest", (i) => [step("node.group", { ids: [i.b!, i.d!] })], /restacks overlapping nodes/],
     ["a moved world transform", (i) => [step("node.update", { id: i.a!, props: { transform: { x: 45 } } })], /world transform changed/],
     ["a move out of an animated group", (i) => [step("node.reparent", { id: i.c!, parent: null, index: 2 })], /is animated/],
+    ["a move into a group with a blur track", (i) => [step("node.reparent", { id: i.e!, parent: i.bg!, index: 0 })], /is animated/],
     ["deleting a group that still holds a shape", (i) => [step("node.delete", { ids: [i.g!] })], /shapes deleted/],
     ["grouping a clip mask", (i) => [step("node.group", { ids: [i.m!, i.h!] })], /would lose its mask/],
     ["moving a shape to another clip group whose mask coincides at rest", (i) => [step("node.reparent", { id: i.x!, parent: i.k2! })], /clip masks changed/],

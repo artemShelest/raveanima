@@ -181,7 +181,7 @@ at `127.0.0.1:11434` only.
   on a scratch copy against the checks of the final apply, and a failing part hands its members to its parent part.
   Those checks: no shape deleted; no two overlapping shapes swap front and back; every shape keeps its world matrix,
   effective visibility, opacity, group effects and clip mask ids; no node changes parent while it, an old or a new ancestor has
-  transform, opacity or visibility tracks; the camera group is untouched; a clip group keeps its first child (the
+  tracks on any property; the camera group is untouched; a clip group keeps its first child (the
   mask) in place; the render matches (no RGBA channel off by more than 8); only names, parents, transforms and
   group children change; a deleted node is a group that had children and no tracks; a pivot never moves on a node with rotation or scale tracks. A pivot farther outside the part than
   the `packages/agent` scene-check margin is dropped. The plan is applied through `applyPlan` as one undo step that
