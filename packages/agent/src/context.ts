@@ -143,8 +143,3 @@ export function userMessage(ed: Editor, prompt: string, scope?: readonly string[
 export function correctionMessage(error: string): string {
   return `The plan was rejected and the scene is unchanged.\nError: ${error}\nReply with a corrected full plan (all steps, not only the fix).`;
 }
-
-export function emptyPlanMessage(added: readonly { type: string; name?: string }[]): string {
-  const listed = added.map((n) => `${n.type} ${JSON.stringify(n.name ?? "")}`).join(", ") || "nothing";
-  return `An earlier plan for this request drew nothing (it added only ${listed}), so it was rolled back and the scene above is unchanged.\nReply with one complete plan that draws every part of the request, each with geometry and a visible fill or stroke.`;
-}

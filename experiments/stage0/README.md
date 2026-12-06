@@ -103,9 +103,7 @@ artboard it says so, and under one on it, it gives the artboard's span in the pa
 corners; omitted for a singular matrix). It never suggests moving them to another group or changing the camera.
 Gaps and paint issues go in one message (`inkIssuesMessage`). Once per step, that repair gets its own attempt and one
 retry, even past `--attempts`; a second failure that is not kept ends the step with the scene unchanged, except that
-a first gap after a paint-only repair still gets its own named repair. With `SessionConfig.freshEmptyRepair` (the
-ink-style harness's `--fresh-repair`) an `empty` repair does not echo the failed plan: the next attempt is the
-original request again plus a short note of what the rolled-back plan added. A check that
+a first gap after a paint-only repair still gets its own named repair. A check that
 throws is a `check` error, not a style failure. Nothing is ever recoloured automatically.
 
 ## Output

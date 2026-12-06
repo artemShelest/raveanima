@@ -456,7 +456,7 @@ as [Product selector](#product-selector), sampling run 1 temperature 0 seed 42, 
 | A | `f3187d6` (flipbook) | 15 804 chars | none |
 | A + fresh | `f3187d6` with the diff `2acfb6d..ba860d1` applied, uncommitted (`dirty` in its run files) | 15 804 chars | diagnostic, robot only: C's repair on A's prompt |
 | B | `2acfb6d` | 16 576 chars | `PLAN_EXAMPLE` (below) replaces the example; rule: every new part drawn in the same plan, never an empty group or a placeholder |
-| C | `ba860d1`, `--fresh-repair` | 16 576 chars | B, and an `empty` repair restarts from the original request plus a one-line note of what the rolled-back plan added (`SessionConfig.freshEmptyRepair`), instead of echoing the failed plan |
+| C | `ba860d1`, `--fresh-repair` | 16 576 chars | B, and an `empty` repair restarts from the original request plus a one-line note of what the rolled-back plan added (`SessionConfig.freshEmptyRepair` at `ba860d1`, since removed), instead of echoing the failed plan |
 | D | `292ad9f` | 17 179 chars | street only: B, and `CAMERA_EXAMPLE`, a worked pan from the camera's current x that keeps its subject in shot ([Street camera](#street-camera)) |
 
 ```json
@@ -472,7 +472,7 @@ as [Product selector](#product-selector), sampling run 1 temperature 0 seed 42, 
 npx tsx experiments/ink-style/run.ts --model gemma4:31b-it-q4_K_M --vision --arms p --subjects robot --out experiments/ink-style/out/generator-ab/B
 ```
 
-Runs 2 and 3 add `--temperature 0.6 --seed 1` and `--seed 2`; arm C adds `--fresh-repair`; each arm ran from a
+Runs 2 and 3 add `--temperature 0.6 --seed 1` and `--seed 2`; arm C added `--fresh-repair` (a flag of `ba860d1` only); each arm ran from a
 checkout of its source. Raw replies, plans and documents are in the gitignored `out/generator-ab/<arm>/` (street cells in
 `out/generator-ab/street-<arm>/`).
 
@@ -614,7 +614,7 @@ A's and B's off-frame cells as empty or edge-only frames through the pan, and D'
   it in frame at every sample, and none keys the camera from 0 (A 3 of 4, B 2 of 4). It costs 603 characters more.
 - **C (fresh corrective request) should not be the default.** Under B it never fires (no empty plan; replies equal
   B's in 12 of 12 cases), and on A's prompt it changes the resent plan's wording, not the outcome (5 unapplied in
-  both). It stays an opt-in `SessionConfig.freshEmptyRepair` / `--fresh-repair`, off by default.
+  both). It is not in the product: the option and its flag exist only at `ba860d1`.
 - **Gate.** No gate cell is re-measured here; the [Product selector](#product-selector) verdict stands: all four
   modes fail. Both defaults change the system prompt of every prompt, so every gate cell would need re-running at
   the final head `292ad9f`: the 36 product cases (12 robot, 12 walker, 12 street; 72 prompts) over runs 1 to 3. None
