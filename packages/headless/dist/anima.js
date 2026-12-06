@@ -33187,7 +33187,7 @@ var ALLOWED_COMMANDS = [
   "style.set"
 ];
 var PLAN_EXAMPLE = `{"steps":[{"command":"node.add","ref":"cat","params":{"type":"group","props":{"name":"Cat","transform":{"x":480,"y":300}}}},
- {"command":"node.add","ref":"","params":{"type":"ellipse","parent":"$cat","props":{"name":"Body","width":160,"height":90,"fill":"#F2A541","stroke":{"color":"#202020","width":4}}}},
+ {"command":"node.add","ref":"","params":{"type":"ellipse","parent":"$cat","props":{"name":"Body","width":160,"height":90,"fill":null,"stroke":{"color":"#202020","width":4}}}},
  {"command":"node.add","ref":"tail","params":{"type":"path","parent":"$cat","props":{"name":"Tail","transform":{"x":75,"y":0},"points":[{"x":0,"y":0},{"x":50,"y":-50}],"fill":null,"stroke":{"color":"#202020","width":4}}}},
  {"command":"anim.new","ref":"","params":{"loop":"none","duration":6}},
  {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":0,"value":0}},
@@ -33205,7 +33205,8 @@ Rules:
   transform.originX/originY in the node's local coords. Local (0,0) is the centre of a rect, ellipse, polygon or
   star; for a path it is the origin of its point coordinates, for a group the origin of its children's coords.
   For a part that swings, use node.setPivot to put its pivot at the joint (a tail's base, a head's neck), in
-  those local coords; it keeps the part in place.
+  those local coords; it keeps the part in place. A path drawn from its joint (the example's tail) already pivots
+  there.
 - A group's transform.x/y moves all its children. Either place the group with x/y and draw its children in local
   coords around (0,0), or leave the group at (0,0) and draw its children in artboard coords; never both, or the
   offsets add up and the object leaves the artboard.
@@ -33225,12 +33226,12 @@ Rules:
   length, so use it only to make the whole shot slower or faster.
 - Camera: pan and zoom move the camera, never the scene's parts. First run camera.setup (safe to repeat; it
   returns the camera group's id), then key only its transform.x/y or transform.scaleX/scaleY in the active
-  animation, at times within the shot. Its transform.x/y are not 0: key a pan from its current x/y (camera.setup
-  puts them at the artboard centre), and lower x to pan right. Zoom is about its pivot; to zoom on a
-  stated point, first node.setPivot the camera to that point (its local coords are artboard coords).
-  Key the first value at the camera's current x/y and keep the requested subject in shot: lowering x by d moves
-  everything d to the left on screen. Example: a car drawn at x 600..760 on a 960x540 artboard, panned right with
-  the car in shot to the end (on screen at x 450..610 at 6 s), in a scene with an active animation:
+  animation, at times within the shot. Its transform.x/y are not 0 (camera.setup puts them at the artboard
+  centre): key the first value at its current x/y. Lowering x by d pans right, moving everything d to the left on
+  screen; keep the requested subject in shot. Zoom is about its pivot; to zoom on a stated point, first
+  node.setPivot the camera to that point (its local coords are artboard coords). Example: a car drawn at x 600..760
+  on a 960x540 artboard, panned right with the car in shot to the end (on screen at x 450..610 at 6 s); the scene
+  already has an active animation (without one, run anim.new first):
 ${CAMERA_EXAMPLE}
 - When the scene has a camera (scene "camera"), add new scene nodes inside it (parent: its id).
 - To change the look of the whole scene as drawn (hand-drawn cadence, line boil, render all of it in black-and-white
@@ -33243,6 +33244,8 @@ ${CAMERA_EXAMPLE}
   is the batch.
 - Draw everything the request asks for in this one plan: every new part a shape or path with its size or points
   and a visible fill or stroke. A group draws only through its children; never add an empty group or a placeholder.
+- When the request puts one thing behind, in front of or over another, place them so their shapes overlap in
+  frame, not side by side, and add the one behind first: later nodes, and later children of a group, draw on top.
 
 Plan format (a cat whose tail turns):
 ${PLAN_EXAMPLE}
