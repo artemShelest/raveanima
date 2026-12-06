@@ -3,6 +3,8 @@ import type { AttemptTrace, CheckIssue } from "@raveanima/agent";
 import { editor, getUi } from "../store";
 import { ATTEMPTS, ollama, RECOMMENDED_MODEL, sessionConfig, startPrompt, type PromptResult, type PromptRun } from "../prompt";
 import { Icon } from "../icons";
+import { accentError, INK_STYLE_LABELS, paintIssueLines, type InkPref } from "../ink-pref";
+import { InkStyleSection, toneBlocks, useInkPref } from "./InkStyle";
 import { VectorizeJob, VectorizeSettingsSection } from "./Vectorize";
 
 const MODEL_KEY = "anima.promptModel";
@@ -18,6 +20,7 @@ interface Running {
 interface Finished {
   result: PromptResult;
   ms: number;
+  ink: InkPref;
 }
 
 const seconds = (ms: number) => `${Math.round(ms / 1000)} s`;
@@ -45,11 +48,12 @@ function pickModel(names: string[], saved: string | null): string | undefined {
   return names.includes(RECOMMENDED_MODEL) ? RECOMMENDED_MODEL : names[0];
 }
 
-function resultText({ result, ms }: Finished): { text: string; error?: boolean } {
+function resultText({ result, ms, ink }: Finished): { text: string; error?: boolean } {
   switch (result.kind) {
     case "applied":
       return { text: `Applied ${result.commands} commands in ${seconds(ms)}. Undo reverts the whole prompt.` };
     case "rejected":
+      if (result.paintIssues?.length) return { text: `Not applied after ${result.attempts} attempts: the plan kept painting outside ${INK_STYLE_LABELS[ink.style]}. Scene unchanged.`, error: true };
       if (result.outOfScope)
         return { text: `Not applied after ${result.attempts} attempts: the model kept changing layers outside the selection (${result.outOfScope.map((v) => v.name).join(", ")}). Scene unchanged.`, error: true };
       return { text: `Rejected after ${result.attempts} attempts, scene unchanged: ${result.reason}`, error: true };
@@ -81,6 +85,7 @@ export function PromptPanel() {
   const [saved, setSaved] = useState(readModel);
   const [text, setText] = useState("");
   const [run, setRun] = useState<Running | null>(null);
+  const [ink, setInk] = useInkPref();
   const [finished, setFinished] = useState<Finished | null>(null);
   const [now, setNow] = useState(() => performance.now());
 
@@ -110,7 +115,7 @@ export function PromptPanel() {
   const names = models.state === "ready" ? models.names : [];
   const model = pickModel(names, saved);
   const ui = getUi();
-  const canRun = !run && !ui.smPreview && !!model && !!text.trim();
+  const canRun = !run && !ui.smPreview && !!model && !!text.trim() && !accentError(ink) && !toneBlocks(ink);
   const selection = editor.state.selection;
   const scope = run ? null : scopeText(selection);
 
@@ -118,13 +123,13 @@ export function PromptPanel() {
     if (!canRun || !model) return;
     const started = performance.now();
     const sent = text.trim();
-    const handle = startPrompt(editor, ollama, sessionConfig(model, selection.length ? [...selection] : undefined), sent, (a) => setRun((r) => r && { ...r, attempts: [...r.attempts, a] }));
+    const handle = startPrompt(editor, ollama, sessionConfig(model, selection.length ? [...selection] : undefined, ink), sent, (a) => setRun((r) => r && { ...r, attempts: [...r.attempts, a] }));
     setRun({ handle, started, attempts: [] });
     setNow(started);
     setFinished(null);
     void handle.done.then((result) => {
       setRun(null);
-      setFinished({ result, ms: performance.now() - started });
+      setFinished({ result, ms: performance.now() - started, ink });
       if (result.kind === "applied") setText((t) => (t.trim() === sent ? "" : t));
     });
   };
@@ -133,6 +138,7 @@ export function PromptPanel() {
     models.state === "error" ? models.message : models.state === "ready" && !names.length ? `No models installed in Ollama. Pull one, for example "ollama pull ${RECOMMENDED_MODEL}".` : null;
   const done = finished && resultText(finished);
   const warnings = finished?.result.kind === "applied" ? finished.result.warnings : [];
+  const paints = finished?.result.kind === "rejected" && finished.result.paintIssues?.length && finished.ink.style !== "auto" ? paintIssueLines(finished.result.paintIssues, finished.ink.style, finished.ink.accent) : [];
 
   return (
     <section className="prompt">
@@ -175,6 +181,7 @@ export function PromptPanel() {
             </button>
           </div>
           {modelsNote && <p className="prompt-msg err">{modelsNote}</p>}
+          <InkStyleSection pref={ink} onChange={setInk} disabled={!!run} />
           <textarea
             value={text}
             rows={4}
@@ -206,6 +213,7 @@ export function PromptPanel() {
               {done.text}
             </p>
           )}
+          {paints.length > 0 && <p className="prompt-msg err list">{paints.join("\n")}</p>}
           {warnings.length > 0 && (
             <p className="prompt-msg warn">
               Kept with {warnings.length} check warning{warnings.length > 1 ? "s" : ""}: {warnings.map((w) => `${w.name} ${CHECK_LABEL[w.check]}`).join("; ")}

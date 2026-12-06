@@ -69,6 +69,8 @@ layer in place ([`--node`](UNLIMITED_SVG.md#cli-and-mcp)).
   and stops a run whose scene changed while the model was answering (`src/sceneGuard.ts`). The webview calls Ollama
   directly, so the CSP `connect-src` in `src-tauri/tauri.conf.json` allows `http://127.0.0.1:11434` and, for the
   patched [Unlimited-SVG](UNLIMITED_SVG.md#desktop) runtime, `http://127.0.0.1:11435` only.
+- `src/ink-pref.ts`, `src/panels/InkStyle.tsx`: the Prompt panel's ink Style select, a per-project preference in
+  localStorage (`anima.inkStyle:<file path>`) passed to `runStep` as `SessionConfig.inkStyle` and `accent`.
 - `src/vectorize.ts`, `src/usvg-image.ts`, `src/usvg.worker.ts`, `src/panels/Vectorize.tsx`: the desktop
   [Unlimited-SVG](UNLIMITED_SVG.md#desktop) path; the browser decoder and PNG encoder stand in for the headless Skia
   ones, and `prepareUnlimitedSvg` runs in a module worker.

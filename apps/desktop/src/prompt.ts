@@ -1,5 +1,6 @@
 import { OllamaClient, runStep, systemPrompt, type AttemptTrace, type ChatClient, type CheckIssue, type ScopeViolation, type SessionConfig, type StepOutcome } from "@raveanima/agent";
-import type { Editor } from "@raveanima/core";
+import type { Editor, PaintIssue } from "@raveanima/core";
+import { AUTO, usesAccent, type InkPref } from "./ink-pref";
 import { sceneGuard } from "./sceneGuard";
 
 export const ollama = new OllamaClient("http://127.0.0.1:11434");
@@ -8,9 +9,10 @@ export const ATTEMPTS = 3;
 
 // Stage 0 CLI defaults at the temperature of its recommendation (experiments/stage0/RESULTS.md); a fresh seed per
 // run so running a prompt again gives a new sample.
-export const sessionConfig = (model: string, scope?: string[]): SessionConfig => ({
+export const sessionConfig = (model: string, scope?: string[], ink: InkPref = AUTO): SessionConfig => ({
   model,
   scope,
+  ...(ink.style === "auto" ? {} : { inkStyle: ink.style, ...(usesAccent(ink.style) ? { accent: ink.accent } : {}) }),
   think: false,
   attempts: ATTEMPTS,
   checks: true,
@@ -19,7 +21,7 @@ export const sessionConfig = (model: string, scope?: string[]): SessionConfig =>
 
 export type PromptResult =
   | { kind: "applied"; commands: number; warnings: CheckIssue[] }
-  | { kind: "rejected"; attempts: number; reason: string; outOfScope?: ScopeViolation[] }
+  | { kind: "rejected"; attempts: number; reason: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[] }
   | { kind: "cancelled" }
   | { kind: "stale" }
   | { kind: "error"; message: string };
@@ -54,5 +56,5 @@ function toResult(o: StepOutcome, stale: boolean): PromptResult {
   if (o.cancelled) return stale ? { kind: "stale" } : { kind: "cancelled" };
   if (o.applied) return { kind: "applied", commands: o.applied.length, warnings: o.checkWarnings ?? [] };
   const last = o.attempts.at(-1);
-  return { kind: "rejected", attempts: o.attempts.length, reason: last?.error?.message ?? "no plan", outOfScope: last?.outOfScope };
+  return { kind: "rejected", attempts: o.attempts.length, reason: last?.error?.message ?? "no plan", outOfScope: last?.outOfScope, paintIssues: last?.error?.stage === "style" ? last.paintIssues : undefined };
 }

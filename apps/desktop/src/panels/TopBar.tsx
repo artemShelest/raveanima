@@ -90,7 +90,7 @@ export function TopBar() {
 }
 
 const CADENCE_LABELS = { 1: "Smooth", 2: "On twos", 3: "On threes" } as const;
-const TONE_LABELS = { color: "Colour", mono: "Mono", ink: "Ink" } as const;
+export const TONE_LABELS = { color: "Colour", mono: "Mono", ink: "Ink" } as const;
 const BOIL_PRESETS: [number, string][] = [
   [0, "No boil"],
   [0.002, "Light boil"],
