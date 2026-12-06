@@ -19,6 +19,7 @@ export * from "./commands-sm.js";
 export * from "./commands-camera.js";
 export * from "./commands-style.js";
 export * from "./style.js";
+export * from "./paint-roles.js";
 export * from "./boil.js";
 export * from "./embed.js";
 export * from "./guide.js";
