@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
 import { embedHtml, exportLottie, exportSvg, migrateDocument, type AnimaDocument } from "@raveanima/core";
 
@@ -13,7 +13,9 @@ export function readDocument(path: string): AnimaDocument {
 
 export function writeDocument(path: string, doc: AnimaDocument): void {
   mkdirSync(dirname(resolve(path)), { recursive: true });
-  writeFileSync(path, JSON.stringify(doc, null, 2) + "\n");
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(doc, null, 2) + "\n");
+  renameSync(tmp, path);
 }
 
 export type ExportFormat = "anima" | "lottie" | "svg" | "png" | "mp4" | "webm" | "mov" | "gif" | "html";

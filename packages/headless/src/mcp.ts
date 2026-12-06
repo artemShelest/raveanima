@@ -5,15 +5,18 @@ import { loadImage } from "@napi-rs/canvas";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { checkVectorRuntime, type VectorClient } from "@raveanima/agent";
 import { ANIMA_VERSION, GUIDE, createEditor } from "@raveanima/core";
 import type { Backend } from "./backend.js";
 import { exportTo, readDocument } from "./io.js";
 import { renderContactSheet, renderPng } from "./render.js";
+import { encodePng, vectorizeImage } from "./vectorize.js";
 
 export interface McpOptions {
   backend: Backend;
   /** File access is limited to these directories (default: home). */
   roots?: string[];
+  vectorize?: { client: VectorClient; model: string };
 }
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
@@ -22,7 +25,7 @@ const text = (v: unknown): { content: Content[] } => ({
   content: [{ type: "text", text: typeof v === "string" ? v : JSON.stringify(v, null, 1) }],
 });
 
-export function buildServer({ backend, roots = [homedir()] }: McpOptions): McpServer {
+export function buildServer({ backend, roots = [homedir()], vectorize }: McpOptions): McpServer {
   const server = new McpServer({ name: "anima", version: ANIMA_VERSION });
   // The registry is the same in every backend, so a local editor answers schema questions.
   const registry = createEditor();
@@ -34,10 +37,10 @@ export function buildServer({ backend, roots = [homedir()] }: McpOptions): McpSe
   };
 
   const guard =
-    <A>(fn: (a: A) => Promise<{ content: Content[] }>) =>
-    async (a: A) => {
+    <A, E>(fn: (a: A, extra: E) => Promise<{ content: Content[] }>) =>
+    async (a: A, extra: E) => {
       try {
-        return await fn(a);
+        return await fn(a, extra);
       } catch (e) {
         return { content: [{ type: "text" as const, text: `Error: ${(e as Error).message}` }], isError: true };
       }
@@ -172,6 +175,24 @@ export function buildServer({ backend, roots = [homedir()] }: McpOptions): McpSe
       return { content: [{ type: "image", data: png.toString("base64"), mimeType: "image/png" }] };
     }),
   );
+
+  if (vectorize) {
+    server.registerTool(
+      "reference_vectorize",
+      {
+        title: "Vectorize a reference image",
+        description:
+          "Opt-in Unlimited-SVG on the local patched Ollama: turn a .png/.jpg/.webp (absolute path) into editable paths in a new group; takes minutes. Fits the artboard, centred, unless width (px) and top-left x,y are given. The image is kept as a hidden reference node below the group; one undo step. An unverified runtime or a rejected SVG imports nothing.",
+        inputSchema: { path: z.string(), width: z.number().positive().optional(), x: z.number().optional(), y: z.number().optional(), name: z.string().optional() },
+      },
+      guard(async ({ path, ...opts }, { signal }: { signal: AbortSignal }) => text(await vectorizeImage(backend, vectorize.client, vectorize.model, safePath(path), { ...opts, signal }))),
+    );
+    server.registerTool(
+      "reference_vectorize_check",
+      { title: "Check the vectorize runtime", description: "Self-test of the Unlimited-SVG runtime and model; status ok means reference_vectorize can run.", inputSchema: {} },
+      guard(async (_, { signal }: { signal: AbortSignal }) => text(await checkVectorRuntime(vectorize.client, vectorize.model, { encodePng, signal }))),
+    );
+  }
 
   return server;
 }
