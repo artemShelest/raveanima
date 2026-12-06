@@ -29,6 +29,7 @@ const DIFF_THRESHOLD = 32;
 // Stroke half-width plus antialiasing around a part's geometric bounds, as in smoke.ts.
 const REGION_PAD = 6;
 const SHEET_FRAMES = 9;
+const MIN_SWING_DEGREES = 5;
 // resvg and Skia antialias edges differently; the recorded runs stay below 0.03 %.
 const SVG_TOLERANCE_PCT = 0.1;
 const TAIL = /\btail\b/;
@@ -97,11 +98,14 @@ const summary = (d: SceneDiff) => ({
 
 const tailScope = (doc: AnimaDocument, parts: Parts) => new Set(expandScope(doc, parts.tails));
 
+const range = (keys: Keyframe[]) => (keys.length ? Math.max(...keys.map((k) => Number(k.value))) - Math.min(...keys.map((k) => Number(k.value))) : 0);
+
 // One full cycle: the next key that repeats key 0's value and heads the same way (0, +a, 0, -a, 0 is one cycle).
 function cyclePeriod(keys: Keyframe[]): number | null {
   const slope = (i: number) => Math.sign(Number(keys[i + 1]!.value) - Number(keys[i]!.value));
   for (let k = 1; k < keys.length; k++)
-    if (isDeepStrictEqual(keys[k]!.value, keys[0]!.value) && (k === keys.length - 1 || slope(k) === slope(0))) return +(keys[k]!.time - keys[0]!.time).toFixed(3);
+    if (isDeepStrictEqual(keys[k]!.value, keys[0]!.value) && (k === keys.length - 1 || slope(k) === slope(0)) && range(keys.slice(0, k + 1)) >= MIN_SWING_DEGREES)
+      return +(keys[k]!.time - keys[0]!.time).toFixed(3);
   return null;
 }
 
@@ -176,15 +180,19 @@ interface FinalChecks {
 
 function verdict(parts: Parts, moved: ReturnType<typeof moveOne>[], steps: StepResult[], m: FinalChecks, final: AnimaDocument): Record<string, boolean> {
   const step = (id: string) => steps.find((s) => s.id === id);
-  const period = (s?: StepResult) => Math.max(0, ...(s?.tailCycles ?? []).map((c) => c.periodS ?? 0));
+  const period = (s?: StepResult) => {
+    const ps = (s?.tailCycles ?? []).map((c) => c.periodS);
+    return ps.length && ps.every((p) => p !== null) ? Math.max(...(ps as number[])) : null;
+  };
   const anim = final.animations.find((a) => a.id === final.activeAnimation);
-  const swings = (id: string) => !!anim?.tracks.some((t) => expandScope(final, [id]).includes(t.nodeId) && t.prop === "transform.rotation");
+  const swings = (id: string) => !!anim?.tracks.some((t) => expandScope(final, [id]).includes(t.nodeId) && t.prop === "transform.rotation" && range(t.keys) >= MIN_SWING_DEGREES);
+  const [before, after] = [period(step("walk")), period(step("slower"))];
   const items: Record<string, boolean> = { "parts found": parts.tails.length > 0 && !!parts.head && parts.legs.length > 0 };
   for (const [label, id] of [["tail", parts.tails[0]], ["head", parts.head], ["leg", parts.legs[0]]] as const) items[`move one ${label}`] = !!moved.find((x) => x.id === id)?.pass;
   for (const s of MOTION) items[`${s.id} applied, ids kept`] = !!step(s.id)?.applied && !!step(s.id)?.idsKept;
-  items["tail wags"] = (step("tail")?.tailCycles.length ?? 0) > 0;
+  items["tail wags"] = period(step("tail")) !== null;
   items["walk swings every leg"] = parts.legs.length > 0 && parts.legs.every(swings);
-  items["slower: only tail tracks, longer cycle"] = !!step("slower")?.onlyTailTracksChanged && period(step("slower")) > period(step("walk"));
+  items["slower: only tail tracks, longer cycle"] = !!step("slower")?.onlyTailTracksChanged && before !== null && after !== null && after > before;
   items["undo/redo exact"] = m.history.undoExact && m.history.redoExact;
   items["save/reopen identical"] = m.reopen.equalDocument && m.reopen.equalRenders;
   items["export matches editor"] = m.export.editorVsPng.pctDiffering === 0 && m.export.editorVsSvg.pctDiffering <= SVG_TOLERANCE_PCT;
