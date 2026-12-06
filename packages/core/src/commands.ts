@@ -8,7 +8,7 @@ import { ANIMATABLE_PROPS, getProp } from "./props.js";
 import { exportSvg } from "./render.js";
 import { docStyle } from "./style.js";
 import { ColorSchema, EaseSchema, NODE_TYPES, NodePatch, PathPointSchema } from "./schema.js";
-import type { AnimaDocument, AnimaNode, GroupNode, Stroke } from "./types.js";
+import type { AnimaDocument, AnimaNode, GroupNode, Paint, Stroke } from "./types.js";
 
 const Id = z.string().min(1);
 const Time = z.number().finite().min(0);
@@ -56,6 +56,19 @@ function inspectValue(prop: string, v: unknown): unknown {
   return v;
 }
 
+// Rest-pose paints in the shorthand node.add/node.update accept, so an agent can copy them back; gradients as stops.
+function paintSummary(p: Paint) {
+  if (p.type === "none") return null;
+  return p.type === "solid" ? p.color : { type: p.type, stops: p.stops.map((s) => s.color) };
+}
+
+function paints(n: AnimaNode) {
+  if (n.type === "group") return {};
+  const s = n.stroke && paintSummary(n.stroke.paint);
+  const width = n.stroke && round(n.stroke.width, 1);
+  return { fill: paintSummary(n.fill), stroke: s === null ? null : typeof s === "string" ? { color: s, width } : { paint: s, width } };
+}
+
 function summary(doc: AnimaDocument) {
   const tree: unknown[] = [];
   walkNodes(doc, (n, depth) => {
@@ -78,6 +91,7 @@ function summary(doc: AnimaDocument) {
         originX: round(t.originX, 1),
         originY: round(t.originY, 1),
       },
+      ...paints(n),
     });
   });
   return {
@@ -181,7 +195,7 @@ export const coreCommands: CommandDef[] = [
     id: "doc.inspect",
     title: "Inspect document",
     description:
-      "Compact overview: artboard, node tree with world bounds and local transform, animations and their tracks with key times and values (path points as point counts).",
+      "Compact overview: artboard, node tree with world bounds, local transform and fill/stroke paints, animations and their tracks with key times and values (path points as point counts).",
     params: z.object({}),
     mutates: false,
     run: ({ doc }) => summary(doc),

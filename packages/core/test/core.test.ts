@@ -46,6 +46,20 @@ describe("editor commands", () => {
     expect(() => ed.execute("nod.add")).toThrow(/Unknown command/);
   });
 
+  const ink = { type: "solid", color: "#202020" };
+  it.each([
+    [{ fill: { color: "#202020" } }, { fill: ink }],
+    [{ stroke: { color: "#202020", width: 3 } }, { stroke: { paint: ink, width: 3 } }],
+    [{ stroke: { paint: { color: "#202020" } } }, { stroke: { paint: ink, width: 2 } }],
+    [{ fill: { type: "linear", color: "#202020" } }, /props\.fill: expects .*\{type:"linear",from,to,stops/],
+    [{ stroke: { color: "#202020", paint: "#ffffff" } }, /props\.stroke: expects .*give paint or color, not both/],
+  ])("normalises solid paint shorthand %j or names the expected shape", (props, expected) => {
+    const ed = createEditor();
+    if (expected instanceof RegExp) return void expect(() => ed.execute("node.add", { type: "rect", props })).toThrow(expected);
+    const { id } = ed.execute<{ id: string }>("node.add", { type: "rect", props });
+    expect(ed.doc.nodes[id]).toMatchObject(expected);
+  });
+
   it("coalesces a drag into one undo step", () => {
     const ed = createEditor();
     const { id } = ed.execute<{ id: string }>("node.add", { type: "ellipse" });
@@ -212,13 +226,14 @@ describe("retime, pivot and inspect", () => {
     expect(ed.doc.animations[0]!.tracks[0]!.keys.map((k) => k.time)).toEqual(before);
   });
 
-  it("doc.inspect reports local transforms and key values", () => {
+  it("doc.inspect reports local transforms, paints and key values", () => {
     const { ed, id } = keyed();
     ed.execute("node.update", { id, props: { transform: { rotation: 12.345, scaleX: 0.04, originY: 10 } } });
-    const p = ed.execute<{ id: string }>("node.add", { type: "path", props: { points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] } }).id;
+    const p = ed.execute<{ id: string }>("node.add", { type: "path", props: { points: [{ x: 0, y: 0 }, { x: 1, y: 1 }], fill: null, stroke: { color: "#202020", width: 3 } } }).id;
     ed.execute("keyframe.set", { nodeId: p, prop: "points", time: 0 });
     const out = ed.execute<{ nodes: { id: string; transform: unknown }[]; animations: { tracks: { prop: string; values: unknown[] }[] }[] }>("doc.inspect");
     expect(out.nodes.find((n) => n.id === id)!.transform).toEqual({ x: 100, y: 100, rotation: 12.3, scaleX: 0.04, scaleY: 1, originX: 0, originY: 10 });
+    expect(out.nodes.find((n) => n.id === p)).toMatchObject({ fill: null, stroke: { color: "#202020", width: 3 } });
     expect(out.animations[0]!.tracks.map((t) => t.values)).toEqual([[120, 300], ["#00ff00"], [2]]);
   });
 });
