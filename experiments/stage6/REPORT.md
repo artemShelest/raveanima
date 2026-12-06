@@ -191,8 +191,7 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
    reported.
 2. **Loop mode is neither exported nor warned.** `exportLottie` never reads `Animation.loop`; Lottie has no field
    for it, so a `pingpong` clip plays forward in every player. dotLottie can carry it.
-3. **`<anima-player>` had no public seek.** Fixed: `currentTime`, `duration`, `play()`, `pause()` ([README](../../README.md#web-player)).
-4. **`createEditor(doc)` edits the object it is given** rather than a copy; callers that reuse the document must pass
+3. **`createEditor(doc)` edits the object it is given** rather than a copy; callers that reuse the document must pass
    a clone.
 
 ## Follow-up work, ranked
@@ -208,9 +207,8 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
    before promising it.
 4. Optional boil baking for Lottie: per-shape hold path keys with a boil cycle of a few drawings and coarser cuts, to
    keep the file in the hundreds of KB. Build it and measure it in the players; the numbers above are estimates.
-5. A public seek on `<anima-player>` (finding 3).
-6. Text to paths for Lottie (already warned), if text appears in real cartoons.
-7. Not planned: a structural SMIL exporter, a `.riv` writer, a new format.
+5. Text to paths for Lottie (already warned), if text appears in real cartoons.
+6. Not planned: a structural SMIL exporter, a `.riv` writer, a new format.
 
 ## Not verified
 

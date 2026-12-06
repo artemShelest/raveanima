@@ -67,6 +67,6 @@ the report quotes.
 
 Fidelity is the Stage 4 metric (`../stage4/fidelity.ts`) per frame: mean absolute channel difference out of 255
 and the share of pixels where a channel differs by more than 32. The flipbook is sampled mid-frame, off the discrete
-SMIL boundaries. `<anima-player>` has no public seek, so the harness pauses it and sets its `time` field, and turns
+SMIL boundaries. The harness pauses `<anima-player>` and sets its `currentTime`, and turns
 a state machine off (`state-machine="none"`) to compare the clip. Before that, the state machine probe moves the
 mouse onto the artboard's centre, clicks and leaves, and records the state after each step.

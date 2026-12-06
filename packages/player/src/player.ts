@@ -63,6 +63,14 @@ function inside(doc: AnimaDocument, n: AnimaNode, x: number, y: number): boolean
   return hitCtx!.isPointInStroke(p, l.x, l.y);
 }
 
+/** Player time for clip time `t`; a pingpong clip keeps the direction it plays at `now`. */
+function seekTime(clip: Animation, t: number, now: number): number {
+  const local = localTime(clip, t);
+  const d = clip.duration;
+  const backwards = clip.loop === "pingpong" && ((now % (2 * d)) + 2 * d) % (2 * d) > d;
+  return backwards ? 2 * d - local : local;
+}
+
 export class AnimaPlayer extends HTMLElement {
   static observedAttributes = ["src", "state-machine", "animation", "fit", "paused"];
   doc: AnimaDocument | null = null;
@@ -161,7 +169,6 @@ export class AnimaPlayer extends HTMLElement {
     return this.clip()?.duration ?? NaN;
   }
 
-  /** Seconds into the playing clip, after its loop mode. */
   get currentTime(): number {
     const clip = this.clip();
     return clip ? localTime(clip, this.machine ? this.machine.current.time : this.time) : 0;
@@ -170,7 +177,8 @@ export class AnimaPlayer extends HTMLElement {
   set currentTime(t: number) {
     if (!Number.isFinite(t)) throw new TypeError(`anima-player: currentTime must be a finite number, got ${t}`);
     if (this.machine) throw new DOMException('anima-player: a state machine drives the time; set state-machine="none" to seek', "InvalidStateError");
-    this.time = t;
+    const clip = this.clip();
+    this.time = clip ? seekTime(clip, t, this.time) : t;
     this.dirty = true;
   }
 
