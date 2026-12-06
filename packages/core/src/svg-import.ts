@@ -37,7 +37,7 @@ export interface SvgImport {
 
 // ---------------------------------------------------------------- XML
 
-interface XmlEl {
+export interface XmlEl {
   tag: string;
   attrs: Record<string, string>;
   children: XmlEl[];
@@ -58,13 +58,19 @@ function decodeEntities(s: string, ents: Record<string, string>): string {
   });
 }
 
-function parseXml(src: string, warn: (m: string) => void): XmlEl {
+export function parseXml(src: string, warn: (m: string) => void): XmlEl {
   const doc: XmlEl = { tag: "#document", attrs: {}, children: [], text: "", parent: null };
   const ents: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
   const stack: XmlEl[] = [doc];
   const top = () => stack[stack.length - 1];
+  const open = new Map<string, number>();
   const isWs = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\r";
   const n = src.length;
+  const find = (token: string, from: number, what: string) => {
+    const e = src.indexOf(token, from);
+    if (e < 0) warn(`Unterminated ${what}`);
+    return e;
+  };
   let i = 0;
   while (i < n) {
     const lt = src.indexOf("<", i);
@@ -74,18 +80,18 @@ function parseXml(src: string, warn: (m: string) => void): XmlEl {
     }
     if (lt > i) top().text += decodeEntities(src.slice(i, lt), ents);
     if (src.startsWith("<!--", lt)) {
-      const e = src.indexOf("-->", lt + 4);
+      const e = find("-->", lt + 4, "comment");
       i = e < 0 ? n : e + 3;
       continue;
     }
     if (src.startsWith("<![CDATA[", lt)) {
-      const e = src.indexOf("]]>", lt + 9);
+      const e = find("]]>", lt + 9, "CDATA section");
       top().text += src.slice(lt + 9, e < 0 ? n : e);
       i = e < 0 ? n : e + 3;
       continue;
     }
     if (src.startsWith("<?", lt)) {
-      const e = src.indexOf("?>", lt + 2);
+      const e = find("?>", lt + 2, "processing instruction");
       i = e < 0 ? n : e + 2;
       continue;
     }
@@ -104,19 +110,20 @@ function parseXml(src: string, warn: (m: string) => void): XmlEl {
         }
         j++;
       }
+      if (j >= n) warn("Unterminated declaration");
       for (const m of src.slice(lt, j).matchAll(/<!ENTITY\s+([^\s%]+)\s+(["'])([\s\S]*?)\2\s*>/g)) ents[m[1]] = m[3];
       i = j + 1;
       continue;
     }
     if (src[lt + 1] === "/") {
-      const e = src.indexOf(">", lt);
+      const e = find(">", lt, "closing tag");
       const name = src.slice(lt + 2, e < 0 ? n : e).trim();
       i = e < 0 ? n : e + 1;
-      let k = stack.length - 1;
-      while (k > 0 && stack[k].tag !== name) k--;
-      if (k > 0) {
+      if (open.get(name)) {
+        let k = stack.length - 1;
+        while (stack[k].tag !== name) k--;
         if (k !== stack.length - 1) warn(`Mismatched closing tag </${name}>`);
-        stack.length = k;
+        for (const el of stack.splice(k)) open.set(el.tag, open.get(el.tag)! - 1);
       } else warn(`Unexpected closing tag </${name}>`);
       continue;
     }
@@ -130,17 +137,19 @@ function parseXml(src: string, warn: (m: string) => void): XmlEl {
     const el: XmlEl = { tag: nm[0], attrs: {}, children: [], text: "", parent: top() };
     let j = NAME_RE.lastIndex;
     let selfClose = false;
+    let ended = false;
     while (j < n) {
       while (j < n && isWs(src[j])) j++;
       const c = src[j];
       if (c === ">") {
         j++;
+        ended = true;
         break;
       }
       if (c === "/") {
         j++;
         if (src[j] === ">") {
-          selfClose = true;
+          selfClose = ended = true;
           j++;
           break;
         }
@@ -160,7 +169,7 @@ function parseXml(src: string, warn: (m: string) => void): XmlEl {
         while (j < n && isWs(src[j])) j++;
         const q = src[j];
         if (q === '"' || q === "'") {
-          const e = src.indexOf(q, j + 1);
+          const e = find(q, j + 1, "attribute value");
           value = src.slice(j + 1, e < 0 ? n : e);
           j = e < 0 ? n : e + 1;
         } else {
@@ -171,16 +180,20 @@ function parseXml(src: string, warn: (m: string) => void): XmlEl {
       }
       el.attrs[an[0]] = decodeEntities(value, ents);
     }
+    if (!ended) warn(`Unterminated tag <${el.tag}>`);
     i = j;
     top().children.push(el);
-    if (!selfClose) stack.push(el);
+    if (!selfClose) {
+      stack.push(el);
+      open.set(el.tag, (open.get(el.tag) ?? 0) + 1);
+    }
   }
   if (stack.length > 1) warn(`Unclosed element <${top().tag}>`);
   return doc;
 }
 
 /** "svg:rect" -> "rect"; other prefixes (inkscape:, sodipodi:) are kept so they never match SVG tags. */
-function localName(tag: string): string {
+export function localName(tag: string): string {
   return tag.startsWith("svg:") ? tag.slice(4) : tag;
 }
 
@@ -195,7 +208,7 @@ function parseNumbers(s: string): number[] {
 
 const UNITS: Record<string, number> = { "": 1, px: 1, pt: 4 / 3, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, em: 16, ex: 8 };
 
-function parseLength(s: string | undefined, ref: number): number | null {
+export function parseLength(s: string | undefined, ref: number): number | null {
   if (s == null) return null;
   const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(px|pt|pc|mm|cm|in|em|ex|%)?\s*$/i.exec(s);
   if (!m) return null;
@@ -212,7 +225,7 @@ function parseOpacity(s: string | undefined, def: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
-type Matrix = [number, number, number, number, number, number];
+export type Matrix = [number, number, number, number, number, number];
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
 /** m · n (n is applied first). */
@@ -227,6 +240,8 @@ function mul(m: Matrix, n: Matrix): Matrix {
   ];
 }
 
+export { mul as mulMatrix };
+
 const det = (m: Matrix) => m[0] * m[3] - m[1] * m[2];
 const translate = (x: number, y: number): Matrix => [1, 0, 0, 1, x, y];
 const apply = (m: Matrix, x: number, y: number) => ({ x: m[0] * x + m[2] * y + m[4] || 0, y: m[1] * x + m[3] * y + m[5] || 0 });
@@ -238,7 +253,7 @@ function cosSin(deg: number): [number, number] {
   return [snap(Math.cos(r)), snap(Math.sin(r))];
 }
 
-function parseTransform(s: string, warn: (m: string) => void): Matrix {
+export function parseTransform(s: string, warn: (m: string) => void): Matrix {
   let m = IDENTITY;
   const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
   for (const t of s.matchAll(re)) {
@@ -590,7 +605,7 @@ function arcTo(b: Builder, x1: number, y1: number, rx: number, ry: number, phiDe
 const PATH_CMDS = "MmLlHhVvCcSsQqTtAaZz";
 const BAD_PATH = { bad: true };
 
-function parsePath(d: string, warn: (m: string) => void): SvgContour[] {
+export function parsePath(d: string, warn: (m: string) => void): SvgContour[] {
   const b = new Builder();
   const n = d.length;
   let i = 0;
@@ -1114,6 +1129,11 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
   return [];
 }
 
+/** `tag` is passed separately so callers can match more loosely than the importer does. */
+export function elementContours(el: XmlEl, tag: string, vw: number, vh: number, warn: (m: string) => void): SvgContour[] {
+  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set() }, el, tag);
+}
+
 function pathNode(st: State, name: string, opacity: number, style: Style, local: SvgContour[], m: Matrix): SvgNode | null {
   if (!local.length) return null;
   let box: Box | null | undefined;
@@ -1212,6 +1232,16 @@ function walk(st: State, el: XmlEl, ctx: Ctx, viaUse = false): SvgNode | null {
 
 // ---------------------------------------------------------------- entry point
 
+export function rootViewport(r: XmlEl, warn: (m: string) => void): Pick<SvgImport, "width" | "height" | "viewBox"> {
+  const pct = (s: string | undefined) => (s && s.includes("%") ? undefined : s);
+  const vb = parseViewBox(r.attrs.viewBox, warn);
+  const w = parseLength(pct(r.attrs.width), 0);
+  const h = parseLength(pct(r.attrs.height), 0);
+  const width = w !== null && w > 0 ? w : vb ? vb[2] : 300;
+  const height = h !== null && h > 0 ? h : vb ? vb[3] : 150;
+  return { width, height, viewBox: vb ?? [0, 0, width, height] };
+}
+
 export function parseSvg(svg: string): SvgImport {
   const warnings: string[] = [];
   const seen = new Set<string>();
@@ -1240,13 +1270,7 @@ export function parseSvg(svg: string): SvgImport {
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
 
-  const pct = (s: string | undefined) => (s && s.includes("%") ? undefined : s);
-  const vb = parseViewBox(r.attrs.viewBox, warn);
-  const w = parseLength(pct(r.attrs.width), 0);
-  const h = parseLength(pct(r.attrs.height), 0);
-  const width = w !== null && w > 0 ? w : vb ? vb[2] : 300;
-  const height = h !== null && h > 0 ? h : vb ? vb[3] : 150;
-  const viewBox: [number, number, number, number] = vb ?? [0, 0, width, height];
+  const { width, height, viewBox } = rootViewport(r, warn);
 
   const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set() };
   const d = declared(st, r);

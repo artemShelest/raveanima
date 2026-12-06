@@ -29495,8 +29495,14 @@ function parseXml(src, warn) {
   const ents = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
   const stack = [doc];
   const top = () => stack[stack.length - 1];
+  const open2 = /* @__PURE__ */ new Map();
   const isWs = (c) => c === " " || c === "	" || c === "\n" || c === "\r";
   const n = src.length;
+  const find = (token, from, what) => {
+    const e = src.indexOf(token, from);
+    if (e < 0) warn(`Unterminated ${what}`);
+    return e;
+  };
   let i = 0;
   while (i < n) {
     const lt = src.indexOf("<", i);
@@ -29506,18 +29512,18 @@ function parseXml(src, warn) {
     }
     if (lt > i) top().text += decodeEntities(src.slice(i, lt), ents);
     if (src.startsWith("<!--", lt)) {
-      const e = src.indexOf("-->", lt + 4);
+      const e = find("-->", lt + 4, "comment");
       i = e < 0 ? n : e + 3;
       continue;
     }
     if (src.startsWith("<![CDATA[", lt)) {
-      const e = src.indexOf("]]>", lt + 9);
+      const e = find("]]>", lt + 9, "CDATA section");
       top().text += src.slice(lt + 9, e < 0 ? n : e);
       i = e < 0 ? n : e + 3;
       continue;
     }
     if (src.startsWith("<?", lt)) {
-      const e = src.indexOf("?>", lt + 2);
+      const e = find("?>", lt + 2, "processing instruction");
       i = e < 0 ? n : e + 2;
       continue;
     }
@@ -29535,19 +29541,20 @@ function parseXml(src, warn) {
         }
         j2++;
       }
+      if (j2 >= n) warn("Unterminated declaration");
       for (const m of src.slice(lt, j2).matchAll(/<!ENTITY\s+([^\s%]+)\s+(["'])([\s\S]*?)\2\s*>/g)) ents[m[1]] = m[3];
       i = j2 + 1;
       continue;
     }
     if (src[lt + 1] === "/") {
-      const e = src.indexOf(">", lt);
+      const e = find(">", lt, "closing tag");
       const name = src.slice(lt + 2, e < 0 ? n : e).trim();
       i = e < 0 ? n : e + 1;
-      let k = stack.length - 1;
-      while (k > 0 && stack[k].tag !== name) k--;
-      if (k > 0) {
+      if (open2.get(name)) {
+        let k = stack.length - 1;
+        while (stack[k].tag !== name) k--;
         if (k !== stack.length - 1) warn(`Mismatched closing tag </${name}>`);
-        stack.length = k;
+        for (const el2 of stack.splice(k)) open2.set(el2.tag, open2.get(el2.tag) - 1);
       } else warn(`Unexpected closing tag </${name}>`);
       continue;
     }
@@ -29561,17 +29568,19 @@ function parseXml(src, warn) {
     const el = { tag: nm[0], attrs: {}, children: [], text: "", parent: top() };
     let j = NAME_RE.lastIndex;
     let selfClose = false;
+    let ended = false;
     while (j < n) {
       while (j < n && isWs(src[j])) j++;
       const c = src[j];
       if (c === ">") {
         j++;
+        ended = true;
         break;
       }
       if (c === "/") {
         j++;
         if (src[j] === ">") {
-          selfClose = true;
+          selfClose = ended = true;
           j++;
           break;
         }
@@ -29591,7 +29600,7 @@ function parseXml(src, warn) {
         while (j < n && isWs(src[j])) j++;
         const q = src[j];
         if (q === '"' || q === "'") {
-          const e = src.indexOf(q, j + 1);
+          const e = find(q, j + 1, "attribute value");
           value = src.slice(j + 1, e < 0 ? n : e);
           j = e < 0 ? n : e + 1;
         } else {
@@ -29602,9 +29611,13 @@ function parseXml(src, warn) {
       }
       el.attrs[an[0]] = decodeEntities(value, ents);
     }
+    if (!ended) warn(`Unterminated tag <${el.tag}>`);
     i = j;
     top().children.push(el);
-    if (!selfClose) stack.push(el);
+    if (!selfClose) {
+      stack.push(el);
+      open2.set(el.tag, (open2.get(el.tag) ?? 0) + 1);
+    }
   }
   if (stack.length > 1) warn(`Unclosed element <${top().tag}>`);
   return doc;
@@ -30514,6 +30527,15 @@ function walk(st, el, ctx, viaUse = false) {
       return null;
   }
 }
+function rootViewport(r, warn) {
+  const pct = (s) => s && s.includes("%") ? void 0 : s;
+  const vb = parseViewBox(r.attrs.viewBox, warn);
+  const w = parseLength(pct(r.attrs.width), 0);
+  const h = parseLength(pct(r.attrs.height), 0);
+  const width = w !== null && w > 0 ? w : vb ? vb[2] : 300;
+  const height = h !== null && h > 0 ? h : vb ? vb[3] : 150;
+  return { width, height, viewBox: vb ?? [0, 0, width, height] };
+}
 function parseSvg(svg) {
   const warnings = [];
   const seen = /* @__PURE__ */ new Set();
@@ -30540,13 +30562,7 @@ function parseSvg(svg) {
   const r = found.root;
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
-  const pct = (s) => s && s.includes("%") ? void 0 : s;
-  const vb = parseViewBox(r.attrs.viewBox, warn);
-  const w = parseLength(pct(r.attrs.width), 0);
-  const h = parseLength(pct(r.attrs.height), 0);
-  const width = w !== null && w > 0 ? w : vb ? vb[2] : 300;
-  const height = h !== null && h > 0 ? h : vb ? vb[3] : 150;
-  const viewBox = vb ?? [0, 0, width, height];
+  const { width, height, viewBox } = rootViewport(r, warn);
   const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set() };
   const d = declared(st, r);
   let nodes = [];
@@ -30943,6 +30959,18 @@ var editCommands = [
     }
   })
 ];
+
+// ../core/src/svg-vet.ts
+var SVG_VET_LIMITS = {
+  maxBytes: 2 * 1024 * 1024,
+  maxElements: 1e4,
+  maxDepth: 32,
+  maxPaths: 5e3,
+  maxPoints: 2e5,
+  maxAbsCoord: 1e6,
+  maxScale: 1e6,
+  minDash: 0.01
+};
 
 // ../core/src/statemachine.ts
 function findStateMachine(doc, ref) {
