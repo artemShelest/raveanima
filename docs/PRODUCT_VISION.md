@@ -92,7 +92,9 @@ Prototype smooth and flipbook modes using the same editable scene. Separate draw
 
 **Exit gate:** switch the same clip between smooth and hand-drawn modes and all three tonal treatments without losing edits; reproduce a frame at a given seed/time, and compare the SVG/PNG export with the preview. Document unsupported effects rather than silently rasterizing an SVG.
 
-### 4 — Drawing and reference recognition (next; plan under owner review)
+### 4 — Drawing and reference recognition (done)
+
+Exit gate met on 2026-12-06 with Ollama-only components, with open issues: [experiments/stage4/ACCEPTANCE.md](../experiments/stage4/ACCEPTANCE.md). Unlimited-SVG stays experiment-only until an Ollama runtime keeps its single 2048 view; upgrading or patching Ollama is the next step (owner, 2026-12-06).
 
 Make drawings and imported raster references usable as starting scenes, with or without text instructions. Compare vector tracing plus local visual reasoning, direct scene reconstruction and hybrid approaches using representative cartoons. Use editable segmentation/grouping and explicit correction for uncertain or occluded parts. Preserve references separately from vector artwork.
 

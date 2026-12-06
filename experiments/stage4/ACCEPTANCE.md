@@ -1,6 +1,6 @@
 # Stage 4 acceptance run
 
-Run on 2026-12-06 against the [Stage 4 exit gate](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-next-plan-under-owner-review)
+Run on 2026-12-06 against the [Stage 4 exit gate](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-done)
 and the [plan's acceptance list](PLAN.md#evidence-and-acceptance), with the hardened recognition of commit `10cb87e`
 and the harness of commit `376b6f8` ([`direct.ts`](direct.ts), [`accept.ts`](accept.ts), described in the
 [README](README.md#direct-reconstruction)). The direct reconstructions ran just before the merge of `10cb87e`, which
@@ -125,5 +125,5 @@ runtime is not Ollama.
 **Recommendation:** the simplest winning approach is direct reconstruction through the existing plan loop with a
 local vision model and a fixed parts request (qwen3.8 with thinking here, about 2 min including load), plus the
 recognition pass for drawings already in the editor. Unlimited-SVG is worth adopting only if reference fidelity
-outweighs the Ollama-only rule, which is the owner's call. Whether Stage 4 is done is also the owner's call; the
-more complex fixtures remain untested.
+outweighs the Ollama-only rule (owner decision in [PRODUCT_VISION](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-done)).
+The more complex fixtures remain untested.
