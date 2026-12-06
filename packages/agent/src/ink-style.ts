@@ -28,9 +28,12 @@ export function styleContract(mode: InkMode, palette: InkPalette): string {
     : m.neutral ? `Fills: flat greys ${greys} for shading.`
     : m.accent ? `Fills: only the accents ${accents}, on a few selected regions.`
     : "Fills: none.";
+  const lines = m.neutral ? " Greys are only fills: rain, hatching and texture lines are strokes, so ink." : "";
+  const cover = m.neutral || m.accent ? ", or give the near object one of the fills above" : "";
   return (
     `Paint contract (mandatory): the only colours allowed anywhere (fills, strokes, keyframed colours) are ${colours}. ` +
-    `Every stroke and text uses ink ${ink}; ink is never a fill. ${fills} Every other new shape and every new open path sets "fill": null. ` +
+    `Every stroke and text uses ink ${ink}; ink is never a fill.${lines} ${fills} Every other new shape and every new open path sets "fill": null. ` +
+    `Unfilled line art shows every line behind it: where one object is in front of another's lines, draw the far object's lines only where they show (end each path at the near object's outline)${cover}. ` +
     "No other colours, no white fills, no gradients, no opacity below 1, no blur or shadow. Set the paints on the nodes themselves, not with style.set. " +
     "Build editable vector nodes (groups, shapes, paths). Do not repaint existing nodes the request does not mention."
   );
