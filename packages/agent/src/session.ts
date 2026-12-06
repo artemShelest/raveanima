@@ -1,6 +1,6 @@
 import type { AnimaDocument, Color, Editor, InkStyle, PaintIssue } from "@raveanima/core";
 import { issuesMessage, sceneIssues, type CheckIssue } from "./checks.js";
-import { correctionMessage, userMessage } from "./context.js";
+import { correctionMessage, emptyPlanMessage, userMessage } from "./context.js";
 import { inkGaps, type InkGap } from "./ink-gaps.js";
 import { inkCheck, inkIssuesMessage, newPaintIssues, styleContract, type InkCheck } from "./ink-style.js";
 import type { ChatMessage, ChatResult, ModelOptions, OllamaClient } from "./ollama.js";
@@ -22,6 +22,8 @@ export interface SessionConfig {
   inkStyle?: InkStyle;
   accent?: Color;
   strictInkGaps?: boolean;
+  // An `empty` repair restarts from the original request plus a diagnostic instead of echoing the failed plan.
+  freshEmptyRepair?: boolean;
   previewPng?: (doc: AnimaDocument, time: number) => Promise<string>;
 }
 
@@ -114,10 +116,16 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
       if (namesGap) gapNamed = true;
       limit = Math.max(limit, n + 2);
     }
-    messages = [...messages, { role: "assistant", content: echoed(reply) }, { role: "user", content: correctionMessage(attempt.error.message) }];
+    messages =
+      cfg.freshEmptyRepair && attempt.error.stage === "style" && attempt.inkGaps?.some((g) => g.kind === "empty")
+        ? [messages[0]!, { role: "user", content: `${context}\n\n${emptyPlanMessage(addedNodes(attempt.plan))}`, images }]
+        : [...messages, { role: "assistant", content: echoed(reply) }, { role: "user", content: correctionMessage(attempt.error.message) }];
   }
   return { context, attempts };
 }
+
+const addedNodes = (plan?: Plan) =>
+  (plan?.steps ?? []).filter((s) => s.command === "node.add").map((s) => ({ type: String(s.params.type), name: (s.params.props as { name?: string } | undefined)?.name }));
 
 // Unique per attempt so an accepted plan never coalesces into an earlier undo step.
 const newHistoryKey = () => `agent-${Math.random().toString(36).slice(2)}`;

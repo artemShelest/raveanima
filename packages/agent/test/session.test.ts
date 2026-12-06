@@ -105,6 +105,16 @@ describe("runStep", () => {
     expect(snapshot(ed)).toEqual(before);
   });
 
+  it("with freshEmptyRepair, repairs an empty plan from the original request without echoing the plan", async () => {
+    const sent: ChatRequest[] = [];
+    const replies = [reply(robot), reply(robot, head)];
+    const client: ChatClient = { chat: async (req) => (sent.push(req), replies.shift()!) };
+    const outcome = await runStep(client, newEditor(), { ...cfg, inkStyle: "strokes", freshEmptyRepair: true }, "sys", "draw a robot");
+    expect(outcome.applied).toBeDefined();
+    expect(sent[1]!.messages.map((m) => m.role)).toEqual(["system", "user"]);
+    expect(sent[1]!.messages[1]!.content).toMatch(/Request: draw a robot[^]*added only group "Robot"/);
+  });
+
   it("refuses an ink style on a toned document before calling the model", async () => {
     const ed = newEditor();
     ed.execute("style.set", { tone: "ink" });
