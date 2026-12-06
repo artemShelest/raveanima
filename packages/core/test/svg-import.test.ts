@@ -295,6 +295,14 @@ describe("svg import: styling", () => {
     expect(firstPath(svg(css("g") + nest('<rect width="1" height="1"/>'))).fill).toEqual({ type: "solid", color: "#0000ff" });
   });
 
+  const pad = `${"0".repeat(64)}${" ".repeat(20_000)}x`;
+  it.each([
+    ["stop offset", `<linearGradient id="g"><stop offset="${pad}" stop-color="red"/></linearGradient><rect width="1" height="1" fill="url(#g)"/>`, 1],
+    ["rect width", `<rect width="${pad}" height="1"/>`, 0],
+  ])("rejects a malformed %s number in linear time", (_, body, nodes) => {
+    expect(parseSvg(svg(body)).nodes).toHaveLength(nodes);
+  });
+
   it("orders presentation attribute < stylesheet < style attribute", () => {
     const p = firstPath(svg('<style>path { fill: blue }</style><path fill="red" style="stroke: #123; stroke-width: 4px" d="M0 0 L1 1"/>'));
     expect(p.fill).toEqual({ type: "solid", color: "#0000ff" });

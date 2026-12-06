@@ -111,7 +111,7 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
         j++;
       }
       if (j >= n) warn("Unterminated declaration");
-      for (const m of src.slice(lt, j).matchAll(/<!ENTITY\s+([^\s%]+)\s+(["'])([\s\S]*?)\2\s*>/g)) ents[m[1]] = m[3];
+      for (const m of src.slice(lt, j).matchAll(/<!ENTITY\s+([^\s%]+)\s+(?:"([^"]*)"|'([^']*)')\s*>/g)) ents[m[1]] = m[2] ?? m[3];
       i = j + 1;
       continue;
     }
@@ -199,8 +199,8 @@ export function localName(tag: string): string {
 
 // ---------------------------------------------------------------- numbers, lengths, matrices
 
-const NUM_G = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
-const NUM_Y = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
+const NUM_G = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g;
+const NUM_Y = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/y;
 
 function parseNumbers(s: string): number[] {
   return (s.match(NUM_G) ?? []).map(Number);
@@ -210,7 +210,7 @@ const UNITS: Record<string, number> = { "": 1, px: 1, pt: 4 / 3, pc: 16, mm: 96 
 
 export function parseLength(s: string | undefined, ref: number): number | null {
   if (s == null) return null;
-  const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(px|pt|pc|mm|cm|in|em|ex|%)?\s*$/i.exec(s);
+  const m = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:(px|pt|pc|mm|cm|in|em|ex|%)\s*)?$/i.exec(s);
   if (!m) return null;
   const v = parseFloat(m[1]);
   const u = (m[2] ?? "").toLowerCase();
@@ -219,7 +219,7 @@ export function parseLength(s: string | undefined, ref: number): number | null {
 
 function parseOpacity(s: string | undefined, def: number): number {
   if (s == null) return def;
-  const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(%)?\s*$/.exec(s);
+  const m = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:(%)\s*)?$/.exec(s);
   if (!m) return def;
   const v = parseFloat(m[1]) / (m[2] ? 100 : 1);
   return Math.min(1, Math.max(0, v));
@@ -255,7 +255,7 @@ function cosSin(deg: number): [number, number] {
 
 export function parseTransform(s: string, warn: (m: string) => void): Matrix {
   let m = IDENTITY;
-  const re = /(?<![a-zA-Z])([a-zA-Z]+)\s*\(([^)]*)\)/g;
+  const re = /(?<![a-zA-Z])([a-zA-Z]+)\s*\(([^()]*)\)/g;
   for (const t of s.matchAll(re)) {
     const a = parseNumbers(t[2]);
     let x: Matrix | null = null;
@@ -338,7 +338,7 @@ function hexToRgba(h: string): RGBA | null {
 }
 
 function parseColor(input: string): RGBA | null {
-  const s = input.toLowerCase().replace(/icc-color\([^)]*\)/, "").trim();
+  const s = input.toLowerCase().replace(/icc-color\([^()]*\)/, "").trim();
   if (s === "transparent") return [0, 0, 0, 0];
   if (s[0] === "#") return hexToRgba(s.slice(1));
   const fn = /^(rgba?|hsla?)\(([^)]*)\)$/.exec(s);
@@ -437,7 +437,17 @@ function parseSelector(s: string): Omit<CssRule, "order" | "decls"> | null {
   return parts.length ? { parts, combs, spec } : null;
 }
 
-export const stripCssComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, "");
+export function stripCssComments(css: string): string {
+  let out = "";
+  let i = 0;
+  for (let a = css.indexOf("/*"); a >= 0; a = css.indexOf("/*", i)) {
+    const b = css.indexOf("*/", a + 2);
+    if (b < 0) break;
+    out += css.slice(i, a);
+    i = b + 2;
+  }
+  return out + css.slice(i);
+}
 
 export const CSS_MAX_NESTING = 4;
 export const CSS_TOO_DEEP = `CSS blocks nested more than ${CSS_MAX_NESTING} deep were ignored`;
@@ -1131,7 +1141,7 @@ function resolvePaint(st: State, raw: string, opacity: number, color: string, bb
   if (s === "none" || s === "") return NONE;
   const black: Paint = { type: "solid", color: hex([0, 0, 0, 1], opacity) };
   if (/^url\(/i.test(s)) {
-    const url = /^url\(\s*['"]?\s*#([^'")\s]+)\s*['"]?\s*\)\s*(.*)$/i.exec(s);
+    const url = /^url\(\s*(?:['"]\s*)?#([^'")\s]+)\s*(?:['"]\s*)?\)([\s\S]*)$/i.exec(s);
     if (!url) {
       st.warn(`External paint reference "${s}" is not supported; using black`);
       return black;

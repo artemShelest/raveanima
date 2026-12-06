@@ -29542,7 +29542,7 @@ function parseXml(src, warn) {
         j2++;
       }
       if (j2 >= n) warn("Unterminated declaration");
-      for (const m of src.slice(lt, j2).matchAll(/<!ENTITY\s+([^\s%]+)\s+(["'])([\s\S]*?)\2\s*>/g)) ents[m[1]] = m[3];
+      for (const m of src.slice(lt, j2).matchAll(/<!ENTITY\s+([^\s%]+)\s+(?:"([^"]*)"|'([^']*)')\s*>/g)) ents[m[1]] = m[2] ?? m[3];
       i = j2 + 1;
       continue;
     }
@@ -29625,15 +29625,15 @@ function parseXml(src, warn) {
 function localName(tag) {
   return tag.startsWith("svg:") ? tag.slice(4) : tag;
 }
-var NUM_G = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
-var NUM_Y = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
+var NUM_G = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g;
+var NUM_Y = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/y;
 function parseNumbers(s) {
   return (s.match(NUM_G) ?? []).map(Number);
 }
 var UNITS = { "": 1, px: 1, pt: 4 / 3, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, em: 16, ex: 8 };
 function parseLength(s, ref) {
   if (s == null) return null;
-  const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(px|pt|pc|mm|cm|in|em|ex|%)?\s*$/i.exec(s);
+  const m = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:(px|pt|pc|mm|cm|in|em|ex|%)\s*)?$/i.exec(s);
   if (!m) return null;
   const v = parseFloat(m[1]);
   const u = (m[2] ?? "").toLowerCase();
@@ -29641,7 +29641,7 @@ function parseLength(s, ref) {
 }
 function parseOpacity(s, def) {
   if (s == null) return def;
-  const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(%)?\s*$/.exec(s);
+  const m = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:(%)\s*)?$/.exec(s);
   if (!m) return def;
   const v = parseFloat(m[1]) / (m[2] ? 100 : 1);
   return Math.min(1, Math.max(0, v));
@@ -29667,7 +29667,7 @@ function cosSin(deg) {
 }
 function parseTransform(s, warn) {
   let m = IDENTITY2;
-  const re = /(?<![a-zA-Z])([a-zA-Z]+)\s*\(([^)]*)\)/g;
+  const re = /(?<![a-zA-Z])([a-zA-Z]+)\s*\(([^()]*)\)/g;
   for (const t of s.matchAll(re)) {
     const a = parseNumbers(t[2]);
     let x = null;
@@ -29719,7 +29719,7 @@ function hexToRgba(h) {
   return [v(0), v(2), v(4), h.length === 8 ? v(6) / 255 : 1];
 }
 function parseColor2(input2) {
-  const s = input2.toLowerCase().replace(/icc-color\([^)]*\)/, "").trim();
+  const s = input2.toLowerCase().replace(/icc-color\([^()]*\)/, "").trim();
   if (s === "transparent") return [0, 0, 0, 0];
   if (s[0] === "#") return hexToRgba(s.slice(1));
   const fn = /^(rgba?|hsla?)\(([^)]*)\)$/.exec(s);
@@ -29798,7 +29798,17 @@ function parseSelector(s) {
   }
   return parts.length ? { parts, combs, spec } : null;
 }
-var stripCssComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+function stripCssComments(css) {
+  let out = "";
+  let i = 0;
+  for (let a = css.indexOf("/*"); a >= 0; a = css.indexOf("/*", i)) {
+    const b = css.indexOf("*/", a + 2);
+    if (b < 0) break;
+    out += css.slice(i, a);
+    i = b + 2;
+  }
+  return out + css.slice(i);
+}
 var CSS_MAX_NESTING = 4;
 var CSS_TOO_DEEP = `CSS blocks nested more than ${CSS_MAX_NESTING} deep were ignored`;
 function parseCss(css, rules, warn, depth = 1) {
@@ -30403,7 +30413,7 @@ function resolvePaint(st, raw, opacity, color, bbox, m) {
   if (s === "none" || s === "") return NONE2;
   const black = { type: "solid", color: hex3([0, 0, 0, 1], opacity) };
   if (/^url\(/i.test(s)) {
-    const url2 = /^url\(\s*['"]?\s*#([^'")\s]+)\s*['"]?\s*\)\s*(.*)$/i.exec(s);
+    const url2 = /^url\(\s*(?:['"]\s*)?#([^'")\s]+)\s*(?:['"]\s*)?\)([\s\S]*)$/i.exec(s);
     if (!url2) {
       st.warn(`External paint reference "${s}" is not supported; using black`);
       return black;
@@ -31041,6 +31051,7 @@ var SVG_VET_LIMITS = {
   maxGradientStops: 64,
   maxTransformOps: 64,
   maxSimpleSelectors: 32,
+  maxDigitRun: 64,
   maxImportWork: 2e6,
   maxExpandedBytes: 16 * 1024 * 1024
 };

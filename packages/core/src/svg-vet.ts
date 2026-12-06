@@ -14,6 +14,7 @@ export interface SvgVetLimits {
   maxGradientStops: number;
   maxTransformOps: number;
   maxSimpleSelectors: number;
+  maxDigitRun: number;
   /** Steps `parseSvg` may spend (selector matching, style and paint resolution, contour points). */
   maxImportWork: number;
   /** Attribute and text bytes summed over every element visit, counting `<use>` expansion. */
@@ -33,6 +34,7 @@ export const SVG_VET_LIMITS: SvgVetLimits = {
   maxGradientStops: 64,
   maxTransformOps: 64,
   maxSimpleSelectors: 32,
+  maxDigitRun: 64,
   maxImportWork: 2_000_000,
   maxExpandedBytes: 16 * 1024 * 1024,
 };
@@ -62,7 +64,7 @@ const RASTER = new Set(["image", "feimage"]);
 const UNSUPPORTED = new Set(["pattern", "marker"]);
 const NO_NUMBERS = new Set(["id", "class"]);
 const SHAPES = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
-const NUM_G = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
+const NUM_G = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g;
 const URL_START = /url\(/gi;
 const LOCAL_URL = /url\(\s*(['"]?)#[^'"()\\\s]*\1\s*\)/iy;
 const CSS_BANNED = /@import|@font-face|@namespace|image-set\(/i;
@@ -83,6 +85,15 @@ interface ElInfo {
   bytes: number;
 }
 
+function hasDigitRun(s: string, max: number): boolean {
+  for (let i = 0, run = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    run = c >= 48 && c <= 57 ? run + 1 : 0;
+    if (run > max) return true;
+  }
+  return false;
+}
+
 const lowerLocal = (name: string) => name.slice(name.lastIndexOf(":") + 1).toLowerCase();
 
 /** Gate for untrusted SVG text (model or tracer output) before it is rendered or imported. */
@@ -98,6 +109,7 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
   if (stats.bytes > lim.maxBytes) err(`size: ${stats.bytes} bytes exceeds ${lim.maxBytes}`);
   else if (/<!DOCTYPE|<!ENTITY/i.test(src)) err("dtd: DOCTYPE/ENTITY declarations are not allowed");
   else if (/<\?xml-stylesheet/i.test(src)) err("external: <?xml-stylesheet?> is not allowed");
+  else if (hasDigitRun(src, lim.maxDigitRun)) err(`number: a run of more than ${lim.maxDigitRun} digits`);
   if (errors.size) return done();
   try {
     vetTree(src, lim, stats, err, errors);
