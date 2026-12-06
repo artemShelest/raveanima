@@ -1,6 +1,7 @@
 {
   "chrome": "157.0.8103.78",
   "validation": {
+    "product": "valid",
     "owl": "valid",
     "autostart": "valid",
     "tween": "valid",
@@ -17,7 +18,7 @@
         "loop": true,
         "mode": "forward",
         "playing": true,
-        "frame": 4.8,
+        "frame": 5,
         "hover": false
       },
       "listeners": [
@@ -54,7 +55,7 @@
         "loop": false,
         "mode": "forward",
         "playing": true,
-        "frame": 13,
+        "frame": 14,
         "hover": true
       },
       "afterHoot": {
@@ -90,87 +91,87 @@
     },
     "log": [
       {
-        "t": 75,
+        "t": 77,
         "type": "stateMachineTransition",
         "fromState": "",
         "toState": "Idle"
       },
       {
-        "t": 75,
+        "t": 77,
         "type": "stateMachineStateEntered",
         "state": "Idle"
       },
       {
-        "t": 75,
+        "t": 77,
         "type": "stateMachineStart"
       },
       {
-        "t": 362,
+        "t": 359,
         "type": "stateMachineBooleanInputValueChange",
         "inputName": "hover",
         "newValue": true,
         "oldValue": false
       },
       {
-        "t": 362,
+        "t": 359,
         "type": "stateMachineTransition",
         "fromState": "Idle",
         "toState": "Alert"
       },
       {
-        "t": 362,
+        "t": 359,
         "type": "stateMachineStateEntered",
         "state": "Alert"
       },
       {
-        "t": 1549,
+        "t": 1569,
         "type": "stateMachineInputFired",
         "inputName": "hoot"
       },
       {
-        "t": 1549,
+        "t": 1569,
         "type": "stateMachineTransition",
         "fromState": "Alert",
         "toState": "Hoot"
       },
       {
-        "t": 1549,
+        "t": 1569,
         "type": "stateMachineStateEntered",
         "state": "Hoot"
       },
       {
-        "t": 2444,
+        "t": 2441,
         "type": "stateMachineBooleanInputValueChange",
         "inputName": "Hoot done",
         "newValue": true,
         "oldValue": false
       },
       {
-        "t": 2444,
+        "t": 2441,
         "type": "stateMachineTransition",
         "fromState": "Hoot",
         "toState": "Alert"
       },
       {
-        "t": 2444,
+        "t": 2441,
         "type": "stateMachineStateEntered",
         "state": "Alert"
       },
       {
-        "t": 3077,
+        "t": 3086,
         "type": "stateMachineBooleanInputValueChange",
         "inputName": "hover",
         "newValue": false,
         "oldValue": true
       },
       {
-        "t": 3077,
+        "t": 3086,
         "type": "stateMachineTransition",
         "fromState": "Alert",
         "toState": "Idle"
       },
       {
-        "t": 3077,
+        "t": 3086,
         "type": "stateMachineStateEntered",
         "state": "Idle"
       }
@@ -186,7 +187,7 @@
         "loop": true,
         "mode": "forward",
         "playing": true,
-        "frame": 5,
+        "frame": 3,
         "hover": null
       },
       "hover": {
@@ -196,7 +197,7 @@
         "loop": true,
         "mode": "forward",
         "playing": true,
-        "frame": 46,
+        "frame": 44,
         "hover": null
       }
     },
@@ -206,7 +207,7 @@
   "tween": {
     "samples": [
       {
-        "ms": 386,
+        "ms": 387,
         "running": true,
         "state": "Alert",
         "animation": "a444",
@@ -216,13 +217,13 @@
         "frame": 5,
         "hover": true,
         "meanDiff": {
-          "idleSameFrame": 2.5123616826703246,
-          "alertSameFrame": 0.4614561042524005,
-          "alertStart": 2.644900091449474
+          "idleSameFrame": 2.5133267032464564,
+          "alertSameFrame": 0.4636337448559671,
+          "alertStart": 2.6458102423411067
         }
       },
       {
-        "ms": 596,
+        "ms": 607,
         "running": true,
         "state": "Alert",
         "animation": "a444",
@@ -238,7 +239,7 @@
         }
       },
       {
-        "ms": 745,
+        "ms": 756,
         "running": true,
         "state": "Alert",
         "animation": "a444",
@@ -254,7 +255,7 @@
         }
       },
       {
-        "ms": 1169,
+        "ms": 1148,
         "running": true,
         "state": "Alert",
         "animation": "a444",
@@ -270,7 +271,7 @@
         }
       },
       {
-        "ms": 2467,
+        "ms": 2466,
         "running": true,
         "state": "Alert",
         "animation": "a444",
@@ -299,24 +300,24 @@
         "state": "Idle"
       },
       {
-        "t": 65,
+        "t": 66,
         "type": "stateMachineStart"
       },
       {
-        "t": 509,
+        "t": 512,
         "type": "stateMachineBooleanInputValueChange",
         "inputName": "hover",
         "newValue": true,
         "oldValue": false
       },
       {
-        "t": 509,
+        "t": 512,
         "type": "stateMachineTransition",
         "fromState": "Idle",
         "toState": "Alert"
       },
       {
-        "t": 509,
+        "t": 512,
         "type": "stateMachineStateEntered",
         "state": "Alert"
       }
@@ -364,148 +365,148 @@
     },
     "log": [
       {
-        "t": 64,
+        "t": 72,
         "type": "stateMachineTransition",
         "fromState": "",
         "toState": "Idle"
       },
       {
-        "t": 64,
+        "t": 72,
         "type": "stateMachineStateEntered",
         "state": "Idle"
       },
       {
-        "t": 65,
+        "t": 72,
         "type": "stateMachineStart"
       },
       {
-        "t": 186,
+        "t": 173,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Owl",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 186,
+        "t": 173,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 186,
+        "t": 173,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 343,
+        "t": 330,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Owl",
         "newValue": 2,
         "oldValue": 1
       },
       {
-        "t": 343,
+        "t": 330,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 2,
         "oldValue": 1
       },
       {
-        "t": 343,
+        "t": 330,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 2,
         "oldValue": 1
       },
       {
-        "t": 493,
+        "t": 463,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Owl",
         "newValue": 3,
         "oldValue": 2
       },
       {
-        "t": 493,
+        "t": 463,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 3,
         "oldValue": 2
       },
       {
-        "t": 493,
+        "t": 463,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 3,
         "oldValue": 2
       },
       {
-        "t": 643,
+        "t": 597,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Moon",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 643,
+        "t": 597,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 4,
         "oldValue": 3
       },
       {
-        "t": 643,
+        "t": 597,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 4,
         "oldValue": 3
       },
       {
-        "t": 777,
+        "t": 730,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Pine",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 777,
+        "t": 730,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 5,
         "oldValue": 4
       },
       {
-        "t": 777,
+        "t": 730,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 5,
         "oldValue": 4
       },
       {
-        "t": 926,
+        "t": 863,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 6,
         "oldValue": 5
       },
       {
-        "t": 926,
+        "t": 863,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 6,
         "oldValue": 5
       },
       {
-        "t": 1076,
+        "t": 997,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 7,
         "oldValue": 6
       },
       {
-        "t": 1076,
+        "t": 997,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 7,
@@ -571,133 +572,133 @@
         "type": "stateMachineStart"
       },
       {
-        "t": 187,
+        "t": 189,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Owl",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 187,
+        "t": 189,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 187,
+        "t": 189,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 358,
+        "t": 339,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Owl",
         "newValue": 2,
         "oldValue": 1
       },
       {
-        "t": 358,
+        "t": 339,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 2,
         "oldValue": 1
       },
       {
-        "t": 358,
+        "t": 339,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 2,
         "oldValue": 1
       },
       {
-        "t": 492,
+        "t": 488,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Owl",
         "newValue": 3,
         "oldValue": 2
       },
       {
-        "t": 492,
+        "t": 489,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 3,
         "oldValue": 2
       },
       {
-        "t": 492,
+        "t": 489,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 3,
         "oldValue": 2
       },
       {
-        "t": 625,
+        "t": 639,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Moon",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 625,
+        "t": 639,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 4,
         "oldValue": 3
       },
       {
-        "t": 625,
+        "t": 639,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 4,
         "oldValue": 3
       },
       {
-        "t": 758,
+        "t": 788,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Pine",
         "newValue": 1,
         "oldValue": 0
       },
       {
-        "t": 758,
+        "t": 788,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 5,
         "oldValue": 4
       },
       {
-        "t": 758,
+        "t": 788,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 5,
         "oldValue": 4
       },
       {
-        "t": 892,
+        "t": 938,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 6,
         "oldValue": 5
       },
       {
-        "t": 892,
+        "t": 938,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 6,
         "oldValue": 5
       },
       {
-        "t": 1025,
+        "t": 1072,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Sky",
         "newValue": 7,
         "oldValue": 6
       },
       {
-        "t": 1025,
+        "t": 1072,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "Background",
         "newValue": 7,
@@ -715,8 +716,8 @@
         "loop": true,
         "mode": "forward",
         "frames": [
-          29,
-          48
+          27,
+          46
         ],
         "n": 0,
         "b": true,
@@ -729,8 +730,8 @@
         "loop": true,
         "mode": "forward",
         "frames": [
-          74,
-          93
+          71,
+          90
         ],
         "n": 2,
         "b": true,
@@ -744,7 +745,7 @@
         "mode": "bounce",
         "frames": [
           26,
-          15
+          14
         ],
         "n": 3,
         "b": true,
@@ -758,7 +759,7 @@
         "mode": "reverse",
         "frames": [
           1,
-          17
+          19
         ],
         "n": 3,
         "b": true,
@@ -771,8 +772,8 @@
         "loop": true,
         "mode": "reverse",
         "frames": [
-          21,
-          39
+          23,
+          41
         ],
         "n": 3,
         "b": true,
@@ -786,7 +787,7 @@
         "mode": "bounce",
         "frames": [
           27,
-          13
+          12
         ],
         "n": 3,
         "b": false,
@@ -820,99 +821,99 @@
         "state": "A"
       },
       {
-        "t": 67,
+        "t": 68,
         "type": "stateMachineStart"
       },
       {
-        "t": 876,
+        "t": 841,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "n",
         "newValue": 2,
         "oldValue": 0
       },
       {
-        "t": 1627,
+        "t": 1576,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "n",
         "newValue": 3,
         "oldValue": 2
       },
       {
-        "t": 1627,
+        "t": 1576,
         "type": "stateMachineTransition",
         "fromState": "A",
         "toState": "B"
       },
       {
-        "t": 1627,
+        "t": 1576,
         "type": "stateMachineStateEntered",
         "state": "B"
       },
       {
-        "t": 2374,
+        "t": 2325,
         "type": "stateMachineInputFired",
         "inputName": "e"
       },
       {
-        "t": 2374,
+        "t": 2325,
         "type": "stateMachineTransition",
         "fromState": "B",
         "toState": "C"
       },
       {
-        "t": 2374,
+        "t": 2325,
         "type": "stateMachineStateEntered",
         "state": "C"
       },
       {
-        "t": 3879,
+        "t": 3828,
         "type": "stateMachineBooleanInputValueChange",
         "inputName": "b",
         "newValue": false,
         "oldValue": true
       },
       {
-        "t": 3879,
+        "t": 3828,
         "type": "stateMachineTransition",
         "fromState": "C",
         "toState": "A"
       },
       {
-        "t": 3879,
+        "t": 3828,
         "type": "stateMachineStateEntered",
         "state": "A"
       },
       {
-        "t": 3879,
+        "t": 3828,
         "type": "stateMachineTransition",
         "fromState": "A",
         "toState": "B"
       },
       {
-        "t": 3879,
+        "t": 3828,
         "type": "stateMachineStateEntered",
         "state": "B"
       },
       {
-        "t": 4662,
+        "t": 4612,
         "type": "stateMachineNumericInputValueChange",
         "inputName": "n",
         "newValue": 0,
         "oldValue": 3
       },
       {
-        "t": 4662,
+        "t": 4612,
         "type": "stateMachineTransition",
         "fromState": "B",
         "toState": "A"
       },
       {
-        "t": 4662,
+        "t": 4612,
         "type": "stateMachineStateEntered",
         "state": "A"
       },
       {
-        "t": 4662,
+        "t": 4612,
         "type": "stateMachineBooleanInputValueChange",
         "inputName": "b",
         "newValue": true,
@@ -924,5 +925,151 @@
   "embed": {
     "owlBoxSky": "Idle",
     "body": "Alert"
+  },
+  "product": {
+    "stateMachineId": "s447",
+    "steps": [
+      {
+        "label": "initial",
+        "state": "Idle",
+        "embedState": "Idle",
+        "animation": "a443",
+        "frame": 45,
+        "mean": 0.868,
+        "offPct": 0.04
+      },
+      {
+        "label": "hover",
+        "state": "Alert",
+        "embedState": "Alert",
+        "animation": "a444",
+        "frame": 29,
+        "mean": 0.866,
+        "offPct": 0.04
+      },
+      {
+        "label": "click",
+        "state": "Hoot",
+        "embedState": "Hoot",
+        "animation": "a445",
+        "frame": 20,
+        "mean": 1.566,
+        "offPct": 1.11
+      },
+      {
+        "label": "after the hoot",
+        "state": "Alert",
+        "embedState": "Alert",
+        "animation": "a444",
+        "frame": 29,
+        "mean": 0.866,
+        "offPct": 0.04
+      },
+      {
+        "label": "leave",
+        "state": "Idle",
+        "embedState": "Idle",
+        "animation": "a443",
+        "frame": 71,
+        "mean": 0.87,
+        "offPct": 0.04
+      }
+    ],
+    "log": [
+      {
+        "t": 62,
+        "type": "stateMachineTransition",
+        "fromState": "",
+        "toState": "Idle"
+      },
+      {
+        "t": 63,
+        "type": "stateMachineStateEntered",
+        "state": "Idle"
+      },
+      {
+        "t": 63,
+        "type": "stateMachineStart"
+      },
+      {
+        "t": 1303,
+        "type": "stateMachineBooleanInputValueChange",
+        "inputName": "hover",
+        "newValue": true,
+        "oldValue": false
+      },
+      {
+        "t": 1303,
+        "type": "stateMachineTransition",
+        "fromState": "Idle",
+        "toState": "Alert"
+      },
+      {
+        "t": 1303,
+        "type": "stateMachineStateEntered",
+        "state": "Alert"
+      },
+      {
+        "t": 2208,
+        "type": "complete"
+      },
+      {
+        "t": 2651,
+        "type": "stateMachineInputFired",
+        "inputName": "hoot"
+      },
+      {
+        "t": 2651,
+        "type": "stateMachineTransition",
+        "fromState": "Alert",
+        "toState": "Hoot"
+      },
+      {
+        "t": 2651,
+        "type": "stateMachineStateEntered",
+        "state": "Hoot"
+      },
+      {
+        "t": 3668,
+        "type": "stateMachineBooleanInputValueChange",
+        "inputName": "Hoot done",
+        "newValue": true,
+        "oldValue": false
+      },
+      {
+        "t": 3668,
+        "type": "stateMachineTransition",
+        "fromState": "Hoot",
+        "toState": "Alert"
+      },
+      {
+        "t": 3668,
+        "type": "stateMachineStateEntered",
+        "state": "Alert"
+      },
+      {
+        "t": 4606,
+        "type": "complete"
+      },
+      {
+        "t": 5136,
+        "type": "stateMachineBooleanInputValueChange",
+        "inputName": "hover",
+        "newValue": false,
+        "oldValue": true
+      },
+      {
+        "t": 5136,
+        "type": "stateMachineTransition",
+        "fromState": "Alert",
+        "toState": "Idle"
+      },
+      {
+        "t": 5136,
+        "type": "stateMachineStateEntered",
+        "state": "Idle"
+      }
+    ],
+    "errors": []
   }
 }

@@ -1,7 +1,8 @@
 // Stage 6 probe: what dotlottie-web 0.83.2 does with a hand-written dotLottie v2 state machine equivalent to the owl's
 // (examples/owl-interactive.anima), driven by real pointer events in headless Chrome. Plain JS like players.mjs.
 //   npm ci --prefix experiments/stage6 && node experiments/stage6/sm-probe.mjs [--chrome /usr/bin/google-chrome]
-// Writes out/sm-probe/ and results/sm-probe.json.
+// Then the product's own export of the owl under the same pointer events, each state's frame against the embed's
+// render of that clip at the same time. Writes out/sm-probe/ and results/sm-probe.json.
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -9,6 +10,7 @@ import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { validateDotLottie } from "@dotlottie/dotlottie-js";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
 
@@ -89,7 +91,7 @@ const guardsMachine = () => ({
 
 function build() {
   mkdirSync(OUT, { recursive: true });
-  const base = join(OUT, "owl.lottie");
+  const base = join(OUT, "product.lottie");
   execFileSync(process.execPath, [join(ROOT, "packages/headless/dist/anima.js"), "export", join(ROOT, "examples/owl-interactive.anima"), base], { stdio: "pipe" });
   // The product export's clips and images; its state machine, if any, is replaced.
   const files = Object.fromEntries(Object.entries(unzipSync(readFileSync(base))).filter(([name]) => !name.startsWith("s/")));
@@ -102,6 +104,7 @@ function build() {
     return bytes;
   };
   const built = {
+    product: readFileSync(base),
     owl: variant("owl", owlMachine()),
     autostart: variant("autostart", owlMachine(), { initial: true }),
     tween: variant("tween", owlMachine({ tween: 2 })),
@@ -294,6 +297,79 @@ async function embed(browser, base) {
   return { owlBoxSky, body };
 }
 
+// The stage 4 metric: mean absolute RGB difference out of 255, and the share of pixels off by more than 32.
+async function compare(a, b) {
+  const px = async (png) => {
+    const c = createCanvas(W, H);
+    c.getContext("2d").drawImage(await loadImage(png), 0, 0);
+    return c.getContext("2d").getImageData(0, 0, W, H).data;
+  };
+  const [x, y] = [await px(a), await px(b)];
+  let sum = 0;
+  let off = 0;
+  for (let i = 0; i < x.length; i += 4) {
+    const d = [0, 1, 2].map((c) => Math.abs(x[i + c] - y[i + c]));
+    sum += d[0] + d[1] + d[2];
+    if (Math.max(...d) > 32) off++;
+  }
+  return { mean: Math.round((sum / ((x.length / 4) * 3)) * 1000) / 1000, offPct: Math.round((off / (x.length / 4)) * 10000) / 100 };
+}
+
+// The product's .lottie with the machine its manifest names, and the embed, under the same pointer sequence. At each
+// step dotlottie-web is paused for a screenshot and a second embed, its machine off, renders that clip at that time.
+async function product(browser, base) {
+  const smId = JSON.parse(strFromU8(unzipSync(readFileSync(join(OUT, "product.lottie")))["manifest.json"])).initial.stateMachine;
+  const { page, status, close } = await open(browser, base, { file: "product", sm: smId });
+  const embedPage = async (ready) => {
+    const pg = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 })).newPage();
+    await pg.goto(`${base}/out/sm-probe/embed.html`);
+    await pg.waitForFunction(ready);
+    return pg;
+  };
+  const ref = await embedPage("!!document.querySelector('anima-player')?.doc");
+  const live = await embedPage("!!document.querySelector('anima-player')?.machine");
+  const clip = { x: 0, y: 0, width: W, height: H };
+  const steps = [];
+  const shot = async (label) => {
+    await page.evaluate(() => p.pause());
+    const s = { ...(await status()), frame: await page.evaluate(() => p.currentFrame) };
+    const lottie = await page.screenshot({ clip });
+    await page.evaluate(() => p.play());
+    await ref.evaluate(
+      async ([animation, t]) => {
+        const el = document.querySelector("anima-player");
+        el.setAttribute("state-machine", "none");
+        el.setAttribute("animation", animation);
+        el.pause();
+        el.currentTime = t;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+      },
+      [s.animation, s.frame / 60],
+    );
+    const embedState = await live.evaluate(() => document.querySelector("anima-player").state);
+    steps.push({ label, state: s.state, embedState, animation: s.animation, frame: s.frame, ...(await compare(lottie, await ref.screenshot({ clip }))) });
+  };
+  const both = (fn) => Promise.all([fn(page), fn(live)]);
+  await both((pg) => pg.mouse.move(...AT.sky));
+  await wait(page, 300);
+  await shot("initial");
+  await both((pg) => pg.mouse.move(...AT.body, { steps: 10 }));
+  await wait(page, 800);
+  await shot("hover");
+  await both(async (pg) => {
+    await pg.mouse.down();
+    await pg.mouse.up();
+  });
+  await wait(page, 300);
+  await shot("click");
+  await wait(page, 1200);
+  await shot("after the hoot");
+  await both((pg) => pg.mouse.move(...AT.sky, { steps: 10 }));
+  await wait(page, 1000);
+  await shot("leave");
+  return { stateMachineId: smId, steps, ...(await close()) };
+}
+
 async function main() {
   const built = build();
   const validation = {};
@@ -314,6 +390,7 @@ async function main() {
     layersWithPointerMove: await layers(browser, base, "layers-move"),
     guards: await guards(browser, base),
     embed: await embed(browser, base),
+    product: await product(browser, base),
   };
   await browser.close();
   server.close();
