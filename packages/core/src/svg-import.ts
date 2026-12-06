@@ -1129,6 +1129,11 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
   return [];
 }
 
+/** `tag` is passed separately so callers can match more loosely than the importer does. */
+export function elementContours(el: XmlEl, tag: string, vw: number, vh: number, warn: (m: string) => void): SvgContour[] {
+  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set() }, el, tag);
+}
+
 function pathNode(st: State, name: string, opacity: number, style: Style, local: SvgContour[], m: Matrix): SvgNode | null {
   if (!local.length) return null;
   let box: Box | null | undefined;
@@ -1227,6 +1232,16 @@ function walk(st: State, el: XmlEl, ctx: Ctx, viaUse = false): SvgNode | null {
 
 // ---------------------------------------------------------------- entry point
 
+export function rootViewport(r: XmlEl, warn: (m: string) => void): Pick<SvgImport, "width" | "height" | "viewBox"> {
+  const pct = (s: string | undefined) => (s && s.includes("%") ? undefined : s);
+  const vb = parseViewBox(r.attrs.viewBox, warn);
+  const w = parseLength(pct(r.attrs.width), 0);
+  const h = parseLength(pct(r.attrs.height), 0);
+  const width = w !== null && w > 0 ? w : vb ? vb[2] : 300;
+  const height = h !== null && h > 0 ? h : vb ? vb[3] : 150;
+  return { width, height, viewBox: vb ?? [0, 0, width, height] };
+}
+
 export function parseSvg(svg: string): SvgImport {
   const warnings: string[] = [];
   const seen = new Set<string>();
@@ -1255,13 +1270,7 @@ export function parseSvg(svg: string): SvgImport {
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
 
-  const pct = (s: string | undefined) => (s && s.includes("%") ? undefined : s);
-  const vb = parseViewBox(r.attrs.viewBox, warn);
-  const w = parseLength(pct(r.attrs.width), 0);
-  const h = parseLength(pct(r.attrs.height), 0);
-  const width = w !== null && w > 0 ? w : vb ? vb[2] : 300;
-  const height = h !== null && h > 0 ? h : vb ? vb[3] : 150;
-  const viewBox: [number, number, number, number] = vb ?? [0, 0, width, height];
+  const { width, height, viewBox } = rootViewport(r, warn);
 
   const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set() };
   const d = declared(st, r);
