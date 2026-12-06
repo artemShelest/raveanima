@@ -69,13 +69,16 @@ Skia's SVG module, used by the headless check, does not draw `<image>`, so image
 - **Key edit on a held frame.** On twos or threes the playhead snaps to the start of the hold. Clicking the
   tail's 1.5 s key put the playhead at 1.467 s and the Inspector showed 17.98°; typing 30° added a key at 1.467 s
   beside the 1.5 s key instead of changing it. Nothing is lost and one Undo removes it, but the key the user
-  selected is not the one edited. Dragging a key, and editing keys in Smooth, work.
+  selected is not the one edited. Dragging a key, and editing keys in Smooth, work. *Fixed after the run:* while
+  the playhead shows the selected key, edits to its property change that key.
 - **Seed left behind.** After a reseed, returning cadence, tone and boil to their defaults in the top bar leaves
   `style: {seed: 1}`: the reseed button hides at No boil and no control sets seed 0. It renders byte-identically
-  to no style; `style.set {seed: 0}` (agent or CLI) removes it, and the prompt above did.
+  to no style; `style.set {seed: 0}` (agent or CLI) removes it, and the prompt above did. *Fixed after the run:* No boil also
+  sets seed 0, in the same undo step.
 - **CLI Lottie export is silent.** `anima export file.anima out.json` writes the file without the warnings
   (`exportTo` passes no list to `exportLottie`). `anima run file.anima export.lottie`, MCP `export_file` and the
-  desktop report them; the desktop toast shows the first of them and the count.
+  desktop report them; the desktop toast shows the first of them and the count. *Fixed after the run:* the CLI
+  prints them in its result's `warnings`, as `anima run` does.
 - SVG blur is half the canvas blur and blends in linearRGB (table above). This predates Stage 3; the cat scene
   has no blur.
 - Held frames are pixel-identical only without camera motion: the camera group moves every frame by design.
@@ -91,5 +94,5 @@ moved in between: every switch changed only `style`, undo and redo crossed them 
 to the end, identical to the same edits made without any style. A frame at seed 7, t = 2.1 s reproduced
 byte-identically in PNG and SVG across runs and a reopen. Preview and export differ in at most 0.22 % of pixels
 (ink edge antialiasing) and PNG and SVG in at most 0.01 %. Effects that an export cannot carry are listed above,
-Lottie warns about them, and no SVG is rasterised. Open issues: editing a key inside a hold, the leftover seed,
-and the CLI's silent Lottie export.
+Lottie warns about them, and no SVG is rasterised. The run's open issues, editing a key inside a hold, the
+leftover seed and the CLI's silent Lottie export, were fixed after it.

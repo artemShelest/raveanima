@@ -34,7 +34,7 @@ export interface ExportOptions {
 }
 
 /** Write the document in the format implied by the file extension. */
-export async function exportTo(doc: AnimaDocument, path: string, opts: ExportOptions = {}): Promise<{ path: string; format: ExportFormat; bytes?: number; frames?: number }> {
+export async function exportTo(doc: AnimaDocument, path: string, opts: ExportOptions = {}): Promise<{ path: string; format: ExportFormat; bytes?: number; frames?: number; warnings?: string[] }> {
   const format = formatFromPath(path);
   mkdirSync(dirname(resolve(path)), { recursive: true });
   const write = (data: string | Buffer) => {
@@ -45,8 +45,10 @@ export async function exportTo(doc: AnimaDocument, path: string, opts: ExportOpt
     case "anima":
       writeDocument(path, doc);
       return { path, format };
-    case "lottie":
-      return write(JSON.stringify(exportLottie(doc, opts.animation)));
+    case "lottie": {
+      const warnings: string[] = [];
+      return { ...write(JSON.stringify(exportLottie(doc, opts.animation, warnings))), warnings };
+    }
     case "svg":
       return write(exportSvg(doc, opts.time ?? 0, opts.animation));
     case "html":
