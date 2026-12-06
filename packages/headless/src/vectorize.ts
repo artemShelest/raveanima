@@ -1,7 +1,10 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { createCanvas, ImageData, loadImage } from "@napi-rs/canvas";
-import { checkImageHeader, checkImageSize, requireVectorRuntime, USVG_MAX_BYTES, vectorizeReference, type RgbaImage, type VectorClient, type VectorizeResult } from "@raveanima/agent";
+import {
+  checkImageHeader, checkImageSize, dataUrlBytes, requireVectorRuntime, USVG_MAX_BYTES, vectorizeNodeSteps, vectorizeReference, vectorizeTarget,
+  type RgbaImage, type VectorClient, type VectorizeResult,
+} from "@raveanima/agent";
 import type { Prep, ViewBox } from "@raveanima/core";
 import type { Backend } from "./backend.js";
 
@@ -92,9 +95,7 @@ function checkPlacement({ width, x, y }: Placement): void {
   for (const [k, n] of Object.entries({ x, y })) if (n !== undefined && !Number.isFinite(n)) throw new Error(`${k} must be a number, got ${n}.`);
 }
 
-export async function vectorizeImage(backend: Backend, client: VectorClient, model: string, path: string, opts: VectorizeImageOptions = {}): Promise<VectorizeImageResult> {
-  checkPlacement(opts);
-  const bytes = readImageFile(path);
+async function runModel(client: VectorClient, model: string, bytes: Uint8Array, opts: VectorizeImageOptions) {
   checkImageHeader(bytes);
   await requireVectorRuntime(client, model, { encodePng, signal: opts.signal });
   const rgba = await decodeImage(bytes);
@@ -106,9 +107,15 @@ export async function vectorizeImage(backend: Backend, client: VectorClient, mod
     return png;
   };
   const res = await vectorizeReference(client, model, rgba, { encodePng: encodeInput, signal: opts.signal });
+  return { res, input: input! };
+}
+
+export async function vectorizeImage(backend: Backend, client: VectorClient, model: string, path: string, opts: VectorizeImageOptions = {}): Promise<VectorizeImageResult> {
+  checkPlacement(opts);
+  const { res, input } = await runModel(client, model, readImageFile(path), opts);
   const box = placeViewBox(await backend.document(), res.viewBox, opts);
   const name = opts.name ?? basename(path).replace(/\.[^.]*$/, "");
-  const src = `data:image/jpeg;base64,${(await referenceJpeg(input!, res.prep)).toString("base64")}`;
+  const src = `data:image/jpeg;base64,${(await referenceJpeg(input, res.prep)).toString("base64")}`;
   const [ref, svg] = (await backend.batch([
     {
       command: "node.add",
@@ -121,4 +128,12 @@ export async function vectorizeImage(backend: Backend, client: VectorClient, mod
     { command: "import.svg", params: { svg: res.svg, name, width: box.width, x: box.x, y: box.y } },
   ])) as [{ id: string }, { id: string; nodes: number; warnings: string[] }];
   return { id: svg.id, referenceId: ref.id, box, nodes: svg.nodes, warnings: svg.warnings, stats: res.stats };
+}
+
+export async function vectorizeNode(backend: Backend, client: VectorClient, model: string, nodeId: string, opts: Omit<VectorizeImageOptions, keyof Placement> = {}): Promise<VectorizeImageResult> {
+  const { image } = vectorizeTarget(await backend.document(), nodeId);
+  const { res } = await runModel(client, model, dataUrlBytes(image.src), opts);
+  const { target, steps } = vectorizeNodeSteps(await backend.document(), nodeId, res.svg, opts.name);
+  const [, svg] = (await backend.batch(steps)) as [unknown, { id: string; nodes: number; warnings: string[] }];
+  return { id: svg.id, referenceId: nodeId, box: target.box, nodes: svg.nodes, warnings: svg.warnings, stats: res.stats };
 }

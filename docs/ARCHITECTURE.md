@@ -50,7 +50,8 @@ model sees. `alphaFlatten` is set only when some pixel is not opaque. It enforce
 to a vetted, cropped and sanitized SVG and never touches an editor; `checkVectorRuntime` is the self-test and
 `requireVectorRuntime` throws unless it passes. The caller injects the PNG encoder (and optionally where
 `prepareUnlimitedSvg` runs) and places the result with `import.svg`. `usvg-input.ts` checks the byte, format and size
-limits from the image header, before decoding.
+limits from the image header, before decoding; `usvg-node.ts` turns a result into the batch that vectorizes an image
+layer in place ([`--node`](UNLIMITED_SVG.md#cli-and-mcp)).
 
 ## `packages/player`
 

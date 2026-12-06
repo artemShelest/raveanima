@@ -52,3 +52,18 @@ export function checkImageHeader(b: Uint8Array): ImageFormat {
   checkImageSize(width, height);
   return format;
 }
+
+export function base64Payload(src: string): string {
+  const m = /^data:[^,]*;base64,/i.exec(src);
+  if (!m) throw new Error("The image is not embedded as base64 data; replace it from a file to vectorize it.");
+  return src.slice(m[0].length);
+}
+
+export function dataUrlBytes(src: string): Uint8Array {
+  const b64 = base64Payload(src);
+  if ((b64.length * 3) / 4 > USVG_MAX_BYTES + 3) throw new Error(`The image is over ${USVG_MAX_BYTES / 2 ** 20} MiB, the Unlimited-SVG limit.`);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}

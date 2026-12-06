@@ -23,23 +23,33 @@ server's store: `OLLAMA_HOST=127.0.0.1:11435 ollama pull hf.co/Pragmaticl/Unlimi
 raveanima vectorize --check --ollama http://127.0.0.1:11435        # self-test only; exit 1 unless status is ok
 raveanima vectorize cat.anima cat.png --ollama http://127.0.0.1:11435 [--model name] [--name text]
   [--width px] [--x px] [--y px] [--dump-input model-input.png]
+raveanima vectorize cat.anima --node n1 --ollama http://127.0.0.1:11435 [--model name] [--name text] [--dump-input ...]
 raveanima mcp [--live] --vectorize-ollama http://127.0.0.1:11435 [--vectorize-model name]
 ```
 
-`--ollama` has no default. The MCP tools `reference_vectorize {path, width?, x?, y?, name?}` and
+`--ollama` has no default. The MCP tools `reference_vectorize {path | nodeId, width?, x?, y?, name?}` and
 `reference_vectorize_check` exist only with `--vectorize-ollama`; `path` must lie under a `--root` (default: home),
 checked lexically (symlinks are not resolved), and `--live` imports into the open window. Every run does the
 self-test before decoding. The result fits the whole artboard, centred, unless `width` (px) is given; `x`, `y` are its
 top-left. One undo step adds the reference node (below) and the `import.svg` group above it; the CLI writes the
 `.anima` (atomically) only after both succeed.
 
-The reference node is a hidden image named `<name> reference` covering the group's box. It holds the model's view,
+`--node` / `nodeId` vectorizes an image layer of the document in place instead of a file
+(`vectorizeNodeSteps` in `packages/agent`, also behind the desktop action). The layer must embed base64 PNG, JPEG or
+WebP, be unlocked (ancestors too), have no animation tracks of its own and no rotation, flip or zero scale; its
+groups may be transformed and animated, since the result is its sibling. One undo step hides the layer, renames it
+`<name> reference` and adds the `import.svg` group on its box in the parent's space, directly above it, stretched
+vertically if the box's aspect differs from the image's. The layer itself is the reference: it is already in the
+document at full quality, so nothing is added. Its opacity, blur and shadow are not carried to the group.
+
+From a file, the reference node is a hidden image named `<name> reference` covering the group's box. It holds the model's view,
 not the original file: the fitted region of the 2048 input (flattened on white, resampled), as JPEG of at most
 2 MiB, halved until it fits. It is part of the document: saved, kept in undo history, decoded with every render and
 carried into HTML exports (renderers preload hidden images because `visible` is animatable).
 
 Measured on the cat into a 1024 x 683 document: 972 output tokens and reference vs import render 2.23 / 1.28 %, as
-the harness ([results](../experiments/stage4/README.md#results-the-cat)).
+the harness ([results](../experiments/stage4/README.md#results-the-cat)); `--node` on a full-artboard cat layer gives
+the same against `cat.png`.
 
 Decoding is Skia (`@napi-rs/canvas`). A one-off comparison with Pillow 12.1.1 (the cat re-encoded by Pillow): PNG,
 JPEG and WebP (lossy, lossless) decode to identical RGB; EXIF orientation is applied as by `exif_transpose`; Skia
@@ -52,20 +62,15 @@ cat: mean 7 levels apart). An untagged image and a PNG with an sRGB profile matc
 
 The Prompt panel's settings button (sliders icon) holds the switch "Vectorize images" (off by default), the port
 (`127.0.0.1:11435` or `:11434`, the two the CSP allows), the verified model and "Check runtime", which runs the
-self-test and names its status in plain words; the settings live in `localStorage` (`anima.vectorize`). When on, an
-image layer embedded as base64 PNG, JPEG or WebP shows Vectorize in the inspector, with the limits, self-test, vetting
-and no fallback of [CLI and MCP](#cli-and-mcp). Cancel, or any scene edit while the run waits, applies nothing.
-
-Placement is the image's box, so the image and its groups must not be rotated, skewed or flipped. One undo step hides
-the image, renames it `<name> reference` and puts the `import.svg` group on its box, directly above it in the same
-parent (scaled vertically if the box is stretched). The image itself is the reference, unlike the CLI's bounded
-model's view: it is already in the document, at full quality, so nothing is added.
+self-test and names its status in plain words; the settings live in `localStorage` (`anima.vectorize`). When on, the
+inspector shows Vectorize on image layers that embed base64 data; it works as `--node` ([CLI and MCP](#cli-and-mcp)).
+The running job (phase, Cancel) shows in the Prompt panel. Cancel, or any scene edit while the run waits, applies
+nothing.
 
 The webview decodes with `createImageBitmap` (EXIF orientation, ICC to sRGB, as Skia; an `<img>` where the options
 are rejected), prepares the 2048 input in a module worker and encodes it with the canvas PNG encoder. In Chromium 157
-the cat's model input is RGB-identical to the headless one; on the patched runtime one desktop run returned a CLI
-run's geometry exactly, later runs differed by two nodes (render vs `cat.png` on white: 1.78 / 1.03 %, CLI
-1.79 / 1.05 %). WebKitGTK, Tauri's Linux webview, is not measured.
+the cat's model input is RGB-identical to the headless one. Not checked in WebKitGTK (Tauri's Linux webview): its decoder, and whether Ollama's CORS accepts the
+app's `tauri://localhost` origin.
 
 ## Planned behaviour
 

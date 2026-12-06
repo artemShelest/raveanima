@@ -64,8 +64,8 @@ npx raveanima --help
 
 Commands: `new | inspect | run | batch | export | sheet | vectorize | commands | guide | mcp`. The CLI bundle is
 committed at `packages/headless/dist/anima.js`, so it works right after `npm install`; `npm run build` regenerates it.
-`vectorize` (opt-in, needs a patched local Ollama) turns a reference image into editable paths: see
-[docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md#cli-and-mcp).
+`vectorize` (opt-in, needs a patched local Ollama) turns a reference image, or an image layer with `--node`, into
+editable paths: see [docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md#cli-and-mcp).
 
 ## Agents (MCP)
 

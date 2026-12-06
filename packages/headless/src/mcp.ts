@@ -10,7 +10,7 @@ import { ANIMA_VERSION, GUIDE, createEditor } from "@raveanima/core";
 import type { Backend } from "./backend.js";
 import { exportTo, readDocument } from "./io.js";
 import { renderContactSheet, renderPng } from "./render.js";
-import { encodePng, vectorizeImage } from "./vectorize.js";
+import { encodePng, vectorizeImage, vectorizeNode } from "./vectorize.js";
 
 export interface McpOptions {
   backend: Backend;
@@ -182,10 +182,17 @@ export function buildServer({ backend, roots = [homedir()], vectorize }: McpOpti
       {
         title: "Vectorize a reference image",
         description:
-          "Opt-in Unlimited-SVG on the local patched Ollama: turn a .png/.jpg/.webp (absolute path) into editable paths in a new group; takes minutes. Fits the artboard, centred, unless width (px) and top-left x,y are given. The image is kept as a hidden reference node below the group; one undo step. An unverified runtime or a rejected SVG imports nothing.",
-        inputSchema: { path: z.string(), width: z.number().positive().optional(), x: z.number().optional(), y: z.number().optional(), name: z.string().optional() },
+          "Opt-in Unlimited-SVG on the local patched Ollama: turn a .png/.jpg/.webp into editable paths in a new group; takes minutes. Give exactly one of path (absolute) or nodeId (an embedded image layer). A path fits the artboard, centred, unless width (px) and top-left x,y are given, and is kept as a hidden reference node below the group. A nodeId's group lands on the image's box directly above it, and the image becomes the hidden reference. One undo step. An unverified runtime or a rejected SVG imports nothing.",
+        inputSchema: { path: z.string().optional(), nodeId: z.string().optional(), width: z.number().positive().optional(), x: z.number().optional(), y: z.number().optional(), name: z.string().optional() },
       },
-      guard(async ({ path, ...opts }, { signal }: { signal: AbortSignal }) => text(await vectorizeImage(backend, vectorize.client, vectorize.model, safePath(path), { ...opts, signal }))),
+      guard(async ({ path, nodeId, ...opts }, { signal }: { signal: AbortSignal }) => {
+        if (!path === !nodeId) throw new Error("Give exactly one of path or nodeId.");
+        if (nodeId) {
+          if ((opts.width ?? opts.x ?? opts.y) !== undefined) throw new Error("nodeId places the result on the image node's box; drop width, x and y.");
+          return text(await vectorizeNode(backend, vectorize.client, vectorize.model, nodeId, { name: opts.name, signal }));
+        }
+        return text(await vectorizeImage(backend, vectorize.client, vectorize.model, safePath(path!), { ...opts, signal }));
+      }),
     );
     server.registerTool(
       "reference_vectorize_check",

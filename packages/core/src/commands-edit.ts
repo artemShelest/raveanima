@@ -346,17 +346,31 @@ export const editCommands: CommandDef[] = [
   defineCommand({
     id: "import.svg",
     title: "Import SVG",
-    description: "Import SVG markup as editable paths and groups (transforms baked, gradients kept). Fits into `width` px if given, placed with its top-left at x,y (default: centred on the artboard).",
-    params: z.object({ svg: z.string().min(1), x: z.number().optional(), y: z.number().optional(), width: z.number().positive().optional(), parent: Id.nullable().optional(), name: z.string().optional() }),
+    description: "Import SVG markup as editable paths and groups (transforms baked, gradients kept). Fits into `width` px if given, placed with its top-left at x,y (default: centred on the artboard). `height` with `width` stretches the group (its scaleY) to that box. Coordinates are in `parent`'s space; `index` is the stacking position in it (0 = bottom, default top).",
+    params: z.object({
+      svg: z.string().min(1),
+      x: z.number().optional(),
+      y: z.number().optional(),
+      width: z.number().positive().optional(),
+      height: z.number().positive().optional(),
+      parent: Id.nullable().optional(),
+      index: z.number().int().min(0).optional(),
+      name: z.string().optional(),
+    }),
     mutates: true,
     run: ({ doc, editor }, p) => {
+      if (p.height && !p.width) throw new Error("import.svg: height needs width");
       const res = parseSvg(p.svg);
       const [vx, vy, vw, vh] = res.viewBox;
       const scale = p.width ? p.width / vw : res.width / vw;
       const w = vw * scale, h = vh * scale;
       const ox = p.x ?? (doc.width - w) / 2, oy = p.y ?? (doc.height - h) / 2;
       const g = makeNode(doc, "group", { name: p.name ?? "SVG" });
-      insertNode(doc, g, p.parent ?? null);
+      if (p.height && p.height !== h) {
+        g.transform.scaleY = p.height / h;
+        g.transform.y = oy * (1 - g.transform.scaleY);
+      }
+      insertNode(doc, g, p.parent ?? null, p.index);
       svgToNodes(doc, res.nodes, g.id, (x, y) => ({ x: ox + (x - vx) * scale, y: oy + (y - vy) * scale }), scale);
       editor.state.selection = [g.id];
       return { id: g.id, nodes: Object.keys(doc.nodes).length, warnings: res.warnings };
