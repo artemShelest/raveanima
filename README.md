@@ -48,6 +48,9 @@ applied prompt is one undo step; editing the scene while the model is answering 
 selected, a prompt may change only those layers and their contents (it may still add new ones); a plan that changes
 anything else is not applied.
 
+Reference-to-SVG with Unlimited-SVG is a planned opt-in path on a patched Ollama runtime:
+[docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md).
+
 ## CLI
 
 ```bash

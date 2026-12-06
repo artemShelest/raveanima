@@ -98,7 +98,7 @@ every step, contact sheets, `moves.png`, `export-compare.png`) stay outside the 
 - **The walk leaves the shot.** Every walk translates the cat 300 to 400 units over 6 s, so the head is out of
   frame from about 3.75 s. The off-canvas check flags only nodes fully off the artboard.
 - **D's gait** swings each side's legs together and has no bob: plausible, stiffer than B and C.
-- **Unlimited-SVG runs only outside Ollama**: under Ollama the model gets tiled input and the geometry is wrong
+- **Unlimited-SVG runs only outside stock Ollama**: under stock Ollama the model gets tiled input and the geometry is wrong
   ([README](README.md#results-the-cat)); the owner's decision is in
   [Stage 4's status](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-done).
 - The hand-drawn character, overlapping limbs and room fixtures were not tried.
@@ -116,8 +116,8 @@ With Ollama-only components the exit gate's steps pass on two paths, independent
   check and the head does not carry its features. Sending D's parts request as the fixed instruction for a bare
   reference is untested.
 
-Unlimited-SVG plus recognition (B) passes every check too and has the most faithful geometry, but its working
-runtime is not Ollama.
+Unlimited-SVG plus recognition (B) passes every check too and has the most faithful geometry, but it needs
+Transformers or a [patched Ollama](README.md#patched-ollama-runtime).
 
 **Recommendation:** the simplest winning approach is direct reconstruction through the existing plan loop with a
 local vision model and a fixed parts request (qwen3.8 with thinking here), plus the recognition pass for drawings
