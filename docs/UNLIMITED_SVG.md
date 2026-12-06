@@ -27,19 +27,26 @@ raveanima mcp [--live] --vectorize-ollama http://127.0.0.1:11435 [--vectorize-mo
 ```
 
 `--ollama` has no default. The MCP tools `reference_vectorize {path, width?, x?, y?, name?}` and
-`reference_vectorize_check` exist only with `--vectorize-ollama`; `path` is limited to the `--root` directories, and
-`--live` imports into the open window. Every run does the self-test first. The result fits the whole artboard, centred,
-unless `width` (px) is given; `x`, `y` are its top-left. One undo step adds the original image as a hidden
-`<name> reference` image node (embedded as a data URL) covering the same box, then the `import.svg` group above it.
-The CLI writes the `.anima` only after both succeed. On the cat it reproduces the harness run (972 output tokens,
-reference vs import render 2.23 / 1.28 %, [results](../experiments/stage4/README.md#results-the-cat)).
+`reference_vectorize_check` exist only with `--vectorize-ollama`; `path` must lie under a `--root` (default: home),
+checked lexically (symlinks are not resolved), and `--live` imports into the open window. Every run does the
+self-test before decoding. The result fits the whole artboard, centred, unless `width` (px) is given; `x`, `y` are its
+top-left. One undo step adds the reference node (below) and the `import.svg` group above it; the CLI writes the
+`.anima` (atomically) only after both succeed.
 
-Decoding is Skia (`@napi-rs/canvas`). Against Pillow in `prepare` (measured on the cat re-encoded with Pillow): PNG,
+The reference node is a hidden image named `<name> reference` covering the group's box. It holds the model's view,
+not the original file: the fitted region of the 2048 input (flattened on white, resampled), as JPEG of at most
+2 MiB, halved until it fits. It is part of the document: saved, kept in undo history, decoded with every render and
+carried into HTML exports (renderers preload hidden images because `visible` is animatable).
+
+Measured on the cat into a 1024 x 683 document: 972 output tokens and reference vs import render 2.23 / 1.28 %, as
+the harness ([results](../experiments/stage4/README.md#results-the-cat)).
+
+Decoding is Skia (`@napi-rs/canvas`). A one-off comparison with Pillow 12.1.1 (the cat re-encoded by Pillow): PNG,
 JPEG and WebP (lossy, lossless) decode to identical RGB; EXIF orientation is applied as by `exif_transpose`; Skia
 premultiplies, which changes semi-transparent colours but not their flattening on white (all 256 x 256 colour/alpha
-pairs identical). One deviation: Skia converts images tagged with an ICC profile or a PNG `gAMA` to sRGB, Pillow
-passes raw values, so for such an image the model sees the colours as displayed (a wide-gamut profile on the cat:
-mean 7 levels apart). Untagged and sRGB-tagged images match the harness exactly.
+pairs identical). One deviation: Skia converts images tagged with a non-sRGB ICC profile (any format) or a PNG `gAMA`
+to sRGB, Pillow passes raw values, so the model sees such an image's colours as displayed (a wide-gamut profile on the
+cat: mean 7 levels apart). An untagged image and a PNG with an sRGB profile matched exactly.
 
 ## Planned behaviour
 
@@ -52,7 +59,8 @@ mean 7 levels apart). Untagged and sRGB-tagged images match the harness exactly.
   view's ([patched runtime](../experiments/stage4/README.md#patched-ollama-runtime)); a tiled or unknown runtime is
   refused with an explanation, and nothing is imported.
 - Model output goes through `vetSvg`, crop and sanitize, `vetSvg` again, then `import.svg` only.
-- Recognition runs only on request. The reference image is kept as a hidden node below the vector group.
+- Recognition runs only on request. The reference image is kept as a hidden node below the vector group
+  ([reference node](#cli-and-mcp)).
 - Input: PNG, JPEG or WebP; 8192 px per side and 32 MP, checked from the file header before decoding; 32 MiB.
 - No automatic fallback: the error suggests direct reconstruction.
 

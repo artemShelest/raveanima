@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
 import { prepareUnlimitedSvg, USVG_DEFAULT_MODEL, USVG_MODELS, type RgbaImage, type VectorClient } from "@raveanima/agent";
 import { createDocument, createEditor, type ImageNode } from "@raveanima/core";
@@ -31,12 +32,17 @@ describe("decodeImage", () => {
     expect(rgbSha256(await decodeImage(await encodePng(image)))).toBe("970df86629761103d67458e8d1e2873649a502e58c7334700be5a533b9c2d9e8");
   });
 
+  const LIMITS = /at most 8192 px per side and 32 MP/;
   it.each([
-    ["PNG wider than 8192", png(8193, 10)],
-    ["JPEG taller than 8192", jpeg(10, 8193)],
-    ["WebP over 32 MP", webp(6000, 6000)],
-  ])("refuses a %s from its header", async (_, header) => {
-    await expect(decodeImage(header)).rejects.toThrow(/at most 8192 px per side and 32 MP/);
+    ["PNG wider than 8192", () => png(8193, 10), LIMITS],
+    ["JPEG taller than 8192", () => jpeg(10, 8193), LIMITS],
+    ["WebP over 32 MP", () => webp(6000, 6000), LIMITS],
+    ["Skia JPEG wider than 8192", () => createCanvas(8193, 1).encode("jpeg"), LIMITS],
+    ["Skia WebP wider than 8192", () => createCanvas(8193, 1).encode("webp"), LIMITS],
+    ["truncated JPEG", () => jpeg(10, 10).subarray(0, 12), /no readable frame header/],
+    ["SVG", () => bytes('<svg xmlns="http://www.w3.org/2000/svg"/>'), /takes a PNG, JPEG or WebP/],
+  ])("refuses a %s from its header", async (_, input, error) => {
+    await expect(decodeImage(await input())).rejects.toThrow(error);
   });
 });
 
@@ -58,7 +64,8 @@ describe("vectorizeImage", () => {
     expect(editor.doc.root).toEqual([res.referenceId, res.id]);
     const ref = editor.doc.nodes[res.referenceId] as ImageNode;
     expect(ref).toMatchObject({ name: "wide reference", visible: false, width: 1000, height: 500, transform: { x: 500, y: 500 } });
-    expect(ref.src.startsWith("data:image/png;base64,")).toBe(true);
+    const shown = await loadImage(ref.src);
+    expect([shown.width, shown.height]).toEqual([2048, 1024]);
     editor.undo();
     expect(editor.doc.root).toEqual([]);
   });

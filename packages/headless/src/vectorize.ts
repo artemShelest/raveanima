@@ -1,15 +1,15 @@
-import { closeSync, fstatSync, openSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { createCanvas, ImageData, loadImage } from "@napi-rs/canvas";
 import { checkVectorRuntime, USVG_MAX_PIXELS, USVG_MAX_SIDE, vectorizeReference, type RgbaImage, type VectorClient, type VectorizeResult } from "@raveanima/agent";
-import type { ViewBox } from "@raveanima/core";
+import type { Prep, ViewBox } from "@raveanima/core";
 import type { Backend } from "./backend.js";
 
 export const USVG_MAX_BYTES = 32 * 1024 * 1024;
+const REFERENCE_MAX_BYTES = 2 * 1024 * 1024;
+const REFERENCE_MIN_SIDE = 256;
 
 export type ImageFormat = "png" | "jpeg" | "webp";
-
-const MIME: Record<ImageFormat, string> = { png: "image/png", jpeg: "image/jpeg", webp: "image/webp" };
 
 const tagAt = (b: Uint8Array, at: number, tag: string) => [...tag].every((ch, i) => b[at + i] === ch.charCodeAt(0));
 
@@ -45,17 +45,22 @@ export function imageHeader(b: Uint8Array): { format: ImageFormat; width: number
   throw new Error("Unlimited-SVG takes a PNG, JPEG or WebP image.");
 }
 
-export function checkImageHeader(b: Uint8Array): ImageFormat {
-  const { format, width, height } = imageHeader(b);
+function checkSize(width: number, height: number): void {
   if (width < 1 || height < 1) throw new Error(`The image header gives no size (${width}x${height}).`);
   if (width > USVG_MAX_SIDE || height > USVG_MAX_SIDE || width * height > USVG_MAX_PIXELS) {
     throw new Error(`The image is ${width}x${height}; Unlimited-SVG takes at most ${USVG_MAX_SIDE} px per side and ${USVG_MAX_PIXELS / 1e6} MP.`);
   }
+}
+
+export function checkImageHeader(b: Uint8Array): ImageFormat {
+  const { format, width, height } = imageHeader(b);
+  checkSize(width, height);
   return format;
 }
 
 export function readImageFile(path: string): Buffer {
-  const fd = openSync(path, "r");
+  // O_NONBLOCK: opening a FIFO must not hang before fstat rejects it.
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     const st = fstatSync(fd);
     if (!st.isFile()) throw new Error(`${path} is not a file.`);
@@ -71,15 +76,29 @@ export function readImageFile(path: string): Buffer {
 export async function decodeImage(bytes: Uint8Array): Promise<RgbaImage> {
   checkImageHeader(bytes);
   const img = await loadImage(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  checkSize(img.width, img.height);
   const ctx = createCanvas(img.width, img.height).getContext("2d");
   ctx.drawImage(img, 0, 0);
-  return { width: img.width, height: img.height, data: new Uint8ClampedArray(ctx.getImageData(0, 0, img.width, img.height).data) };
+  return { width: img.width, height: img.height, data: ctx.getImageData(0, 0, img.width, img.height).data };
 }
 
 export async function encodePng(img: RgbaImage): Promise<Uint8Array> {
   const canvas = createCanvas(img.width, img.height);
   canvas.getContext("2d").putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
   return canvas.encode("png");
+}
+
+/** The fitted region of the model input, as JPEG within REFERENCE_MAX_BYTES: the document keeps it in undo history. */
+async function referenceJpeg(input: RgbaImage, prep: Prep): Promise<Buffer> {
+  const full = createCanvas(input.width, input.height);
+  full.getContext("2d").putImageData(new ImageData(input.data, input.width, input.height), 0, 0);
+  const { width: fw, height: fh } = prep.fitted;
+  for (let k = 1; ; k /= 2) {
+    const c = createCanvas(Math.max(1, Math.round(fw * k)), Math.max(1, Math.round(fh * k)));
+    c.getContext("2d").drawImage(full, prep.padX, prep.padY, fw, fh, 0, 0, c.width, c.height);
+    const jpeg = await c.encode("jpeg", 90);
+    if (jpeg.length <= REFERENCE_MAX_BYTES || Math.max(c.width, c.height) <= REFERENCE_MIN_SIDE) return jpeg;
+  }
 }
 
 export interface Placement {
@@ -126,11 +145,13 @@ function checkPlacement({ width, x, y }: Placement): void {
 export async function vectorizeImage(backend: Backend, client: VectorClient, model: string, path: string, opts: VectorizeImageOptions = {}): Promise<VectorizeImageResult> {
   checkPlacement(opts);
   const bytes = readImageFile(path);
-  const format = checkImageHeader(bytes);
-  const rgba = await decodeImage(bytes);
+  checkImageHeader(bytes);
   const check = await checkVectorRuntime(client, model, { encodePng, signal: opts.signal });
   if (check.status !== "ok") throw new Error(`${check.message} Nothing was imported.`);
+  const rgba = await decodeImage(bytes);
+  let input: RgbaImage | undefined;
   const encodeInput = async (img: RgbaImage) => {
+    input = img;
     const png = await encodePng(img);
     opts.onInput?.(png);
     return png;
@@ -138,7 +159,7 @@ export async function vectorizeImage(backend: Backend, client: VectorClient, mod
   const res = await vectorizeReference(client, model, rgba, { encodePng: encodeInput, signal: opts.signal });
   const box = placeViewBox(await backend.document(), res.viewBox, opts);
   const name = opts.name ?? basename(path).replace(/\.[^.]*$/, "");
-  const src = `data:${MIME[format]};base64,${bytes.toString("base64")}`;
+  const src = `data:image/jpeg;base64,${(await referenceJpeg(input!, res.prep)).toString("base64")}`;
   const [ref, svg] = (await backend.batch([
     {
       command: "node.add",

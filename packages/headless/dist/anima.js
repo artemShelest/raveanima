@@ -411,11 +411,11 @@ var require_codegen = __commonJS({
         const rhs = this.rhs === void 0 ? "" : ` = ${this.rhs}`;
         return `${varKind} ${this.name}${rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (!names[this.name.str])
           return;
         if (this.rhs)
-          this.rhs = optimizeExpr(this.rhs, names, constants);
+          this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -432,10 +432,10 @@ var require_codegen = __commonJS({
       render({ _n }) {
         return `${this.lhs} = ${this.rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (this.lhs instanceof code_1.Name && !names[this.lhs.str] && !this.sideEffects)
           return;
-        this.rhs = optimizeExpr(this.rhs, names, constants);
+        this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -496,8 +496,8 @@ var require_codegen = __commonJS({
       optimizeNodes() {
         return `${this.code}` ? this : void 0;
       }
-      optimizeNames(names, constants) {
-        this.code = optimizeExpr(this.code, names, constants);
+      optimizeNames(names, constants2) {
+        this.code = optimizeExpr(this.code, names, constants2);
         return this;
       }
       get names() {
@@ -526,12 +526,12 @@ var require_codegen = __commonJS({
         }
         return nodes.length > 0 ? this : void 0;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
           const n = nodes[i];
-          if (n.optimizeNames(names, constants))
+          if (n.optimizeNames(names, constants2))
             continue;
           subtractNames(names, n.names);
           nodes.splice(i, 1);
@@ -584,12 +584,12 @@ var require_codegen = __commonJS({
           return void 0;
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a3;
-        this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants);
-        if (!(super.optimizeNames(names, constants) || this.else))
+        this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+        if (!(super.optimizeNames(names, constants2) || this.else))
           return;
-        this.condition = optimizeExpr(this.condition, names, constants);
+        this.condition = optimizeExpr(this.condition, names, constants2);
         return this;
       }
       get names() {
@@ -612,10 +612,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.iteration})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iteration = optimizeExpr(this.iteration, names, constants);
+        this.iteration = optimizeExpr(this.iteration, names, constants2);
         return this;
       }
       get names() {
@@ -651,10 +651,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.varKind} ${this.name} ${this.loop} ${this.iterable})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iterable = optimizeExpr(this.iterable, names, constants);
+        this.iterable = optimizeExpr(this.iterable, names, constants2);
         return this;
       }
       get names() {
@@ -696,11 +696,11 @@ var require_codegen = __commonJS({
         (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNodes();
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a3, _b;
-        super.optimizeNames(names, constants);
-        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants);
-        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants);
+        super.optimizeNames(names, constants2);
+        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants2);
         return this;
       }
       get names() {
@@ -1001,7 +1001,7 @@ var require_codegen = __commonJS({
     function addExprNames(names, from) {
       return from instanceof code_1._CodeOrName ? addNames(names, from.names) : names;
     }
-    function optimizeExpr(expr, names, constants) {
+    function optimizeExpr(expr, names, constants2) {
       if (expr instanceof code_1.Name)
         return replaceName(expr);
       if (!canOptimize(expr))
@@ -1016,14 +1016,14 @@ var require_codegen = __commonJS({
         return items;
       }, []));
       function replaceName(n) {
-        const c = constants[n.str];
+        const c = constants2[n.str];
         if (c === void 0 || names[n.str] !== 1)
           return n;
         delete names[n.str];
         return c;
       }
       function canOptimize(e) {
-        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants[c.str] !== void 0);
+        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants2[c.str] !== void 0);
       }
     }
     function subtractNames(names, from) {
@@ -32416,7 +32416,7 @@ var BridgeBackend = class {
 };
 
 // src/io.ts
-import { mkdirSync, readFileSync as readFileSync2, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync as readFileSync2, renameSync, writeFileSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
 
 // src/render.ts
@@ -32557,7 +32557,9 @@ function readDocument(path) {
 }
 function writeDocument(path, doc) {
   mkdirSync(dirname(resolve(path)), { recursive: true });
-  writeFileSync(path, JSON.stringify(doc, null, 2) + "\n");
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(doc, null, 2) + "\n");
+  renameSync(tmp, path);
 }
 function formatFromPath(path) {
   const ext = extname(path).slice(1).toLowerCase();
@@ -42273,11 +42275,12 @@ var StdioServerTransport = class {
 };
 
 // src/vectorize.ts
-import { closeSync, fstatSync, openSync, readFileSync as readFileSync3 } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync as readFileSync3 } from "node:fs";
 import { basename } from "node:path";
 import { createCanvas as createCanvas2, ImageData, loadImage as loadImage2 } from "@napi-rs/canvas";
 var USVG_MAX_BYTES = 32 * 1024 * 1024;
-var MIME = { png: "image/png", jpeg: "image/jpeg", webp: "image/webp" };
+var REFERENCE_MAX_BYTES = 2 * 1024 * 1024;
+var REFERENCE_MIN_SIDE = 256;
 var tagAt = (b, at, tag) => [...tag].every((ch, i) => b[at + i] === ch.charCodeAt(0));
 function jpegSize(b, v) {
   let i = 2;
@@ -42307,16 +42310,19 @@ function imageHeader(b) {
   if (b.length >= 4 && b[0] === 255 && b[1] === 216) return { format: "jpeg", ...jpegSize(b, v) };
   throw new Error("Unlimited-SVG takes a PNG, JPEG or WebP image.");
 }
-function checkImageHeader(b) {
-  const { format, width, height } = imageHeader(b);
+function checkSize(width, height) {
   if (width < 1 || height < 1) throw new Error(`The image header gives no size (${width}x${height}).`);
   if (width > USVG_MAX_SIDE || height > USVG_MAX_SIDE || width * height > USVG_MAX_PIXELS) {
     throw new Error(`The image is ${width}x${height}; Unlimited-SVG takes at most ${USVG_MAX_SIDE} px per side and ${USVG_MAX_PIXELS / 1e6} MP.`);
   }
+}
+function checkImageHeader(b) {
+  const { format, width, height } = imageHeader(b);
+  checkSize(width, height);
   return format;
 }
 function readImageFile(path) {
-  const fd = openSync(path, "r");
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     const st = fstatSync(fd);
     if (!st.isFile()) throw new Error(`${path} is not a file.`);
@@ -42329,14 +42335,26 @@ function readImageFile(path) {
 async function decodeImage(bytes) {
   checkImageHeader(bytes);
   const img = await loadImage2(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  checkSize(img.width, img.height);
   const ctx = createCanvas2(img.width, img.height).getContext("2d");
   ctx.drawImage(img, 0, 0);
-  return { width: img.width, height: img.height, data: new Uint8ClampedArray(ctx.getImageData(0, 0, img.width, img.height).data) };
+  return { width: img.width, height: img.height, data: ctx.getImageData(0, 0, img.width, img.height).data };
 }
 async function encodePng(img) {
   const canvas = createCanvas2(img.width, img.height);
   canvas.getContext("2d").putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
   return canvas.encode("png");
+}
+async function referenceJpeg(input2, prep) {
+  const full = createCanvas2(input2.width, input2.height);
+  full.getContext("2d").putImageData(new ImageData(input2.data, input2.width, input2.height), 0, 0);
+  const { width: fw, height: fh } = prep.fitted;
+  for (let k = 1; ; k /= 2) {
+    const c = createCanvas2(Math.max(1, Math.round(fw * k)), Math.max(1, Math.round(fh * k)));
+    c.getContext("2d").drawImage(full, prep.padX, prep.padY, fw, fh, 0, 0, c.width, c.height);
+    const jpeg = await c.encode("jpeg", 90);
+    if (jpeg.length <= REFERENCE_MAX_BYTES || Math.max(c.width, c.height) <= REFERENCE_MIN_SIDE) return jpeg;
+  }
 }
 function placeViewBox(artboard, viewBox, p) {
   const [, , vw, vh] = viewBox;
@@ -42351,11 +42369,13 @@ function checkPlacement({ width, x, y }) {
 async function vectorizeImage(backend, client, model, path, opts = {}) {
   checkPlacement(opts);
   const bytes = readImageFile(path);
-  const format = checkImageHeader(bytes);
-  const rgba = await decodeImage(bytes);
+  checkImageHeader(bytes);
   const check2 = await checkVectorRuntime(client, model, { encodePng, signal: opts.signal });
   if (check2.status !== "ok") throw new Error(`${check2.message} Nothing was imported.`);
+  const rgba = await decodeImage(bytes);
+  let input2;
   const encodeInput = async (img) => {
+    input2 = img;
     const png = await encodePng(img);
     opts.onInput?.(png);
     return png;
@@ -42363,7 +42383,7 @@ async function vectorizeImage(backend, client, model, path, opts = {}) {
   const res = await vectorizeReference(client, model, rgba, { encodePng: encodeInput, signal: opts.signal });
   const box = placeViewBox(await backend.document(), res.viewBox, opts);
   const name = opts.name ?? basename(path).replace(/\.[^.]*$/, "");
-  const src = `data:${MIME[format]};base64,${bytes.toString("base64")}`;
+  const src = `data:image/jpeg;base64,${(await referenceJpeg(input2, res.prep)).toString("base64")}`;
   const [ref, svg] = await backend.batch([
     {
       command: "node.add",
