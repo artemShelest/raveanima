@@ -45,6 +45,11 @@ CLIP model`); its model card requires a patched llama.cpp. `--ollama-port` and `
 point the runner at another loopback Ollama, such as the [patched runtime](#patched-ollama-runtime), with each
 model's digest pinned in `OLLAMA_MODELS`.
 
+`experiments/stage4/.venv-usvg/bin/python -I experiments/stage4/tools.py prep-golden [image ...]` runs `prepare` on
+the test patterns (or the given images) and prints the SHA-256 of each 2048 result's RGB bytes and its `prep`: the
+golden values of `packages/agent/test/usvg-prep.test.ts`. It needs this venv's Pillow (`pillow==13.0.0`, the version
+the model runs were prepared with); the `.venv` above has none.
+
 ## Fixture
 
 [`make-cat.ts`](make-cat.ts) builds `fixtures/cat.anima` with `node.add` commands and renders `fixtures/cat.png`
