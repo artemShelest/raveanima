@@ -72,7 +72,8 @@ export type IssueKind =
   | "missingStroke"
   | "noInk"
   | "noShading"
-  | "noAccent";
+  | "noAccent"
+  | "toneConflict";
 const PALETTE_KINDS: ReadonlySet<IssueKind> = new Set(["offPalette", "paperFill", "defaultFill", "gradient", "effect", "alpha", "raster"]);
 
 export interface Issue {
@@ -176,9 +177,11 @@ export function checkDocument(doc: AnimaDocument, mode: Mode, rule: Rule): DocCh
   if (!inkStrokes) issues.push({ kind: "noInk", detail: "no ink stroke" });
   if (MODES[mode].neutral && !counts.neutralFills) issues.push({ kind: "noShading", detail: "no neutral fill" });
   if (MODES[mode].accent && !counts.accentPaints) issues.push({ kind: "noAccent", detail: "no accent paint" });
+  const tone = docStyle(doc).tone;
+  if ((MODES[mode].accent && tone !== "color") || (MODES[mode].neutral && tone === "ink")) issues.push({ kind: "toneConflict", detail: `tone ${tone} draws the requested ${MODES[mode].accent ? "accent" : "shading"} away` });
   const palettePass = !issues.some((i) => PALETTE_KINDS.has(i.kind));
   const structurePass = !issues.some((i) => !PALETTE_KINDS.has(i.kind));
-  return { palettePass, structurePass, pass: palettePass && structurePass, tone: docStyle(doc).tone, issues, paints, counts };
+  return { palettePass, structurePass, pass: palettePass && structurePass, tone, issues, paints, counts };
 }
 
 export interface IdentityCheck {
@@ -186,6 +189,8 @@ export interface IdentityCheck {
   removed: string[];
   retyped: string[];
   reparented: string[];
+  /** Moved into a new group under its old parent: ids and ancestry kept. */
+  wrapped: string[];
   repainted: string[];
   added: number;
 }
@@ -194,11 +199,17 @@ export function identity(before: AnimaDocument, after: AnimaDocument): IdentityC
   const kept = Object.values(before.nodes).filter((n) => after.nodes[n.id]);
   const removed = Object.keys(before.nodes).filter((id) => !after.nodes[id]);
   const retyped = kept.filter((n) => after.nodes[n.id]!.type !== n.type).map((n) => n.id);
-  const reparented = kept.filter((n) => after.nodes[n.id]!.parent !== n.parent).map((n) => n.id);
+  const moved = kept.filter((n) => after.nodes[n.id]!.parent !== n.parent);
+  const isWrap = (n: AnimaNode) => {
+    const p = after.nodes[n.id]!.parent;
+    return !!p && !before.nodes[p] && after.nodes[p]!.parent === n.parent;
+  };
+  const wrapped = moved.filter(isWrap).map((n) => n.id);
+  const reparented = moved.filter((n) => !isWrap(n)).map((n) => n.id);
   const paintKey = (n: AnimaNode) => JSON.stringify([n.fill, n.stroke?.paint ?? null]);
   const repainted = kept.filter((n) => paintKey(after.nodes[n.id]!) !== paintKey(n)).map((n) => n.id);
   const added = Object.keys(after.nodes).filter((id) => !before.nodes[id]).length;
-  return { pass: !removed.length && !retyped.length && !reparented.length, removed, retyped, reparented, repainted, added };
+  return { pass: !removed.length && !retyped.length && !reparented.length, removed, retyped, reparented, wrapped, repainted, added };
 }
 
 export interface SvgCheck {

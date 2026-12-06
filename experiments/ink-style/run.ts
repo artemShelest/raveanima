@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { OllamaClient, runStep, systemPrompt, type SessionConfig, type StepOutcome } from "@raveanima/agent";
 import { clone, createDocument, createEditor, exportLottie, exportSvg, walkNodes, type AnimaDocument, type Editor } from "@raveanima/core";
+import { readDocument } from "../../packages/headless/src/io.js";
 import { previewBase64, writeStepEvidence } from "../stage0/evidence.js";
 import { checkDocument, checkSvg, identity, MODES, SWATCHES, type DocCheck, type IdentityCheck, type Mode, type Rule, type SvgCheck } from "./check.js";
 
@@ -58,6 +59,7 @@ const Args = z.object({
   attempts: z.coerce.number().int().min(1).default(3),
   vision: z.boolean().default(false),
   repair: z.boolean().default(false),
+  recheck: z.boolean().default(false),
   ollama: z.string().default("http://127.0.0.1:11434"),
 });
 type Args = z.infer<typeof Args>;
@@ -66,7 +68,7 @@ function parseCli(argv: string[]): Args {
   const str = { type: "string" } as const;
   const { values } = parseArgs({
     args: argv,
-    options: { model: str, out: str, subjects: str, modes: str, arms: str, temperature: str, seed: str, "num-ctx": str, "num-predict": str, attempts: str, ollama: str, vision: { type: "boolean" }, repair: { type: "boolean" } },
+    options: { model: str, out: str, subjects: str, modes: str, arms: str, temperature: str, seed: str, "num-ctx": str, "num-predict": str, attempts: str, ollama: str, vision: { type: "boolean" }, repair: { type: "boolean" }, recheck: { type: "boolean" } },
   });
   return Args.parse(values);
 }
@@ -192,10 +194,26 @@ function verdict(s?: StepRecord): string {
   return s.native!.tone === "color" ? v : `${v} (tone ${s.native!.tone})`;
 }
 
+const caseDirs = (out: string) => readdirSync(out, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(out, d.name, "case.json"))).map((d) => join(out, d.name));
+const readCase = (dir: string) => JSON.parse(readFileSync(join(dir, "case.json"), "utf8")) as CaseRecord;
+
+// Re-scores saved documents, so a checker change does not need new model runs.
+function recheck(out: string): void {
+  for (const dir of caseDirs(out)) {
+    const c = readCase(dir);
+    const doc = (id: string) => readDocument(join(dir, `${id}.anima`));
+    for (const s of c.steps.filter((s) => s.ok)) {
+      s.native = checkDocument(doc(s.id), c.mode, c.rule);
+      s.svg = checkSvg(readFileSync(join(dir, `${s.id}.svg`), "utf8"), c.mode, c.rule);
+    }
+    if (c.identity) c.identity = identity(doc("initial"), doc("followup"));
+    writeFileSync(join(dir, "case.json"), JSON.stringify(c, null, 2) + "\n");
+  }
+}
+
 function summarize(out: string): string {
-  const rows = readdirSync(out, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(out, d.name, "case.json")))
-    .map((d) => JSON.parse(readFileSync(join(out, d.name, "case.json"), "utf8")) as CaseRecord)
+  const rows = caseDirs(out)
+    .map(readCase)
     .map((c) => {
       const by = (id: string) => c.steps.find((s) => s.id === id);
       const id = c.identity ? (c.identity.pass ? "ids ok" : `ids: -${c.identity.removed.length} ~${c.identity.reparented.length}`) : "-";
@@ -212,6 +230,11 @@ async function main(): Promise<void> {
   const arms = pick(args.arms, ["1", "2"], "arms").map(Number) as (1 | 2)[];
   const client = new OllamaClient(args.ollama);
   const out = resolve(args.out);
+  if (args.recheck) {
+    recheck(out);
+    process.stdout.write(summarize(out) + "\n");
+    return;
+  }
   mkdirSync(out, { recursive: true });
   const system = systemPrompt(createEditor(createDocument(ARTBOARD)));
   writeFileSync(join(out, "system-prompt.txt"), system);
