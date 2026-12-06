@@ -29495,6 +29495,7 @@ function parseXml(src, warn) {
   const ents = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
   const stack = [doc];
   const top = () => stack[stack.length - 1];
+  const open2 = /* @__PURE__ */ new Map();
   const isWs = (c) => c === " " || c === "	" || c === "\n" || c === "\r";
   const n = src.length;
   let i = 0;
@@ -29543,11 +29544,11 @@ function parseXml(src, warn) {
       const e = src.indexOf(">", lt);
       const name = src.slice(lt + 2, e < 0 ? n : e).trim();
       i = e < 0 ? n : e + 1;
-      let k = stack.length - 1;
-      while (k > 0 && stack[k].tag !== name) k--;
-      if (k > 0) {
+      if (open2.get(name)) {
+        let k = stack.length - 1;
+        while (stack[k].tag !== name) k--;
         if (k !== stack.length - 1) warn(`Mismatched closing tag </${name}>`);
-        stack.length = k;
+        for (const el2 of stack.splice(k)) open2.set(el2.tag, open2.get(el2.tag) - 1);
       } else warn(`Unexpected closing tag </${name}>`);
       continue;
     }
@@ -29604,7 +29605,10 @@ function parseXml(src, warn) {
     }
     i = j;
     top().children.push(el);
-    if (!selfClose) stack.push(el);
+    if (!selfClose) {
+      stack.push(el);
+      open2.set(el.tag, (open2.get(el.tag) ?? 0) + 1);
+    }
   }
   if (stack.length > 1) warn(`Unclosed element <${top().tag}>`);
   return doc;
@@ -30951,7 +30955,9 @@ var SVG_VET_LIMITS = {
   maxDepth: 32,
   maxPaths: 5e3,
   maxPoints: 2e5,
-  maxAbsCoord: 1e6
+  maxAbsCoord: 1e6,
+  maxScale: 1e6,
+  minDash: 0.01
 };
 
 // ../core/src/statemachine.ts

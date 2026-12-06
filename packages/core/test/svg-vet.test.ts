@@ -30,7 +30,7 @@ describe("vetSvg", () => {
     ["event handler", svg(`<rect id="r" onclick="x()" width="1" height="1"/>`), {}, 'active: <rect id="r"> has event handler onclick'],
     ["javascript href", svg(`<a href="javascript:alert(1)"><rect width="1" height="1"/></a>`), {}, "javascript: URL"],
     ["external href", svg(`<use xlink:href="http://x/s.svg#a"/>`), {}, "external: <use> (element 2) xlink:href"],
-    ["external url()", svg(`<rect fill="url(http://x/p.svg#g)" width="1" height="1"/>`), {}, "external: <rect> (element 2) url("],
+    ["external url()", svg(`<rect fill="url(http://x/p.svg#g)" width="1" height="1"/>`), {}, "external: <rect> (element 2) fill url("],
     ["css @import", svg(`<style>@import "http://x/a.css";</style>`), {}, "uses CSS @import"],
     ["raster image", svg(`<image href="data:image/png;base64,AAAA" width="1" height="1"/>`), {}, "raster: <image>"],
     ["NaN coordinate", svg(`<circle cx="NaN" cy="1" r="1"/>`), {}, "number: <circle> (element 2) cx contains a non-finite"],
@@ -40,6 +40,12 @@ describe("vetSvg", () => {
     ["too deep", svg(`<g><g><g/></g></g>`), { maxDepth: 3 }, "depth: nesting 4 exceeds 3"],
     ["too many paths", svg(`<path d="M0 0 L1 1"/><path d="M0 0 L1 1"/>`), { maxPaths: 1 }, "paths: 2 exceeds 1"],
     ["too many points", svg(`<path d="M0 0 L1 1 L2 2"/>`), { maxPoints: 2 }, "points: 3 exceeds 2"],
+    ["entity expansion bomb", `<!DOCTYPE svg [<!ENTITY a "${"A".repeat(200_000)}">]>${svg("&a;".repeat(3000))}`, {}, "dtd:"],
+    ["unmatched closing tags", `<svg>${"<g>".repeat(150_000)}${"</x>".repeat(150_000)}`, {}, "xml: Unexpected closing tag </x>"],
+    ["<use> fan-out", svg(`<g id="g0"><path d="M0 0 L1 1"/></g>${[1, 2, 3, 4, 5].map((i) => `<g id="g${i}">${`<use href="#g${i - 1}"/>`.repeat(10)}</g>`).join("")}`), {}, "elements: <use> expands"],
+    ["css escape", svg(`<rect style="fill:\\75 rl(http://x/p.svg)" width="1" height="1"/>`), {}, "css: <rect> (element 2) style contains a backslash"],
+    ["unclosed url()", svg(`<rect fill="url(http://x/a" width="1" height="1"/>`), {}, "external: <rect> (element 2) fill url(http://x/a is not"],
+    ["accumulated relative coords", svg(`<path d="M0 0${" l1000 0".repeat(1001)}"/>`), {}, "number: <path> (element 2) d reaches a point outside"],
   ])("rejects %s", (_name, src, limits, error) => {
     const r = vetSvg(src, limits);
     expect(r.ok).toBe(false);

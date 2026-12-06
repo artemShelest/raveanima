@@ -63,6 +63,7 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
   const ents: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
   const stack: XmlEl[] = [doc];
   const top = () => stack[stack.length - 1];
+  const open = new Map<string, number>();
   const isWs = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\r";
   const n = src.length;
   let i = 0;
@@ -112,11 +113,11 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
       const e = src.indexOf(">", lt);
       const name = src.slice(lt + 2, e < 0 ? n : e).trim();
       i = e < 0 ? n : e + 1;
-      let k = stack.length - 1;
-      while (k > 0 && stack[k].tag !== name) k--;
-      if (k > 0) {
+      if (open.get(name)) {
+        let k = stack.length - 1;
+        while (stack[k].tag !== name) k--;
         if (k !== stack.length - 1) warn(`Mismatched closing tag </${name}>`);
-        stack.length = k;
+        for (const el of stack.splice(k)) open.set(el.tag, open.get(el.tag)! - 1);
       } else warn(`Unexpected closing tag </${name}>`);
       continue;
     }
@@ -173,7 +174,10 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
     }
     i = j;
     top().children.push(el);
-    if (!selfClose) stack.push(el);
+    if (!selfClose) {
+      stack.push(el);
+      open.set(el.tag, (open.get(el.tag) ?? 0) + 1);
+    }
   }
   if (stack.length > 1) warn(`Unclosed element <${top().tag}>`);
   return doc;
@@ -212,7 +216,7 @@ function parseOpacity(s: string | undefined, def: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
-type Matrix = [number, number, number, number, number, number];
+export type Matrix = [number, number, number, number, number, number];
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
 /** m · n (n is applied first). */
@@ -227,6 +231,8 @@ function mul(m: Matrix, n: Matrix): Matrix {
   ];
 }
 
+export { mul as mulMatrix };
+
 const det = (m: Matrix) => m[0] * m[3] - m[1] * m[2];
 const translate = (x: number, y: number): Matrix => [1, 0, 0, 1, x, y];
 const apply = (m: Matrix, x: number, y: number) => ({ x: m[0] * x + m[2] * y + m[4] || 0, y: m[1] * x + m[3] * y + m[5] || 0 });
@@ -238,7 +244,7 @@ function cosSin(deg: number): [number, number] {
   return [snap(Math.cos(r)), snap(Math.sin(r))];
 }
 
-function parseTransform(s: string, warn: (m: string) => void): Matrix {
+export function parseTransform(s: string, warn: (m: string) => void): Matrix {
   let m = IDENTITY;
   const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
   for (const t of s.matchAll(re)) {
