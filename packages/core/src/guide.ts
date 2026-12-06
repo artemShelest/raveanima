@@ -17,8 +17,8 @@ text (text with \n, fontFamily, fontSize, fontWeight, lineHeight, letterSpacing,
 image (src data:/file/http, width, height).
 Path handles are relative to their point. Common: name, opacity 0..1, visible, locked, fill, stroke,
 blur (px), shadow {color, x, y, blur}. Shapes also have trimStart/trimEnd/trimOffset (0..1) for draw-on lines.
-fill: "#hex" | null | {type:"linear",from:{x,y},to:{x,y},stops:[{offset,color}]} | {type:"radial",center,radius,stops}.
-stroke: "#hex" | null | {paint, width, join:"round", cap:"round"}.
+fill: "#hex" | {color:"#hex"} | null | {type:"linear",from:{x,y},to:{x,y},stops:[{offset,color}]} | {type:"radial",center,radius,stops}.
+stroke: "#hex" | null | {color:"#hex" or paint (a fill value), width, join:"round", cap:"round"}.
 
 ## Animation
 anim.new creates a timeline and makes it active. keyframe.set {nodeId, prop, time, value, ease}.
@@ -45,6 +45,6 @@ Look: style.set {cadence: 1|2|3, tone: "color"|"mono"|"ink", boil: 0-50 drawing 
 Editing: node.copy / node.paste (fragments with animation), node.align, node.distribute,
 node.convertToPath, path.setPoint / insertPoint / deletePoint, import.svg {svg} or the doc_import tool.
 
-Tips: render_contact_sheet with mode "keys" never misses short events. Use command_batch for many steps (one undo step, atomic). doc.inspect lists ids and bounds.
+Tips: render_contact_sheet with mode "keys" never misses short events. Use command_batch for many steps (one undo step, atomic). doc.inspect lists ids, bounds and paints.
 Invalid params return a readable error naming the field; fix and retry.
 `;

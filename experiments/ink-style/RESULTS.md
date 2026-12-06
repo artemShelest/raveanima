@@ -219,3 +219,81 @@ offending node ids, roles and paints from `checkDocument` rather than restate th
 Not run: runs 2 and 3 for the seven cells already decided by run 1 (42 cases), other models (`qwen3.8:27b` with
 think, `qwen3.5:9b`), think mode, the reference/drawing-to-SVG route (does not exist yet), PNG pixel or Lottie
 playback comparison beyond export warnings.
+
+## After agent fixes
+
+Re-run 2026-12-06 after fixing the three agent-side causes named in the conclusion: solid paint shorthands
+`{color}` for a paint and `{color, width, join, cap}` for a stroke, and errors that name the accepted paint shapes
+(`PaintInput`, `StrokePatch` in [`schema.ts`](../../packages/core/src/schema.ts)); paints in `doc.inspect`; and an
+agent rule that keeps `style.set` tone for whole-scene black-and-white or greyscale and sends "draw with ink strokes",
+shading, accents and palettes to node paints (`RULES` in [`context.ts`](../../packages/agent/src/context.ts)). Same
+model and digest, Ollama, options, sampling, harness and checker as above; source `2345998`, system prompt 15 752
+chars, prompts 4 446 to 9 301 tokens. `--repair` ran one repair for every failing prompt (no `--repair-missing`
+needed, the checker is unchanged). Run 1 is all 24 cells; runs 2 and 3 (t0.6, seeds 1 and 2) the strokes-only arm 1
+cell as before, plus strokes-only arm 2, expanded from 3 to 9 cases only because run 1 left it undecided (6/6).
+
+| Mode | Arm | Cases | Initial pass | Follow-up pass | Initial + follow-up | Palette only, of applied (initial, follow-up) | Repairs that passed, of attempted | IDs kept |
+|---|---|---|---|---|---|---|---|---|
+| Strokes only | 1 | 9 → 9 | 8/9 → 9/9 | 1/9 → 8/9 | 9/18 → 17/18 | 8/8, 1/8 → 9/9, 8/9 | 5/7 → 0/1 | 8/8 → 8/9 |
+| Strokes only | 2 | 3 → 9 | 0/3 → 8/9 | 1/3 → 9/9 | 1/6 → 17/18 (run 1: 6/6) | 1/3, 1/1 → 9/9, 9/9 | 0/3 → 0/1 | 1/1 → 9/9 |
+| Strokes + accent | 1 | 3 | 0/3 → 1/3 | 0/3 → 1/3 | 0/6 → 2/6 | 0/2, 0/2 → 1/3, 1/3 | 0/4 → 2/4 | 2/2 → 3/3 |
+| Strokes + accent | 2 | 3 | 1/3 → 3/3 | 0/3 → 2/3 | 1/6 → 5/6 | 1/2, 0/0 → 3/3, 2/3 | 0/1 → 0/1 | - → 3/3 |
+| Strokes + shades | 1 | 3 | 0/3 → 2/3 | 0/3 → 1/3 | 0/6 → 3/6 | 0/3, 0/3 → 2/3, 1/3 | 0/6 → 1/3 | 3/3 → 3/3 |
+| Strokes + shades | 2 | 3 | 2/3 → 1/3 | 2/3 → 1/3 | 4/6 → 2/6 | 3/3, 2/3 → 1/3, 1/3 | 0/2 → 0/4 | 3/3 → 3/3 |
+| Strokes + shades + accent | 1 | 3 | 0/3 → 1/3 | 0/3 → 1/3 | 0/6 → 2/6 | 1/3, 0/3 → 1/3, 1/3 | 0/6 → 0/4 | 3/3 → 3/3 |
+| Strokes + shades + accent | 2 | 3 | 2/3 → 2/3 | 1/3 → 2/3 | 3/6 → 4/6 | 2/3, 1/2 → 2/3, 2/3 | 0/2 → 0/2 | 2/2 → 3/3 |
+
+The table has 36 cases after the fixes against 30 before. Over the 30 cases both runs share (without the 6 added
+strokes-only arm 2 cases), 41 of 60 prompts pass first time (before 18 of 60); over all 36, 52 of 72.
+
+- **Rejections.** 12 of 104 attempts rejected (before 106 of 174), none for paint syntax (before 99) and no prompt
+  rejected after its 3 attempts (before 20). The 12: 5 scene checks (3 off-canvas, 2 pivots), 3 children added to
+  a rect or ellipse, 3 other params (`cornerRadius` as an object, `fontWeight` as a string, a stray `params` key),
+  1 reused ref; each was fixed on retry.
+- **Tone.** `style.set` set a tone in 7 of 92 accepted prompts: tone ink in 6 strokes-only arm 1 initials (robot
+  and street, all three runs; the walker used paints) and one arm 2 repair. No arm 2 initial set a tone (before 3
+  of 11) and no prompt has `toneConflict` (before 17). That means no tone removed a requested accent or shading,
+  not that tone use stopped: 6 of the 9 strokes-only arm 1 initials still render through tone ink, which the
+  tolerant rule accepts for strokes only. A first wording that only stated tone ink's effect, without
+  "do not set a tone", still left 9 of 12 arm 1 run 1 initials toned (gitignored `out/after-fixes-rule1`).
+  Genuine tone requests still map to `style.set` only, with no node changed, on the Stage 4 cat fixture at
+  t0.7, seeds 1 and 2, for `gemma4:31b-it-q4_K_M` and `qwen3.8:27b`: "Make it look hand-drawn in black and white."
+  (ink, on twos, boil), "Make it greyscale." (mono), "Render the whole scene as black-and-white ink." (ink); and on
+  the same fixture styled on twos, ink, boil 3, "Make it smooth and in colour again." gave `style.set {cadence: 1,
+  tone: "color", boil: 0}` only (style removed, nodes and animations unchanged) in all four runs.
+- **What still fails.** Issue kinds over failing first-pass and repair prompts: `wrongRole` 28, `paperFill` 8,
+  `offPalette` 7, `noAccent` 4, `noInk` 2. Wrong roles are grey or accent strokes (street scenes, in both arms)
+  and ink fills on robot details (`#202020`, `#000000`), which arm 2's contract does not prevent: strokes + shades
+  arm 2 fell from 4/6 to 2/6 on them. White paper fills remain in arm 1 shade streets; off-palette colours are arm
+  1 accents and a red follow-up detail. One strokes-only arm 2 robot initial was again an empty group (`noInk`).
+- **Repairs.** All 20 repair plans applied (before 12 of 31 were rejected) and each touched 1 to 14 existing
+  nodes (one only set tone ink), but only 3 passed (before 5 of 31): 2 strokes + accent arm 1 robot repairs and 1
+  strokes + shades arm 1 robot follow-up. The repair prompt lists colours, not roles, so accent or grey strokes and
+  ink fills, all palette colours, survive it unchanged.
+- **Identity.** One follow-up (strokes-only arm 1 street, seed 2) moved 3 top-level nodes into the existing
+  Camera group, failing the check; ids were kept. No id lost or retyped.
+- **Visual** (`after-fixes-initial.jpg`, run 1 initial frames in the layout of `smoke-initial.jpg`). Accents now
+  show in arm 1 (robot visor, walker arms, shop sign, bicycle frame). Robot and walker read in all cells; walkers
+  enter from off-canvas, so some t = 0 frames show only the tree. Arm 2 street scenes are near-empty building
+  outlines with no bicycle at t = 0, and strokes-only arm 1 street draws building lines through the bicycle.
+- **Timings.** 104 model calls, median 5.2 s, max 25.7 s, 966 s in total; median case 24 s, max 80 s.
+
+![Run 1 initial frames after the fixes](after-fixes-initial.jpg)
+
+| Mode | Arm 1 (natural language) | Arm 2 (explicit contract) |
+|---|---|---|
+| Strokes only | fails: 17/18, the one failure (an ink-filled robot follow-up detail) not repaired; 1 identity failure (3 nodes moved into the Camera group); building lines through the street bicycle | fails: 17/18 (initials 8/9), the one failure (empty robot initial, as in the first run) not repaired; street scenes near-empty |
+| Strokes + accent | fails: 2/6 in run 1 | fails: 5/6 in run 1, the failure (ink fill on a robot follow-up detail) not repaired |
+| Strokes + shades | fails: 3/6 in run 1 | fails: 2/6 in run 1 |
+| Strokes + shades + accent | fails: 2/6 in run 1 | fails: 4/6 in run 1 |
+
+Reading: the three fixes removed the plan rejections and the tone conflicts, which were most of the first-pass
+failures, and lifted every cell but strokes + shades arm 2. Prompt-only still fails the gate in all eight cells.
+Strokes only reaches the 90% first-pass bar in both arms but fails the other two conditions: its one failure per
+arm was not repaired, and it has recurring visual or identity failures (arm 1: the Camera reparenting and hidden
+building lines; arm 2: an empty robot initial again and near-empty streets). Arm 1's passes also lean on tone ink
+in 6 of 9 initials. The accent modes do far better with the explicit contract than without (5/6 against 2/6),
+as the selector branch predicts, though neither passes; the shade modes fail in both arms on wrong-role paints. The evidence still points to the selector
+(compiling the contract) plus bounded validation and repair, with the repair message naming each offending node,
+its role and paint from `checkDocument`; prompt-only is closest to sufficient for strokes only. Not run: further
+runs of the cells already decided by run 1, other models and think mode, as above.
