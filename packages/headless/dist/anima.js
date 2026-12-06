@@ -33245,7 +33245,8 @@ ${CAMERA_EXAMPLE}
 - Draw everything the request asks for in this one plan: every new part a shape or path with its size or points
   and a visible fill or stroke. A group draws only through its children; never add an empty group or a placeholder.
 - When the request puts one thing behind, in front of or over another, place them so their shapes overlap in
-  frame, not side by side, and add the one behind first: later nodes, and later children of a group, draw on top.
+  frame, not side by side, and add the one behind first: later nodes draw on top of earlier ones in the same
+  group or at the top level. Only groups hold children: a shape, path or text never gets a child.
 
 Plan format (a cat whose tail turns):
 ${PLAN_EXAMPLE}
