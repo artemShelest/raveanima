@@ -8,7 +8,7 @@ import { ANIMATABLE_PROPS, getProp } from "./props.js";
 import { exportSvg } from "./render.js";
 import { docStyle } from "./style.js";
 import { ColorSchema, EaseSchema, NODE_TYPES, NodePatch, PathPointSchema } from "./schema.js";
-import type { AnimaDocument, AnimaNode, GroupNode, Stroke } from "./types.js";
+import type { AnimaDocument, AnimaNode, GroupNode, Paint, Stroke } from "./types.js";
 
 const Id = z.string().min(1);
 const Time = z.number().finite().min(0);
@@ -56,6 +56,20 @@ function inspectValue(prop: string, v: unknown): unknown {
   return v;
 }
 
+function paintSummary(p: Paint) {
+  if (p.type === "none") return null;
+  return p.type === "solid" ? p.color : { type: p.type, stops: p.stops.map((s) => s.color) };
+}
+
+function paints(n: AnimaNode) {
+  if (n.type === "group") return {};
+  const fill = paintSummary(n.fill);
+  if (!n.stroke) return { fill, stroke: null };
+  const paint = paintSummary(n.stroke.paint);
+  const width = round(n.stroke.width, 2);
+  return { fill, stroke: typeof paint === "string" ? { color: paint, width } : { paint, width } };
+}
+
 function summary(doc: AnimaDocument) {
   const tree: unknown[] = [];
   walkNodes(doc, (n, depth) => {
@@ -78,6 +92,7 @@ function summary(doc: AnimaDocument) {
         originX: round(t.originX, 1),
         originY: round(t.originY, 1),
       },
+      ...paints(n),
     });
   });
   return {
@@ -181,7 +196,7 @@ export const coreCommands: CommandDef[] = [
     id: "doc.inspect",
     title: "Inspect document",
     description:
-      "Compact overview: artboard, node tree with world bounds and local transform, animations and their tracks with key times and values (path points as point counts).",
+      "Compact overview: artboard, node tree with world bounds, local transform and fill/stroke paints, animations and their tracks with key times and values (path points as point counts).",
     params: z.object({}),
     mutates: false,
     run: ({ doc }) => summary(doc),
@@ -221,7 +236,7 @@ export const coreCommands: CommandDef[] = [
     id: "node.update",
     title: "Edit node",
     description:
-      'Change node properties; nested objects merge (transform, stroke). fill accepts a colour string, a paint object or null. Example: {"id":"n3","props":{"opacity":0.5,"transform":{"rotation":45}}}. Edits the rest pose; use keyframe.set to animate.',
+      'Change node properties; nested objects merge (transform, stroke). fill and stroke take the forms in the guide. Example: {"id":"n3","props":{"opacity":0.5,"transform":{"rotation":45}}}. Edits the rest pose; use keyframe.set to animate.',
     params: z.object({ id: Id, props: NodePatch }),
     mutates: true,
     run: ({ doc }, p) => {

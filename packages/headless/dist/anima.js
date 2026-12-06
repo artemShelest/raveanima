@@ -28613,13 +28613,24 @@ var ColorSchema = external_exports.string().refine(isColor, { message: "Colour m
 var Num = external_exports.number().finite();
 var Vec = external_exports.object({ x: Num, y: Num });
 var Stop = external_exports.object({ offset: Num, color: ColorSchema });
-var PaintSchema = external_exports.union([
+var PaintSchema = external_exports.discriminatedUnion("type", [
   external_exports.object({ type: external_exports.literal("none") }),
   external_exports.object({ type: external_exports.literal("solid"), color: ColorSchema }),
   external_exports.object({ type: external_exports.literal("linear"), from: Vec, to: Vec, stops: external_exports.array(Stop).min(1) }),
   external_exports.object({ type: external_exports.literal("radial"), center: Vec, radius: Num, stops: external_exports.array(Stop).min(1) })
 ]);
-var PaintInput = external_exports.union([PaintSchema, ColorSchema, external_exports.null()]).transform((v) => v === null ? { type: "none" } : typeof v === "string" ? { type: "solid", color: v } : v);
+var solid2 = (color) => ({ type: "solid", color });
+function shapeError(expected) {
+  return (iss) => {
+    if (iss.code !== "invalid_union") return void 0;
+    const detail = iss.errors.flat().find((i) => i.path.length > 0 || i.code !== "invalid_type" && i.code !== "invalid_union");
+    if (!detail) return `expects ${expected}`;
+    return `expects ${expected} (${detail.path.length ? `${detail.path.join(".")}: ` : ""}${detail.message})`;
+  };
+}
+var PaintInput = external_exports.union([PaintSchema, ColorSchema, external_exports.null(), external_exports.strictObject({ color: ColorSchema, type: external_exports.never().optional() })], {
+  error: shapeError('"#hex", null, {color:"#hex"}, {type:"solid",color}, {type:"linear",from,to,stops:[{offset,color}]} or {type:"radial",center,radius,stops}')
+}).transform((v) => v === null ? { type: "none" } : typeof v === "string" ? solid2(v) : "type" in v ? v : solid2(v.color));
 var PathPointSchema = external_exports.object({
   x: Num,
   y: Num,
@@ -28637,16 +28648,20 @@ var TransformPatch = external_exports.strictObject({
   originX: Num.optional(),
   originY: Num.optional()
 });
-var StrokePatch = external_exports.union([
-  external_exports.null(),
-  ColorSchema,
-  external_exports.strictObject({
-    paint: PaintInput.optional(),
-    width: Num.min(0).optional(),
-    join: external_exports.enum(["miter", "round", "bevel"]).optional(),
-    cap: external_exports.enum(["butt", "round", "square"]).optional()
-  })
-]);
+var StrokePatch = external_exports.union(
+  [
+    external_exports.null(),
+    ColorSchema,
+    external_exports.strictObject({
+      paint: PaintInput.optional(),
+      color: ColorSchema.optional(),
+      width: Num.min(0).optional(),
+      join: external_exports.enum(["miter", "round", "bevel"]).optional(),
+      cap: external_exports.enum(["butt", "round", "square"]).optional()
+    }).refine((v) => v.paint === void 0 || v.color === void 0, { message: "give paint or color, not both" }).transform(({ color, ...rest }) => color === void 0 ? rest : { ...rest, paint: solid2(color) })
+  ],
+  { error: shapeError('"#hex", null or {paint, width, join, cap} with paint as for fill, or {color:"#hex", width, join, cap}') }
+);
 var ShadowPatch = external_exports.union([
   external_exports.null(),
   external_exports.strictObject({ color: ColorSchema.optional(), x: Num.optional(), y: Num.optional(), blur: Num.min(0).optional() })
@@ -28889,6 +28904,18 @@ function inspectValue(prop2, v) {
   if (prop2 === "points" && Array.isArray(v)) return v.length;
   return v;
 }
+function paintSummary(p) {
+  if (p.type === "none") return null;
+  return p.type === "solid" ? p.color : { type: p.type, stops: p.stops.map((s) => s.color) };
+}
+function paints2(n) {
+  if (n.type === "group") return {};
+  const fill = paintSummary(n.fill);
+  if (!n.stroke) return { fill, stroke: null };
+  const paint = paintSummary(n.stroke.paint);
+  const width = round(n.stroke.width, 2);
+  return { fill, stroke: typeof paint === "string" ? { color: paint, width } : { paint, width } };
+}
 function summary(doc) {
   const tree = [];
   walkNodes(doc, (n, depth) => {
@@ -28910,7 +28937,8 @@ function summary(doc) {
         scaleY: round(t.scaleY, 3),
         originX: round(t.originX, 1),
         originY: round(t.originY, 1)
-      }
+      },
+      ...paints2(n)
     });
   });
   return {
@@ -29008,7 +29036,7 @@ var coreCommands = [
   defineCommand({
     id: "doc.inspect",
     title: "Inspect document",
-    description: "Compact overview: artboard, node tree with world bounds and local transform, animations and their tracks with key times and values (path points as point counts).",
+    description: "Compact overview: artboard, node tree with world bounds, local transform and fill/stroke paints, animations and their tracks with key times and values (path points as point counts).",
     params: external_exports.object({}),
     mutates: false,
     run: ({ doc }) => summary(doc)
@@ -29045,7 +29073,7 @@ var coreCommands = [
   defineCommand({
     id: "node.update",
     title: "Edit node",
-    description: 'Change node properties; nested objects merge (transform, stroke). fill accepts a colour string, a paint object or null. Example: {"id":"n3","props":{"opacity":0.5,"transform":{"rotation":45}}}. Edits the rest pose; use keyframe.set to animate.',
+    description: 'Change node properties; nested objects merge (transform, stroke). fill and stroke take the forms in the guide. Example: {"id":"n3","props":{"opacity":0.5,"transform":{"rotation":45}}}. Edits the rest pose; use keyframe.set to animate.',
     params: external_exports.object({ id: Id, props: NodePatch }),
     mutates: true,
     run: ({ doc }, p) => {
@@ -31863,8 +31891,8 @@ text (text with
 image (src data:/file/http, width, height).
 Path handles are relative to their point. Common: name, opacity 0..1, visible, locked, fill, stroke,
 blur (px), shadow {color, x, y, blur}. Shapes also have trimStart/trimEnd/trimOffset (0..1) for draw-on lines.
-fill: "#hex" | null | {type:"linear",from:{x,y},to:{x,y},stops:[{offset,color}]} | {type:"radial",center,radius,stops}.
-stroke: "#hex" | null | {paint, width, join:"round", cap:"round"}.
+fill: "#hex" | {color:"#hex"} | null | {type:"linear",from:{x,y},to:{x,y},stops:[{offset,color}]} | {type:"radial",center,radius,stops}.
+stroke: "#hex" | null | {color:"#hex" or paint (a fill value), width, join:"round", cap:"round"}.
 
 ## Animation
 anim.new creates a timeline and makes it active. keyframe.set {nodeId, prop, time, value, ease}.
@@ -31891,7 +31919,7 @@ Look: style.set {cadence: 1|2|3, tone: "color"|"mono"|"ink", boil: 0-50 drawing 
 Editing: node.copy / node.paste (fragments with animation), node.align, node.distribute,
 node.convertToPath, path.setPoint / insertPoint / deletePoint, import.svg {svg} or the doc_import tool.
 
-Tips: render_contact_sheet with mode "keys" never misses short events. Use command_batch for many steps (one undo step, atomic). doc.inspect lists ids and bounds.
+Tips: render_contact_sheet with mode "keys" never misses short events. Use command_batch for many steps (one undo step, atomic). doc.inspect lists ids, bounds and paints.
 Invalid params return a readable error naming the field; fix and retry.
 `;
 

@@ -7,17 +7,34 @@ const Num = z.number().finite();
 const Vec = z.object({ x: Num, y: Num });
 const Stop = z.object({ offset: Num, color: ColorSchema });
 
-export const PaintSchema = z.union([
+// Discriminated, so a bad gradient reports its own missing field rather than every option's type mismatch.
+export const PaintSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") }),
   z.object({ type: z.literal("solid"), color: ColorSchema }),
   z.object({ type: z.literal("linear"), from: Vec, to: Vec, stops: z.array(Stop).min(1) }),
   z.object({ type: z.literal("radial"), center: Vec, radius: Num, stops: z.array(Stop).min(1) }),
 ]);
 
-/** A paint, or a bare colour string as shorthand for a solid paint, or null for none. */
+const solid = (color: string) => ({ type: "solid" as const, color });
+
+// zod reports a union no option accepts as "Invalid input"; name the accepted shapes and the first issue inside an
+// option, skipping the options whose type does not match at all.
+function shapeError(expected: string): z.core.$ZodErrorMap {
+  return (iss) => {
+    if (iss.code !== "invalid_union") return undefined;
+    const detail = iss.errors.flat().find((i) => i.path.length > 0 || (i.code !== "invalid_type" && i.code !== "invalid_union"));
+    if (!detail) return `expects ${expected}`;
+    return `expects ${expected} (${detail.path.length ? `${detail.path.join(".")}: ` : ""}${detail.message})`;
+  };
+}
+
+// Solid shorthands "#hex" and {color}. {color} is strict and refuses "type", so it never shadows a typed paint
+// or its error. Stored as PaintSchema.
 export const PaintInput = z
-  .union([PaintSchema, ColorSchema, z.null()])
-  .transform((v) => (v === null ? { type: "none" as const } : typeof v === "string" ? { type: "solid" as const, color: v } : v));
+  .union([PaintSchema, ColorSchema, z.null(), z.strictObject({ color: ColorSchema, type: z.never().optional() })], {
+    error: shapeError('"#hex", null, {color:"#hex"}, {type:"solid",color}, {type:"linear",from,to,stops:[{offset,color}]} or {type:"radial",center,radius,stops}'),
+  })
+  .transform((v) => (v === null ? { type: "none" as const } : typeof v === "string" ? solid(v) : "type" in v ? v : solid(v.color)));
 
 export const PathPointSchema = z.object({
   x: Num,
@@ -38,16 +55,24 @@ export const TransformPatch = z.strictObject({
   originY: Num.optional(),
 });
 
-export const StrokePatch = z.union([
-  z.null(),
-  ColorSchema,
-  z.strictObject({
-    paint: PaintInput.optional(),
-    width: Num.min(0).optional(),
-    join: z.enum(["miter", "round", "bevel"]).optional(),
-    cap: z.enum(["butt", "round", "square"]).optional(),
-  }),
-]);
+// {color} stands for {paint: {type:"solid", color}}; both at once is ambiguous and rejected.
+export const StrokePatch = z.union(
+  [
+    z.null(),
+    ColorSchema,
+    z
+      .strictObject({
+        paint: PaintInput.optional(),
+        color: ColorSchema.optional(),
+        width: Num.min(0).optional(),
+        join: z.enum(["miter", "round", "bevel"]).optional(),
+        cap: z.enum(["butt", "round", "square"]).optional(),
+      })
+      .refine((v) => v.paint === undefined || v.color === undefined, { message: "give paint or color, not both" })
+      .transform(({ color, ...rest }) => (color === undefined ? rest : { ...rest, paint: solid(color) })),
+  ],
+  { error: shapeError('"#hex", null or {paint, width, join, cap} with paint as for fill, or {color:"#hex", width, join, cap}') },
+);
 
 export const ShadowPatch = z.union([
   z.null(),
