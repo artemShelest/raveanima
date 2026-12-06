@@ -30944,6 +30944,16 @@ var editCommands = [
   })
 ];
 
+// ../core/src/svg-vet.ts
+var SVG_VET_LIMITS = {
+  maxBytes: 2 * 1024 * 1024,
+  maxElements: 1e4,
+  maxDepth: 32,
+  maxPaths: 5e3,
+  maxPoints: 2e5,
+  maxAbsCoord: 1e6
+};
+
 // ../core/src/statemachine.ts
 function findStateMachine(doc, ref) {
   const sm = ref ? doc.stateMachines.find((s) => s.id === ref || s.name === ref) : doc.stateMachines[0];

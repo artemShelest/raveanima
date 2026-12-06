@@ -37,7 +37,7 @@ export interface SvgImport {
 
 // ---------------------------------------------------------------- XML
 
-interface XmlEl {
+export interface XmlEl {
   tag: string;
   attrs: Record<string, string>;
   children: XmlEl[];
@@ -58,7 +58,7 @@ function decodeEntities(s: string, ents: Record<string, string>): string {
   });
 }
 
-function parseXml(src: string, warn: (m: string) => void): XmlEl {
+export function parseXml(src: string, warn: (m: string) => void): XmlEl {
   const doc: XmlEl = { tag: "#document", attrs: {}, children: [], text: "", parent: null };
   const ents: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
   const stack: XmlEl[] = [doc];
@@ -180,7 +180,7 @@ function parseXml(src: string, warn: (m: string) => void): XmlEl {
 }
 
 /** "svg:rect" -> "rect"; other prefixes (inkscape:, sodipodi:) are kept so they never match SVG tags. */
-function localName(tag: string): string {
+export function localName(tag: string): string {
   return tag.startsWith("svg:") ? tag.slice(4) : tag;
 }
 
@@ -590,7 +590,7 @@ function arcTo(b: Builder, x1: number, y1: number, rx: number, ry: number, phiDe
 const PATH_CMDS = "MmLlHhVvCcSsQqTtAaZz";
 const BAD_PATH = { bad: true };
 
-function parsePath(d: string, warn: (m: string) => void): SvgContour[] {
+export function parsePath(d: string, warn: (m: string) => void): SvgContour[] {
   const b = new Builder();
   const n = d.length;
   let i = 0;
