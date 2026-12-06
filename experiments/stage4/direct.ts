@@ -1,98 +1,39 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
 import { loadImage } from "@napi-rs/canvas";
 import { z } from "zod";
-import { OllamaClient, runStep, StepError, systemPrompt, type AttemptTrace, type SessionConfig, type StepOutcome } from "@raveanima/agent";
-import { createDocument, createEditor, type AnimaDocument } from "@raveanima/core";
+import { OllamaClient, runStep, StepError, systemPrompt, type SessionConfig, type StepOutcome } from "@raveanima/agent";
+import { createDocument, createEditor } from "@raveanima/core";
 import { writeDocument } from "../../packages/headless/src/io.js";
 import { renderPng } from "../../packages/headless/src/render.js";
 import { compareSheet, diff, DIFF_THRESHOLD, pixels } from "./fidelity.js";
+import { attemptSummary, gitCommit, MODEL_ARGS, MODEL_USAGE, modelDigest, modelOptions, parseCli, tree } from "./harness.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 
 // The whole user request per variant; runStep prefixes it with the (empty) scene and attaches the reference.
-export const PROMPTS = {
+const PROMPTS = {
   text: "Recreate this reference drawing as editable vector parts: one named group per object, each independently movable part (head, body, each leg, tail) its own named node or group with its pivot at the joint. Match the shapes, colours and placement of the attached reference image on the artboard.",
   none: "Recreate the attached reference image.",
 } as const;
 
-const USAGE = `Usage: npx tsx experiments/stage4/direct.ts [--prompt text|none] [--model gemma4:31b-it-q4_K_M] [--think] [--fixture fixtures/cat.png]
-  [--out dir] [--attempts 3] [--ollama http://127.0.0.1:11434] [--temperature 0] [--seed 42] [--num-ctx 16384] [--num-predict 8192]`;
+const USAGE = `Usage: npx tsx experiments/stage4/direct.ts [--prompt text|none] [--fixture fixtures/cat.png] [--out dir]
+  ${MODEL_USAGE}`;
 
 const Args = z.object({
   prompt: z.enum(["text", "none"]).default("text"),
-  model: z.string().default("gemma4:31b-it-q4_K_M"),
-  think: z.boolean().default(false),
   fixture: z.string().default(join(HERE, "fixtures/cat.png")),
   out: z.string().optional(),
-  attempts: z.coerce.number().int().min(1).default(3),
-  ollama: z.string().default("http://127.0.0.1:11434"),
-  temperature: z.coerce.number().min(0).default(0),
-  seed: z.coerce.number().int().default(42),
-  "num-ctx": z.coerce.number().int().positive().default(16384),
-  "num-predict": z.coerce.number().int().positive().default(8192),
+  ...MODEL_ARGS,
 });
-type Args = z.infer<typeof Args>;
-
-export interface TreeNode {
-  id: string;
-  name: string;
-  type: string;
-  pivot?: [number, number];
-  children?: TreeNode[];
-}
-
-export function tree(doc: AnimaDocument, ids = doc.root): TreeNode[] {
-  return ids.map((id) => {
-    const n = doc.nodes[id]!;
-    const { originX, originY } = n.transform;
-    return { id, name: n.name, type: n.type, ...(originX || originY ? { pivot: [+originX.toFixed(1), +originY.toFixed(1)] as [number, number] } : {}), ...(n.type === "group" ? { children: tree(doc, n.children) } : {}) };
-  });
-}
-
-export function gitCommit(): string | undefined {
-  try {
-    return execFileSync("git", ["rev-parse", "HEAD"], { cwd: HERE, encoding: "utf8" }).trim();
-  } catch {
-    return undefined;
-  }
-}
-
-export async function modelDigest(client: OllamaClient, model: string): Promise<string | undefined> {
-  const res = await fetch(`${client.base}/api/tags`, { redirect: "error" });
-  const tags = z.object({ models: z.array(z.object({ name: z.string(), digest: z.string() })) }).parse(await res.json());
-  return tags.models.find((m) => m.name === model)?.digest;
-}
-
-export const attemptSummary = ({ attempt, latencyMs, loadMs, promptTokens, evalTokens, doneReason, applied, checks, error }: AttemptTrace) => ({
-  attempt,
-  latencyMs,
-  loadMs,
-  promptTokens,
-  evalTokens,
-  doneReason,
-  commands: applied.length,
-  checks: checks?.map((c) => `${c.check} ${c.name}`),
-  error: error && `${error.stage}: ${error.message.slice(0, 300)}`,
-});
-
-function parseCli(argv: string[]): Args {
-  const options = Object.fromEntries(["prompt", "model", "fixture", "out", "attempts", "ollama", "temperature", "seed", "num-ctx", "num-predict"].map((k) => [k, { type: "string" as const }]));
-  const { values } = parseArgs({ args: argv, options: { ...options, think: { type: "boolean" } } });
-  const res = Args.safeParse(values);
-  if (!res.success) throw new Error(`${res.error.issues.map((i) => `--${i.path.join(".")}: ${i.message}`).join("; ")}\n${USAGE}`);
-  return res.data;
-}
 
 function cornerColour(data: Uint8ClampedArray): string {
   return `#${[0, 1, 2].map((c) => data[c]!.toString(16).padStart(2, "0")).join("")}`;
 }
 
 async function main(): Promise<void> {
-  const args = parseCli(process.argv.slice(2));
+  const args = parseCli(process.argv.slice(2), Args, USAGE);
   const client = new OllamaClient(args.ollama);
   const caps = await client.capabilities(args.model);
   if (!caps.includes("vision")) throw new Error(`model "${args.model}" has no vision capability (it has: ${caps.join(", ")})`);
@@ -114,7 +55,7 @@ async function main(): Promise<void> {
     think: args.think,
     attempts: args.attempts,
     checks: true,
-    options: { temperature: args.temperature, seed: args.seed, num_ctx: args["num-ctx"], num_predict: args["num-predict"] },
+    options: modelOptions(args),
     previewPng: async () => png.toString("base64"),
   };
   const metrics: Record<string, unknown> = {
@@ -165,9 +106,7 @@ async function main(): Promise<void> {
   process.stdout.write(`${JSON.stringify({ out, latencyMs: metrics.latencyMs, attempts: outcome.attempts.length, nodes: metrics.nodes, fidelity: metrics.fidelity })}\n`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((err: unknown) => {
-    process.stderr.write(`direct: ${err instanceof Error ? err.message : String(err)}\n`);
-    process.exit(1);
-  });
-}
+main().catch((err: unknown) => {
+  process.stderr.write(`direct: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.exit(1);
+});
