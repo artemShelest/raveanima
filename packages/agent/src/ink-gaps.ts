@@ -8,6 +8,13 @@ export interface InkGap {
 }
 
 const artboard = (doc: AnimaDocument): Bounds => ({ x: 0, y: 0, width: doc.width, height: doc.height });
+// nodeBounds measures the contour; a centred stroke paints half its width beyond it (miter spikes ignored).
+function paintedBounds(frame: AnimaDocument, n: AnimaNode, b: Bounds): Bounds {
+  if (!n.stroke || n.stroke.width <= 0 || !paintShows(n.stroke.paint)) return b;
+  const m = worldMatrix(frame, n.id);
+  const pad = (n.stroke.width / 2) * Math.max(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]));
+  return { x: b.x - pad, y: b.y - pad, width: b.width + 2 * pad, height: b.height + 2 * pad };
+}
 const overlaps = (a: Bounds, b: Bounds) => a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
 const onArtboard = (doc: AnimaDocument, id: string) => {
   const b = nodeBounds(doc, id);
@@ -40,7 +47,8 @@ function shownIds(doc: AnimaDocument): Set<string> {
     const frame = evaluateFrame(doc, t);
     for (const { node: n } of drawnNodes(frame)) {
       if (n.type === "group" || trimmedAway(n) || !paints(n)) continue;
-      const b = nodeBounds(frame, n.id);
+      const contour = nodeBounds(frame, n.id);
+      const b = contour && paintedBounds(frame, n, contour);
       if (b && overlaps(b, artboard(frame)) && !clippedAway(frame, n.id, b)) shown.add(n.id);
     }
   }
