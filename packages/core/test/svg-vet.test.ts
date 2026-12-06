@@ -62,6 +62,7 @@ describe("vetSvg", () => {
     ["chained url() fallbacks", svg(`<rect fill="${"url(#x) ".repeat(3)}" width="1" height="1"/>`), {}, "css: <rect> (element 2) fill chains url() fallbacks"],
     ["too many CSS selectors", svg(`<style>a b{fill:red} c{fill:red}</style>`), { maxCssSelectors: 2 }, "css: 3 compound selectors exceed 2"],
     ["nested CSS blocks", svg(`<style>@media a{@media b{rect{fill:red}}}</style>`), {}, "css: <style> (element 2) nests blocks more than 2 deep"],
+    ["CSS nesting hidden by comment braces", svg(`<style>/*${"}".repeat(3000)}*/${"@media a{".repeat(3000)}</style>`), {}, "nests blocks more than 2 deep"],
     ["too many gradient stops", svg(`<linearGradient id="g"><stop/><stop/></linearGradient>`), { maxGradientStops: 1 }, 'elements: <linearGradient id="g"> has more than 1 stops'],
     ["expanded attribute bytes", svg(`<path id="p" d="M0 0 L1 1"/><use href="#p"/><use href="#p"/>`), { maxExpandedBytes: 130 }, "size: more than 130 attribute bytes"],
     ["accumulated relative coords", svg(`<path d="M0 0${" l1000 0".repeat(1001)}"/>`), {}, "number: <path> (element 2) reaches a point outside"],

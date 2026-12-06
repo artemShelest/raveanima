@@ -437,8 +437,10 @@ function parseSelector(s: string): Omit<CssRule, "order" | "decls"> | null {
   return parts.length ? { parts, combs, spec } : null;
 }
 
+export const stripCssComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, "");
+
 export function parseCss(css: string, rules: CssRule[], warn: (m: string) => void): void {
-  css = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  css = stripCssComments(css);
   const n = css.length;
   let i = 0;
   while (i < n) {

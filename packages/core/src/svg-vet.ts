@@ -1,4 +1,4 @@
-import { elementContours, mulMatrix, parseCss, parseLength, parseSvg, parseTransform, parseXml, rootViewport, type CssRule, type Matrix, type SvgNode, type XmlEl } from "./svg-import.js";
+import { elementContours, mulMatrix, parseCss, stripCssComments, parseLength, parseSvg, parseTransform, parseXml, rootViewport, type CssRule, type Matrix, type SvgNode, type XmlEl } from "./svg-import.js";
 import type { Paint } from "./types.js";
 
 export interface SvgVetLimits {
@@ -92,7 +92,15 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
   else if (/<!DOCTYPE|<!ENTITY/i.test(src)) err("dtd: DOCTYPE/ENTITY declarations are not allowed");
   else if (/<\?xml-stylesheet/i.test(src)) err("external: <?xml-stylesheet?> is not allowed");
   if (errors.size) return done();
+  try {
+    vetTree(src, lim, stats, err, errors);
+  } catch (e) {
+    err(`internal: vetting failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return done();
+}
 
+function vetTree(src: string, lim: SvgVetLimits, stats: SvgVetStats, err: Err, errors: Set<string>): void {
   const doc = parseXml(src, (m) => err(`xml: ${m}`));
   const roots = doc.children;
   if (roots.length !== 1 || lowerLocal(roots[0].tag) !== "svg") err(`xml: expected one <svg> root element, found ${roots.map((r) => `<${r.tag}>`).join(", ") || "none"}`);
@@ -118,7 +126,7 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
     if (UNSUPPORTED.has(tag) || (tag === "svg" && el.parent !== doc)) err(`unsupported: ${at} is not allowed`);
     if (tag === "style") {
       checkCss(el.text, at, lim, err, true);
-      if (cssDepth(el.text) > 2) err(`css: ${at} nests blocks more than 2 deep`);
+      if (cssDepth(stripCssComments(el.text)) > 2) err(`css: ${at} nests blocks more than 2 deep`);
       else parseCss(el.text, cssRules, () => {});
     }
     if (/gradient$/.test(tag) && el.children.filter((c) => lowerLocal(c.tag) === "stop").length > lim.maxGradientStops) err(`elements: ${at} has more than ${lim.maxGradientStops} stops`);
@@ -139,7 +147,6 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
     err(e.message);
   }
   if (!errors.size) checkImported(src, lim, err);
-  return done();
 }
 
 /** Bounds what the importer actually produces, in the viewport space `import.svg` maps to by default. */

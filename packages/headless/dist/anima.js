@@ -29798,8 +29798,9 @@ function parseSelector(s) {
   }
   return parts.length ? { parts, combs, spec } : null;
 }
+var stripCssComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 function parseCss(css, rules, warn) {
-  css = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  css = stripCssComments(css);
   const n = css.length;
   let i = 0;
   while (i < n) {
