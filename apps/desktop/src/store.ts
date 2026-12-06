@@ -34,6 +34,8 @@ export interface UiState {
 
 export const editor = createEditor();
 
+export const TONE_LABELS = { color: "Colour", mono: "Mono", ink: "Ink" } as const;
+
 // Real glyph metrics for text bounds and selection boxes.
 const measureCtx = document.createElement("canvas").getContext("2d")!;
 setTextMeasurer((text, font, letterSpacing) => {

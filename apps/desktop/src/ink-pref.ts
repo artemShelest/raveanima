@@ -45,14 +45,18 @@ export function accentError(pref: InkPref): string | null {
   }
 }
 
-type PrefStorage = Pick<Storage, "getItem" | "setItem">;
+type PrefStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-// Saved projects keep their preference under their path; an unsaved document holds it for the session and passes it
-// to the path it is first saved under. A new or loaded document starts at Auto until its path says otherwise.
+// A browser file name or a dropped file has no folder, so it could name two projects.
+const persistable = (path: string | null): path is string => !!path && /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(path);
+
+// Remembered per absolute file path on this machine. A document new or loaded since the last path change takes its
+// path's stored choice (none is Auto); the same document moving to a path (first save, Save As) carries the current
+// choice there, over whatever that path had. Any other path keeps the choice in memory only.
 export function inkPrefs(ed: Editor, storage: () => PrefStorage | null) {
-  let current: { path: string | null; pref: InkPref } = { path: null, pref: AUTO };
+  let current = { path: null as string | null, pref: AUTO, fresh: true };
   ed.subscribe(({ command }) => {
-    if (command === "doc.new" || command === "doc.load") current = { path: null, pref: AUTO };
+    if (command === "doc.new" || command === "doc.load") current = { path: null, pref: AUTO, fresh: true };
   });
   const read = (path: string) => {
     try {
@@ -63,22 +67,25 @@ export function inkPrefs(ed: Editor, storage: () => PrefStorage | null) {
   };
   const write = (path: string, pref: InkPref) => {
     try {
-      storage()?.setItem(INK_PREF_KEY + path, JSON.stringify(pref));
+      const s = storage();
+      if (pref.style === AUTO.style && pref.accent === AUTO.accent) s?.removeItem(INK_PREF_KEY + path);
+      else s?.setItem(INK_PREF_KEY + path, JSON.stringify(pref));
     } catch {
       /* storage may be unavailable */
     }
   };
   return {
     get(path: string | null): InkPref {
-      if (path === current.path) return current.pref;
-      const stored = path === null ? null : read(path);
-      current = { path, pref: stored ?? current.pref };
-      if (path !== null && !stored) write(path, current.pref);
+      if (path !== current.path) {
+        const carry = !current.fresh;
+        current = { path, pref: carry ? current.pref : ((persistable(path) && read(path)) || AUTO), fresh: false };
+        if (carry && persistable(path)) write(path, current.pref);
+      } else if (current.fresh) current = { ...current, fresh: false };
       return current.pref;
     },
     set(path: string | null, pref: InkPref): void {
-      current = { path, pref };
-      if (path !== null) write(path, pref);
+      current = { path, pref, fresh: false };
+      if (persistable(path)) write(path, pref);
     },
   };
 }

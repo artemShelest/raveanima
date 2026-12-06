@@ -163,6 +163,7 @@ export function PromptPanel() {
           <div className="row">
             <select
               className="sel"
+              aria-label="Model"
               value={model ?? ""}
               disabled={!!run || !names.length}
               onChange={(e) => {

@@ -1,5 +1,5 @@
 import { BOIL_MAX, docStyle, SEED_MAX, type AnimaDocument } from "@raveanima/core";
-import { editor, getUi, run, setUi, useStore, type Tool } from "../store";
+import { editor, getUi, run, setUi, TONE_LABELS, useStore, type Tool } from "../store";
 import { Icon, type IconName } from "../icons";
 import { openDocument, saveDocument, newDocument, pickAndImport } from "../platform";
 
@@ -90,7 +90,6 @@ export function TopBar() {
 }
 
 const CADENCE_LABELS = { 1: "Smooth", 2: "On twos", 3: "On threes" } as const;
-export const TONE_LABELS = { color: "Colour", mono: "Mono", ink: "Ink" } as const;
 const BOIL_PRESETS: [number, string][] = [
   [0, "No boil"],
   [0.002, "Light boil"],

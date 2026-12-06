@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { docStyle, INK_STYLES, type Color, type InkMode, type InkStyle, type PaintIssue } from "@raveanima/core";
-import { editor, getUi, refresh, run } from "../store";
+import { editor, getUi, refresh, run, TONE_LABELS } from "../store";
 import { accentError, INK_STYLE_LABELS, inkPrefs, paintIssueLines, usesAccent, type InkPref } from "../ink-pref";
 import { changesDoc } from "../sceneGuard";
-import { TONE_LABELS } from "./TopBar";
 
 const store = inkPrefs(editor, () => localStorage);
 
@@ -51,7 +50,7 @@ export function InkStyleSection({ pref, onChange, disabled }: { pref: InkPref; o
   return (
     <>
       <div className="row">
-        <select className="sel" title="Ink drawing style: the paints a prompt may use" value={pref.style} disabled={disabled} onChange={(e) => onChange({ ...pref, style: e.target.value as InkStyle })}>
+        <select className="sel" aria-label="Ink style" title="Ink drawing style: the paints a prompt may use" value={pref.style} disabled={disabled} onChange={(e) => onChange({ ...pref, style: e.target.value as InkStyle })}>
           {INK_STYLES.map((s) => (
             <option key={s} value={s}>
               {INK_STYLE_LABELS[s]}
