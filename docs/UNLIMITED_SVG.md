@@ -7,9 +7,9 @@ runtime. The default path stays stock Ollama
 ## Status
 
 Opt-in and experimental (owner, 2026-12-06). It exists as the Stage 4 harness
-([experiments/stage4/README.md](../experiments/stage4/README.md)) and, agent-side only, as the vectorize pipeline and
-runtime self-test in `packages/agent` ([ARCHITECTURE](ARCHITECTURE.md#packagesagent-browser-safe-no-node-apis)).
-Planned, in later PRs: a CLI `vectorize` command and MCP tool, and a desktop toggle.
+([experiments/stage4/README.md](../experiments/stage4/README.md)), as the vectorize pipeline and runtime self-test in
+`packages/agent` ([ARCHITECTURE](ARCHITECTURE.md#packagesagent-browser-safe-no-node-apis)), and as the CLI command and
+MCP tools below. Planned, in a later PR: a desktop toggle.
 
 ## Setup
 
@@ -17,9 +17,33 @@ Build and serve the patched runtime as in
 [Patched Ollama runtime](../experiments/stage4/README.md#patched-ollama-runtime), then pull the model into that
 server's store: `OLLAMA_HOST=127.0.0.1:11435 ollama pull hf.co/Pragmaticl/Unlimited-SVG-GGUF:Q8_0`.
 
+## CLI and MCP
+
+```bash
+raveanima vectorize --check --ollama http://127.0.0.1:11435        # self-test only; exit 1 unless status is ok
+raveanima vectorize cat.anima cat.png --ollama http://127.0.0.1:11435 [--model name] [--name text]
+  [--width px] [--x px] [--y px] [--dump-input model-input.png]
+raveanima mcp [--live] --vectorize-ollama http://127.0.0.1:11435 [--vectorize-model name]
+```
+
+`--ollama` has no default. The MCP tools `reference_vectorize {path, width?, x?, y?, name?}` and
+`reference_vectorize_check` exist only with `--vectorize-ollama`; `path` is limited to the `--root` directories, and
+`--live` imports into the open window. Every run does the self-test first. The result fits the whole artboard, centred,
+unless `width` (px) is given; `x`, `y` are its top-left. One undo step adds the original image as a hidden
+`<name> reference` image node (embedded as a data URL) covering the same box, then the `import.svg` group above it.
+The CLI writes the `.anima` only after both succeed. On the cat it reproduces the harness run (972 output tokens,
+reference vs import render 2.23 / 1.28 %, [results](../experiments/stage4/README.md#results-the-cat)).
+
+Decoding is Skia (`@napi-rs/canvas`). Against Pillow in `prepare` (measured on the cat re-encoded with Pillow): PNG,
+JPEG and WebP (lossy, lossless) decode to identical RGB; EXIF orientation is applied as by `exif_transpose`; Skia
+premultiplies, which changes semi-transparent colours but not their flattening on white (all 256 x 256 colour/alpha
+pairs identical). One deviation: Skia converts images tagged with an ICC profile or a PNG `gAMA` to sRGB, Pillow
+passes raw values, so for such an image the model sees the colours as displayed (a wide-gamut profile on the cat:
+mean 7 levels apart). Untagged and sRGB-tagged images match the harness exactly.
+
 ## Planned behaviour
 
-- Off by default. Host always `127.0.0.1`; port 11435 (the separate patched server) or 11434.
+- Off by default. Loopback host only (`127.0.0.1`, `localhost`, `[::1]`); port 11435 (the separate patched server) or 11434.
 - Only verified model digests run. Verified so far: Pragmaticl Q8_0, digest and expected prompt token
   count pinned in `USVG_MODELS` ([`vectorize.ts`](../packages/agent/src/vectorize.ts)); the harness's `OLLAMA_MODELS`
   ([`unlimited_svg.py`](../experiments/stage4/unlimited_svg.py)) mirrors it. The stock markldn GGUF lacks the single-view keys
@@ -29,7 +53,7 @@ server's store: `OLLAMA_HOST=127.0.0.1:11435 ollama pull hf.co/Pragmaticl/Unlimi
   refused with an explanation, and nothing is imported.
 - Model output goes through `vetSvg`, crop and sanitize, `vetSvg` again, then `import.svg` only.
 - Recognition runs only on request. The reference image is kept as a hidden node below the vector group.
-- Input limits: 8192 px per side, 32 MP, 32 MiB.
+- Input: PNG, JPEG or WebP; 8192 px per side and 32 MP, checked from the file header before decoding; 32 MiB.
 - No automatic fallback: the error suggests direct reconstruction.
 
 ## Switching to stock Ollama
