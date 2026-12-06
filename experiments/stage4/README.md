@@ -35,13 +35,15 @@ the `save_results` path that `eval_mode` skips. Before loading, the runner check
 in `SNAPSHOT_SHA256`, and refuses on any mismatch (about 4 s, mostly the 6.7 GB weights). It then loads offline
 (`HF_HUB_OFFLINE`) with the Hugging Face module cache in the output directory. It needs a CUDA GPU (about 13.5 GiB).
 
-The Ollama runtime uses the same venv for the shared preprocessing, talks to `127.0.0.1:11434` only (`http.client`:
+The Ollama runtime uses the same venv for the shared preprocessing, talks to loopback only (`127.0.0.1`, default port 11434; `http.client`:
 no proxy, no redirects) and refuses a model whose digest is not the recorded one. The
 [markldn GGUF](https://huggingface.co/markldn/Unlimited-SVG-GGUF) (HF revision
 `f54081eec87ea8d3d93a6103e026ef5bdd2ee8f8`, Ollama manifest `4aacb3b4277c`, F16 projector) is the one Ollama
 accepts. The [Pragmaticl GGUF](https://huggingface.co/Pragmaticl/Unlimited-SVG-GGUF) (revision
 `98c99f44e7022b88b13a04e0658592c85e73f9b2`) fails every request: Ollama cannot load its projector (`Failed to load
-CLIP model`); its model card requires a patched llama.cpp.
+CLIP model`); its model card requires a patched llama.cpp. `--ollama-port` and `--ollama-model markldn|pragmaticl`
+point the runner at another loopback Ollama, such as the [patched runtime](#patched-ollama-runtime), with each
+model's digest pinned in `OLLAMA_MODELS`.
 
 ## Fixture
 
@@ -56,6 +58,7 @@ npx tsx experiments/stage4/geometry.ts --pipeline vtracer
 npx tsx experiments/stage4/geometry.ts --vtracer '{"hierarchical":"cutout"}'
 npx tsx experiments/stage4/geometry.ts --pipeline unlimited-svg --usvg-model <snapshot-dir>
 npx tsx experiments/stage4/geometry.ts --pipeline unlimited-svg --runtime ollama
+npx tsx experiments/stage4/geometry.ts --pipeline unlimited-svg --runtime ollama --ollama-port 11435 --ollama-model pragmaticl
 ```
 
 | Flag | Default | Meaning |
@@ -67,6 +70,8 @@ npx tsx experiments/stage4/geometry.ts --pipeline unlimited-svg --runtime ollama
 | `--runtime` | `transformers` | `unlimited-svg` only: `transformers` or `ollama`. |
 | `--usvg-python` | `$USVG_PYTHON`, else `.venv-usvg/bin/python` | Interpreter of the Unlimited-SVG venv. |
 | `--usvg-model` | `$USVG_MODEL` | Snapshot directory; required by `transformers`. |
+| `--ollama-port` | `11434` | `ollama` only: port of the loopback Ollama. |
+| `--ollama-model` | `markldn` | `ollama` only: `markldn` or `pragmaticl`, digests pinned in `OLLAMA_MODELS`. |
 
 `--out` must be new or empty. Each stage runs in order; if `raw.svg` is missing (no complete `<svg>` in the model
 output, or the output hit the token cap) or fails `vetSvg` (core, limits in `SVG_VET_LIMITS`), the run stops before any render or import and `metrics.json` records why. The vet is
@@ -135,20 +140,57 @@ brackets: background (1), tail (1), far-legs (2), body (1), ears (3), head (1), 
 - **The Ollama path fails on geometry, not on SVG.** The response is complete, valid and named, but the geometry is
   wrong: the tail is three stacked circles under the body, the background starts at y 355 instead of
   170 (white band), legs are misplaced, and `near-legs` holds two copies of the head outline that cover the eye, nose
-  and mouth. The most likely cause is preprocessing: Ollama sends 1207 prompt tokens where upstream's single 2048
-  view gives 1060, a count consistent with DeepSeek-OCR's tiled mode (a global view plus 3 x 3 640 tiles) rather
-  than the view the model was trained on. The server log was not readable here to confirm the tiling, and a GGUF
-  conversion or Q8_0 quantization fault is not excluded. Greedy output is repeatable across runs for the cold
-  request, but the warm request differed in a few coordinates and fills.
+  and mouth. Ollama sends 1207 prompt tokens where upstream's single 2048 view gives 1060: it tiles the image (cause
+  and fix under [Patched Ollama runtime](#patched-ollama-runtime)). Greedy output is repeatable across runs for the
+  cold request, but the warm request differed in a few coordinates and fills.
 - **The importer is lossless here** for all three (at most 0.02 % of pixels between the resvg and RaveAnima
   renders); every loss above is the tracer's or the model's.
 - Ollama is faster and lighter (2 s warm, 8.3 GiB); Transformers needs 13.5 GiB of the 24 GiB card and 19 GiB of
   RAM. Loads above are from the page cache; a first load from disk measured 27.5 s cold under Ollama (13.6 s load)
   and 11.7 s under Transformers.
 
-The working runtime is not Ollama, and the Ollama runtime gives wrong geometry, most likely because it does not
-reproduce the model's preprocessing. The decision this needed under the [runtime gate](PLAN.md#runtime-gate) is
-recorded in [Stage 4's status](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-done).
+Stock Ollama gives wrong geometry because it does not reproduce the model's preprocessing; a patched runtime
+does (below). The decision under the [runtime gate](PLAN.md#runtime-gate) is in
+[Stage 4's status](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-done).
+
+### Patched Ollama runtime
+
+Ollama runs DeepSeek-OCR-style projectors through llama.cpp's `libmtmd`, which hard-codes a 1024 global view and
+640 tiles for them (`tools/mtmd/clip.cpp`, `PROJECTOR_TYPE_DEEPSEEKOCR`); only the tile counts are read from GGUF
+metadata, and nothing in a Modelfile, the API or the environment reaches the view size. That is the 1207-token input
+above. Ollama 0.40.10 (llama.cpp `b11803`) and the latest release, 0.40.21 (`e0e730131950`, llama.cpp `b12973`), both
+behave this way: 0.40.21 unpatched gives 1207 tokens and 22.64 / 18.14 % on the cat.
+
+The [Xylolabs patch](https://huggingface.co/Xylolabs/Unlimited-SVG-GGUF) `llama.cpp-unlimited-svg.patch` (SHA-256
+`517be2c46e64cf9d17079ac3e31ef3a73b3d8d00f385bbb2d129c9d3ae682167`, the same file the Pragmaticl card names, base
+llama.cpp `ce94c097`) fixes it. Its `mtmd` part (4 files, +50 / -11) reads `clip.vision.preproc_image_size` as the
+global view, treats `preproc_max_tiles` 0 as no tiles, drops the extra newline after the image, computes the 2048
+view's SAM global attention one head at a time (avoiding a 12 GiB bias), and accepts projector type `unlimitedsvg`.
+It has no network or build-script changes. [llama.cpp #33456](https://github.com/ggml-org/llama.cpp/pull/33456),
+open upstream, has the same goal but splits the attention into blocks of query rows instead; it was not tested here.
+Once a llama.cpp release with such a change is vendored, stock Ollama should need no change of its own (inferred).
+
+Build, all in user space, without touching the system install: extract the official `ollama-linux-amd64.tar.zst`
+of 0.40.21 (SHA-256 `cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b`, as in the release's
+`sha256sum.txt`); configure Ollama's own llama.cpp with `cmake -S llama/server --preset cpu` from the 0.40.21
+source (it fetches `b12973`, onto which the patch applies cleanly); apply the patch's `mtmd` hunks, build only the
+`mtmd` target (about 1.5 min; no Go or nvcc needed); replace `lib/ollama/libmtmd.so.1.1.0` in the extracted
+release. Serve it on loopback with its own store:
+`OLLAMA_HOST=127.0.0.1:11435 OLLAMA_MODELS=<store> <release>/bin/ollama serve`.
+
+![patched runtime, Pragmaticl Q8_0: reference, resvg render, RaveAnima import render](cat-ollama-patched.jpg)
+
+| Model on the patched runtime | Tokens | Ref -> SVG | SVG -> import | Latency | Peak VRAM | Groups |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pragmaticl Q8_0 (`0a23981b32be`) | 1060 in, 972 out | 2.24 / 1.30 % | 0.07 / 0.02 % | cold 4.6 s (2.1 load), warm 1.7 s | 8.0 GiB (Ollama: 6.75) | 11 named, incl. `tail`, `head`, `far-legs`, `near-leg`, `rear-leg` |
+| markldn Q8_0, local copy with keys added (below; not pinned in the harness) | 1060 in, 971 out | 2.09 / 1.04 % | 0.07 / 0.02 % | cold 4.5 s, warm 1.7 s | 8.0 GiB | 10 named: the Transformers set with `nose` and `whiskers` for `mouth` |
+
+The input matches upstream's single 2048 view (1060 tokens), and the cat beats the Transformers run (3.72 / 2.40 %)
+at about 60 % of its peak GPU memory: outlines, tail, ears, eye highlight, nose and whiskers are in place.
+Pragmaticl paints the far ear body orange and names the whiskers `fang`; the markldn copy keeps the ear dark. One
+fixture, one run each, Q8_0 against bf16. The markldn copy was written with llama.cpp `b12973`'s `gguf-py`: the
+projector GGUF with `clip.vision.preproc_image_size` 2048 and `preproc_min_tiles`/`preproc_max_tiles` 0 added,
+tensors untouched; it was not run on an unpatched runtime.
 
 ## Semantic recognition
 

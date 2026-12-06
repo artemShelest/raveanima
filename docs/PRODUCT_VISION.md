@@ -94,7 +94,7 @@ Prototype smooth and flipbook modes using the same editable scene. Separate draw
 
 ### 4 — Drawing and reference recognition (done)
 
-Exit gate met on 2026-12-06 with Ollama-only components, with open issues: [experiments/stage4/ACCEPTANCE.md](../experiments/stage4/ACCEPTANCE.md). Unlimited-SVG stays experiment-only until an Ollama runtime keeps its single 2048 view; upgrading or patching Ollama is the next step (owner, 2026-12-06).
+Exit gate met on 2026-12-06 with Ollama-only components, with open issues: [experiments/stage4/ACCEPTANCE.md](../experiments/stage4/ACCEPTANCE.md). Unlimited-SVG stays experiment-only until an Ollama runtime keeps its single 2048 view (owner, 2026-12-06): no Ollama release does yet; a patched llama.cpp `libmtmd` in Ollama 0.40.21 does and beats the Transformers run ([patched runtime](../experiments/stage4/README.md#patched-ollama-runtime)), and llama.cpp has an open upstream change with the same goal.
 
 Make drawings and imported raster references usable as starting scenes, with or without text instructions. Compare vector tracing plus local visual reasoning, direct scene reconstruction and hybrid approaches using representative cartoons. Use editable segmentation/grouping and explicit correction for uncertain or occluded parts. Preserve references separately from vector artwork.
 
