@@ -83,9 +83,25 @@ export function sceneProblem(base: Baseline, after: AnimaDocument): { problem?: 
     const strip = (n: object) => JSON.stringify({ ...n, children: undefined });
     if (!now || strip(camera) !== strip(now)) return { problem: `camera ${camera.id} would change; it is never regrouped, renamed, pivoted or deleted` };
   }
+  const unmasked = clipMaskProblem(before, after);
+  if (unmasked) return { problem: unmasked };
   const render = pixelDiff(base.render, rasterize(after), PIXEL_THRESHOLD);
   if (render.differing > PIXEL_BUDGET) return { problem: `render changed: ${render.differing} px differ by more than ${PIXEL_THRESHOLD}`, render };
   return { render };
+}
+
+// The renderer clips a group to its first child only while that child is a shape and has siblings, so the rest
+// pose can look the same after the mask is grouped or displaced while later motion escapes the clip.
+function clipMaskProblem(before: AnimaDocument, after: AnimaDocument): string | undefined {
+  for (const g of Object.values(before.nodes)) {
+    if (g.type !== "group" || !g.clip || !g.children.length) continue;
+    const now = after.nodes[g.id];
+    const mask = g.children[0]!;
+    const kept =
+      now?.type === "group" && now.clip && now.children[0] === mask && after.nodes[mask]?.type === before.nodes[mask]!.type && now.children.length > 1 === g.children.length > 1;
+    if (!kept) return `clip group ${g.id} "${g.name}" would lose its mask ${mask}: its first child must stay in place`;
+  }
+  return undefined;
 }
 
 function stringsIn(value: unknown, out = new Set<string>()): Set<string> {
