@@ -56,7 +56,6 @@ function inspectValue(prop: string, v: unknown): unknown {
   return v;
 }
 
-// Rest-pose paints in the shorthand node.add/node.update accept, so an agent can copy them back; gradients as stops.
 function paintSummary(p: Paint) {
   if (p.type === "none") return null;
   return p.type === "solid" ? p.color : { type: p.type, stops: p.stops.map((s) => s.color) };
@@ -64,9 +63,11 @@ function paintSummary(p: Paint) {
 
 function paints(n: AnimaNode) {
   if (n.type === "group") return {};
-  const s = n.stroke && paintSummary(n.stroke.paint);
-  const width = n.stroke && round(n.stroke.width, 1);
-  return { fill: paintSummary(n.fill), stroke: s === null ? null : typeof s === "string" ? { color: s, width } : { paint: s, width } };
+  const fill = paintSummary(n.fill);
+  if (!n.stroke) return { fill, stroke: null };
+  const paint = paintSummary(n.stroke.paint);
+  const width = round(n.stroke.width, 2);
+  return { fill, stroke: typeof paint === "string" ? { color: paint, width } : { paint, width } };
 }
 
 function summary(doc: AnimaDocument) {
@@ -235,7 +236,7 @@ export const coreCommands: CommandDef[] = [
     id: "node.update",
     title: "Edit node",
     description:
-      'Change node properties; nested objects merge (transform, stroke). fill accepts a colour string, a paint object or null. Example: {"id":"n3","props":{"opacity":0.5,"transform":{"rotation":45}}}. Edits the rest pose; use keyframe.set to animate.',
+      'Change node properties; nested objects merge (transform, stroke). fill and stroke take the forms in the guide. Example: {"id":"n3","props":{"opacity":0.5,"transform":{"rotation":45}}}. Edits the rest pose; use keyframe.set to animate.',
     params: z.object({ id: Id, props: NodePatch }),
     mutates: true,
     run: ({ doc }, p) => {

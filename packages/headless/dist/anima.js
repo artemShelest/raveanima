@@ -28613,7 +28613,7 @@ var ColorSchema = external_exports.string().refine(isColor, { message: "Colour m
 var Num = external_exports.number().finite();
 var Vec = external_exports.object({ x: Num, y: Num });
 var Stop = external_exports.object({ offset: Num, color: ColorSchema });
-var PaintSchema = external_exports.union([
+var PaintSchema = external_exports.discriminatedUnion("type", [
   external_exports.object({ type: external_exports.literal("none") }),
   external_exports.object({ type: external_exports.literal("solid"), color: ColorSchema }),
   external_exports.object({ type: external_exports.literal("linear"), from: Vec, to: Vec, stops: external_exports.array(Stop).min(1) }),
@@ -28623,7 +28623,7 @@ var solid2 = (color) => ({ type: "solid", color });
 function shapeError(expected) {
   return (iss) => {
     if (iss.code !== "invalid_union") return void 0;
-    const detail = iss.errors.flat().find((i) => i.code === "custom");
+    const detail = iss.errors.flat().find((i) => i.path.length > 0 || i.code !== "invalid_type" && i.code !== "invalid_union");
     if (!detail) return `expects ${expected}`;
     return `expects ${expected} (${detail.path.length ? `${detail.path.join(".")}: ` : ""}${detail.message})`;
   };
@@ -28910,9 +28910,11 @@ function paintSummary(p) {
 }
 function paints2(n) {
   if (n.type === "group") return {};
-  const s = n.stroke && paintSummary(n.stroke.paint);
-  const width = n.stroke && round(n.stroke.width, 1);
-  return { fill: paintSummary(n.fill), stroke: s === null ? null : typeof s === "string" ? { color: s, width } : { paint: s, width } };
+  const fill = paintSummary(n.fill);
+  if (!n.stroke) return { fill, stroke: null };
+  const paint = paintSummary(n.stroke.paint);
+  const width = round(n.stroke.width, 2);
+  return { fill, stroke: typeof paint === "string" ? { color: paint, width } : { paint, width } };
 }
 function summary(doc) {
   const tree = [];
@@ -29071,7 +29073,7 @@ var coreCommands = [
   defineCommand({
     id: "node.update",
     title: "Edit node",
-    description: 'Change node properties; nested objects merge (transform, stroke). fill accepts a colour string, a paint object or null. Example: {"id":"n3","props":{"opacity":0.5,"transform":{"rotation":45}}}. Edits the rest pose; use keyframe.set to animate.',
+    description: 'Change node properties; nested objects merge (transform, stroke). fill and stroke take the forms in the guide. Example: {"id":"n3","props":{"opacity":0.5,"transform":{"rotation":45}}}. Edits the rest pose; use keyframe.set to animate.',
     params: external_exports.object({ id: Id, props: NodePatch }),
     mutates: true,
     run: ({ doc }, p) => {

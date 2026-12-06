@@ -51,7 +51,8 @@ describe("editor commands", () => {
     [{ fill: { color: "#202020" } }, { fill: ink }],
     [{ stroke: { color: "#202020", width: 3 } }, { stroke: { paint: ink, width: 3 } }],
     [{ stroke: { paint: { color: "#202020" } } }, { stroke: { paint: ink, width: 2 } }],
-    [{ fill: { type: "linear", color: "#202020" } }, /props\.fill: expects .*\{type:"linear",from,to,stops/],
+    [{ fill: { type: "linear", color: "#202020" } }, /props\.fill: expects .*\{type:"linear",from,to,stops.*\(from: /],
+    [{ stroke: { color: "#202020", width: -1 } }, /props\.stroke: expects .*\(width: /],
     [{ stroke: { color: "#202020", paint: "#ffffff" } }, /props\.stroke: expects .*give paint or color, not both/],
   ])("normalises solid paint shorthand %j or names the expected shape", (props, expected) => {
     const ed = createEditor();

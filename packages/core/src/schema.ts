@@ -7,7 +7,8 @@ const Num = z.number().finite();
 const Vec = z.object({ x: Num, y: Num });
 const Stop = z.object({ offset: Num, color: ColorSchema });
 
-export const PaintSchema = z.union([
+// Discriminated, so a bad gradient reports its own missing field rather than every option's type mismatch.
+export const PaintSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") }),
   z.object({ type: z.literal("solid"), color: ColorSchema }),
   z.object({ type: z.literal("linear"), from: Vec, to: Vec, stops: z.array(Stop).min(1) }),
@@ -16,11 +17,12 @@ export const PaintSchema = z.union([
 
 const solid = (color: string) => ({ type: "solid" as const, color });
 
-// zod reports a union no option accepts as "Invalid input"; name the accepted shapes, keeping a nested detail if any.
+// zod reports a union no option accepts as "Invalid input"; name the accepted shapes and the first issue inside an
+// option, skipping the options whose type does not match at all.
 function shapeError(expected: string): z.core.$ZodErrorMap {
   return (iss) => {
     if (iss.code !== "invalid_union") return undefined;
-    const detail = iss.errors.flat().find((i) => i.code === "custom");
+    const detail = iss.errors.flat().find((i) => i.path.length > 0 || (i.code !== "invalid_type" && i.code !== "invalid_union"));
     if (!detail) return `expects ${expected}`;
     return `expects ${expected} (${detail.path.length ? `${detail.path.join(".")}: ` : ""}${detail.message})`;
   };
