@@ -235,3 +235,42 @@ undo and redo restore exactly, and both saved documents reloaded identical in do
   whiskers), the old group is left empty (`emptiedGroups` in `validation.json`: four for gemma4, one for qwen3.8):
   `node.delete` is outside the allowed commands.
 - Replaying each saved reply with `--mapping` gives the same plan.
+
+## Direct reconstruction
+
+Pipeline 1 of the [plan](PLAN.md#first-slice-compare-geometry-extraction): the vision model rebuilds the reference
+as native nodes through the `@raveanima/agent` plan loop (`runStep`, scene checks on, 3 attempts), with no SVG.
+
+```sh
+npx tsx experiments/stage4/direct.ts --prompt text
+npx tsx experiments/stage4/direct.ts --prompt none --model qwen3.8:27b --think --num-ctx 24576 --num-predict 16384
+```
+
+The artboard is the reference's size with its top-left pixel as background. The loop's preview image is the
+reference PNG itself, and the request is `PROMPTS[--prompt]` in [`direct.ts`](direct.ts): `text` asks for named,
+grouped parts with pivots at the joints; `none`, the no-prompt case, sends only `Recreate the attached reference
+image.` Both go after the agent's usual system prompt and scene JSON. Defaults: `gemma4:31b-it-q4_K_M`,
+temperature 0, seed 42, `num_ctx` 16384, `num_predict` 8192. Output: `trace.json` (every attempt, rejected plans
+included), `direct.anima`, `render.png`, `compare.png` and `metrics.json` (latency, attempts, hierarchy with pivots,
+fidelity as in the geometry harness).
+
+## Motion acceptance
+
+[`accept.ts`](accept.ts) runs the [acceptance](PLAN.md#evidence-and-acceptance) checks on one document:
+
+```sh
+npx tsx experiments/stage4/accept.ts --doc out/<recognize-run>/recognized.anima
+npx tsx experiments/stage4/accept.ts --doc out/<direct-run>/direct.anima
+```
+
+Parts are found by name (outermost node matching `tail`, `head`, `leg|paw`). Each of tail, head and one leg is
+rotated 20 degrees in its rest pose with `node.update` on a copy (the minimum gate): only that node may change, no
+pixel outside its padded before/after bounds may move, and the copy must reopen identical (`moved-<id>.anima`,
+`moves.png`). Then `MOTION`, three prompts in order through `runStep` (defaults as above plus a preview of the
+current frame): tail wag, walk, slower wag. Per step: trace, document, 9-frame contact sheet, scene diff, whether
+every existing id and part name survived, the tail's wag period, and for the revision whether only tracks of the
+tail subtree changed. Afterwards: undo and redo through all applied steps against the per-step documents,
+save and reopen (document and renders at five times), and the headless CLI's PNG and SVG at mid-shot against the
+editor render (`export-compare.png`; the SVG is rasterised by resvg). It needs `npm run build -w @raveanima/headless`.
+
+Results: [ACCEPTANCE.md](ACCEPTANCE.md).
