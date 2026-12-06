@@ -89,15 +89,16 @@ describe("runStep", () => {
   });
 
   const hidden = reply({ command: "node.add", ref: "", params: { type: "rect", props: { name: "Kite", visible: false, width: 20, height: 20, transform: { x: 200, y: 150 }, fill: null, stroke: { paint: "#202020", width: 3 } } } });
-  it.each<[string, () => Editor, boolean, ReturnType<typeof reply>[], InkGap["kind"][] | null]>([
-    ["a second empty group on a blank scene rolls back", newEditor, false, [reply(robot), reply(robot)], null],
-    ["an unseen addition is kept with a warning after its repair", () => offStyleScene().ed, false, [hidden, hidden], ["unseen"]],
-    ["strictInkGaps fails an unseen addition after its repair", () => offStyleScene().ed, true, [hidden, hidden], null],
-  ])("%s", async (_, scene, strictInkGaps, replies, warnings) => {
+  it.each<[string, () => Editor, boolean, ReturnType<typeof reply>[], number, InkGap["kind"][] | null]>([
+    ["a second empty group on a blank scene rolls back", newEditor, false, [reply(robot), reply(robot)], 2, null],
+    ["an unseen addition is kept with a warning after its repair", () => offStyleScene().ed, false, [hidden, hidden], 2, ["unseen"]],
+    ["an unseen addition after a paint repair still gets its own repair", () => offStyleScene().ed, false, [eye("#202020"), hidden, hidden], 3, ["unseen"]],
+    ["strictInkGaps fails an unseen addition after its repair", () => offStyleScene().ed, true, [hidden, hidden], 2, null],
+  ])("%s", async (_, scene, strictInkGaps, replies, calls, warnings) => {
     const ed = scene();
     const before = snapshot(ed);
     const outcome = await runStep(scripted(...replies), ed, { ...cfg, inkStyle: "strokes", strictInkGaps }, "sys", "draw");
-    expect(outcome.attempts).toHaveLength(2);
+    expect(outcome.attempts).toHaveLength(calls);
     expect(outcome.inkWarnings?.map((g) => g.kind) ?? null).toEqual(warnings);
     if (warnings) return expect(ed.history().undo).toHaveLength(before.history.undo.length + 1);
     expect(outcome.applied).toBeUndefined();
