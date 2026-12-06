@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
-import { embedHtml, exportLottie, exportSvg, migrateDocument, type AnimaDocument } from "@raveanima/core";
+import { embedHtml, exportDotLottie, exportLottie, exportSvg, migrateDocument, type AnimaDocument } from "@raveanima/core";
 
 declare const __PLAYER_JS__: string;
 import { renderPng, renderVideo } from "./render.js";
@@ -18,13 +18,14 @@ export function writeDocument(path: string, doc: AnimaDocument): void {
   renameSync(tmp, path);
 }
 
-export type ExportFormat = "anima" | "lottie" | "svg" | "png" | "mp4" | "webm" | "mov" | "gif" | "html";
+export type ExportFormat = "anima" | "lottie" | "dotlottie" | "svg" | "png" | "mp4" | "webm" | "mov" | "gif" | "html";
 
 export function formatFromPath(path: string): ExportFormat {
   const ext = extname(path).slice(1).toLowerCase();
   if (ext === "json") return "lottie";
+  if (ext === "lottie") return "dotlottie";
   if (["anima", "svg", "png", "mp4", "webm", "mov", "gif", "html"].includes(ext)) return ext as ExportFormat;
-  throw new Error(`Cannot tell the format from "${path}". Use .anima, .json (Lottie), .html (interactive web page), .svg, .png, .mp4, .webm, .mov or .gif`);
+  throw new Error(`Cannot tell the format from "${path}". Use .anima, .json (Lottie), .lottie (dotLottie, every clip), .html (interactive web page), .svg, .png, .mp4, .webm, .mov or .gif`);
 }
 
 export interface ExportOptions {
@@ -39,7 +40,7 @@ export interface ExportOptions {
 export async function exportTo(doc: AnimaDocument, path: string, opts: ExportOptions = {}): Promise<{ path: string; format: ExportFormat; bytes?: number; frames?: number; warnings?: string[] }> {
   const format = formatFromPath(path);
   mkdirSync(dirname(resolve(path)), { recursive: true });
-  const write = (data: string | Buffer) => {
+  const write = (data: string | Uint8Array) => {
     writeFileSync(path, data);
     return { path, format, bytes: Buffer.byteLength(data) };
   };
@@ -50,6 +51,10 @@ export async function exportTo(doc: AnimaDocument, path: string, opts: ExportOpt
     case "lottie": {
       const warnings: string[] = [];
       return { ...write(JSON.stringify(exportLottie(doc, opts.animation, warnings))), warnings };
+    }
+    case "dotlottie": {
+      const warnings: string[] = [];
+      return { ...write(exportDotLottie(doc, warnings)), warnings };
     }
     case "svg":
       return write(exportSvg(doc, opts.time ?? 0, opts.animation));

@@ -448,6 +448,11 @@ function mirrored(keys: Keyframe[], d: number, fps: number): Keyframe[] | null {
 export function exportLottie(source: AnimaDocument, animId?: string | null, warnings: string[] = []): Json {
   const picked = source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null;
   unexported(source, picked, warnings);
+  return exportLottieClip(source, picked, warnings);
+}
+
+/** `exportLottie` without the warnings about the rest of the document: other clips, state machines, loop mode. */
+export function exportLottieClip(source: AnimaDocument, picked: Animation | null, warnings: string[] = []): Json {
   const { doc, anim: forward } = styled(source, picked, warnings);
   const anim = forward?.loop === "pingpong" ? pingpong(forward, doc.fps) : forward;
   const duration = anim?.duration ?? 1;

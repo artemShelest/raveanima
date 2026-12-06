@@ -21,7 +21,7 @@ Chrome loads files from a static server the script starts on `127.0.0.1` for the
 
 ```sh
 npx tsx experiments/stage6/export.ts --video     # exports + RaveAnima reference frames
-node experiments/stage6/players.mjs              # dotLottie packing, schema check, five players
+node experiments/stage6/players.mjs              # dotLottie check, schema check, five players
 npx tsx experiments/stage6/measure.ts            # sizes, fidelity, contact sheets
 
 # pingpong baked into Lottie: Skottie, then lottie-web and dotLottie on the out/pingpong-* clips it writes
@@ -56,17 +56,18 @@ Sampled frames (`sampleFrames`): 0 to 3 (each hold on twos), the quarter points,
 | --- | --- |
 | `<scene>/scene.anima`, `scene.min.anima` | The styled document as saved (2-space JSON) and minified. |
 | `lottie.json`, `lottie-<anim>.json` | `exportLottie` of the active clip; per clip when there are several. Warnings in `manifest.json`. |
-| `anim.lottie`, `all.lottie` | dotLottie v2 (`@dotlottie/dotlottie-js`) of the active clip; of every clip. |
+| `scene.lottie` | `exportDotLottie`: dotLottie v2 with every clip, the active one initial. Warnings and each clip's frame count in `manifest.json`. |
 | `static.svg` | `exportSvg` at t = 0. |
 | `flipbook.svg` | Experimental: every frame's `exportSvg` stacked, one discrete SMIL `display` animation per drawing. |
 | `embed.html` | `embedHtml` with the player bundle. |
 | `boil-bake.json` | Estimate only: per drawn shape, one hold key per drawing with its boiled outline, in the Lottie path encoding. |
 | `video.mp4`, `video.webm` | `--video`: the headless video export, the raster baseline. |
 | `ref/`, `ref-noboil/`, `ref-smooth/` | RaveAnima's PNG at each sampled frame; the same without boil; without boil and holds (controls). |
-| `skottie/`, `lottie-web/`, `dotlottie/`, `smil-flipbook/`, `html-embed/` | Each player's frame. lottie-web uses its SVG renderer; dotlottie is `@lottiefiles/dotlottie-web` (ThorVG). |
+| `skottie/`, `lottie-web/`, `dotlottie/`, `smil-flipbook/`, `html-embed/` | Each player's frame. lottie-web uses its SVG renderer; dotlottie is `@lottiefiles/dotlottie-web` (ThorVG) on `scene.lottie`, opening its initial animation. |
+| `dotlottie-clip/<clip>/`, `dotlottie-json/<clip>/` | Scenes with several clips: dotlottie-web on each clip of `scene.lottie` loaded by id, and on the clip's `lottie-<clip>.json`, at 0, the quarter points and the last frame of the clip. |
 | `sheet.jpg` | Reference and every player at one sampled frame. |
-| `players.json` | Chrome version, player errors, Lottie schema check (`@lottie-animation-community/lottie-specs`, each scene's `lottie.json`), the embed's state machine probe. |
-| `results.json`, `results.md` | Sizes (raw, gzip -9, brotli 11) and fidelity tables: mean and worst sampled frame, against the unboiled render, frames inside a hold against the smooth control. |
+| `players.json` | Chrome version, player errors, Lottie schema check (`@lottie-animation-community/lottie-specs`, each scene's `lottie.json`), the embed's state machine probe, the dotLottie check: `@dotlottie/dotlottie-js` `validateDotLottie`, the manifest's version and initial animation, each animation read back, the animation dotlottie-web opens with and loads by id. |
+| `results.json`, `results.md` | Sizes (raw, gzip -9, brotli 11) and fidelity tables: mean and worst sampled frame, against the unboiled render, frames inside a hold against the smooth control; the dotLottie check, each clip of `scene.lottie` against its Lottie JSON. |
 
 `measure.ts` also writes `results.md` and a copy of `players.json` to the committed [results/](results/), the run
 the report quotes.

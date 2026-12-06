@@ -1,4 +1,4 @@
-// Stage 6, step 2: pack dotLottie and render every export at the sampled frames with independent players.
+// Stage 6, step 2: check the dotLottie export and render every export at the sampled frames with independent players.
 // Plain JS on purpose: its dependencies live in this directory's own node_modules, which the root typecheck
 // (experiments/**/*.ts) must not need. Run after export.ts:
 //   npm ci --prefix experiments/stage6 && node experiments/stage6/players.mjs [--chrome /usr/bin/google-chrome]
@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { DotLottie } from "@dotlottie/dotlottie-js";
+import { DotLottie, getManifest, validateDotLottie } from "@dotlottie/dotlottie-js";
 import { chromium } from "playwright-core";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -31,18 +31,15 @@ function validateLottie(id) {
   return { errors: issues.filter((e) => e.type === "error").length, warnings: issues.filter((e) => e.type !== "error").length, counts };
 }
 
-async function packDotLottie(id) {
-  const m = manifestOf(id);
-  const d = new DotLottie();
-  d.addAnimation({ id: "main", data: JSON.parse(readFileSync(join(OUT, id, "lottie.json"), "utf8")) });
-  await d.build();
-  writeFileSync(join(OUT, id, "anim.lottie"), Buffer.from(await d.toArrayBuffer()));
-  const extra = m.animationIds.filter((a) => a !== m.activeAnimation);
-  if (!extra.length) return;
-  const all = new DotLottie();
-  for (const a of m.animationIds) all.addAnimation({ id: a, data: JSON.parse(readFileSync(join(OUT, id, `lottie-${a}.json`), "utf8")) });
-  await all.build();
-  writeFileSync(join(OUT, id, "all.lottie"), Buffer.from(await all.toArrayBuffer()));
+// The product's .lottie through dotlottie-js: its validator, the manifest as written, each animation read back.
+async function readDotLottie(id) {
+  const bytes = new Uint8Array(readFileSync(join(OUT, id, "scene.lottie")));
+  const { success, error } = await validateDotLottie(bytes);
+  const manifest = await getManifest(bytes);
+  const d = await new DotLottie().fromArrayBuffer(bytes.buffer);
+  const frames = {};
+  for (const a of d.animations) frames[a.id] = (await a.toJSON()).op;
+  return { valid: success, ...(error ? { error } : {}), version: manifest?.version, initial: manifest?.initial?.animation, frames };
 }
 
 async function skottie(id) {
@@ -68,7 +65,7 @@ async function skottie(id) {
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".lottie": "application/zip" };
 
-function page(kind, id) {
+function page(kind, id, query) {
   const m = manifestOf(id);
   const size = `width:${m.width}px;height:${m.height}px`;
   const head = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}</style></head><body>`;
@@ -81,8 +78,10 @@ window.seek = async (f) => { anim.goToAndStop(f, true); await new Promise((r) =>
   return `${head}<canvas id="c" width="${m.width}" height="${m.height}" style="${size}"></canvas><script type="module">
 import { DotLottie } from "/node_modules/@lottiefiles/dotlottie-web/dist/index.js";
 DotLottie.setWasmUrl("/node_modules/@lottiefiles/dotlottie-web/dist/dotlottie-player.wasm");
-const p = new DotLottie({ canvas: document.getElementById("c"), src: "/out/${id}/anim.lottie", autoplay: false, loop: false, renderConfig: { devicePixelRatio: 1, autoResize: false } });
-p.addEventListener("load", () => (window.ready = true));
+const json = ${JSON.stringify(query.get("json"))};
+const src = json ? "/out/${id}/lottie-" + json + ".json" : "/out/${id}/scene.lottie";
+const p = new DotLottie({ canvas: document.getElementById("c"), src, animationId: ${JSON.stringify(query.get("animation") ?? undefined)}, autoplay: false, loop: false, renderConfig: { devicePixelRatio: 1, autoResize: false } });
+p.addEventListener("load", () => ((window.active = p.activeAnimationId), (window.ready = true)));
 p.addEventListener("loadError", (e) => (window.failed = String(e.error)));
 window.seek = async (f) => { p.setFrame(f); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); };
 </script></body></html>`;
@@ -94,7 +93,7 @@ function serve() {
     const view = url.pathname.match(/^\/view\/(lottie-web|dotlottie)\/([\w-]+)$/);
     if (view) {
       res.writeHead(200, { "content-type": "text/html" });
-      return res.end(page(view[1], view[2]));
+      return res.end(page(view[1], view[2], url.searchParams));
     }
     const file = normalize(join(HERE, decodeURIComponent(url.pathname)));
     if (!file.startsWith(HERE + sep) || !existsSync(file) || !statSync(file).isFile()) {
@@ -205,16 +204,45 @@ async function chromeRenders(browser, base, id) {
   return errors;
 }
 
+// dotlottie-web on the .lottie: the animation it opens with, then each clip loaded by id and the clip's own Lottie JSON,
+// each at 0, the quarter points and the last frame of that clip, into dotlottie-clip/<clip>/ and dotlottie-json/<clip>/.
+async function dotLottieClips(browser, base, id) {
+  const m = manifestOf(id);
+  const open = async (query, dir, samples) => {
+    const ctx = await browser.newContext({ viewport: { width: m.width, height: m.height }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/view/dotlottie/${id}?${query}`, { timeout: 180000 });
+    await page.waitForFunction(CHROME_PLAYERS.dotlottie.ready, null, { timeout: 180000 });
+    const { failed, active } = await page.evaluate(() => ({ failed: window.failed ?? null, active: window.active }));
+    if (failed) throw new Error(failed);
+    if (samples.length) mkdirSync(join(OUT, id, dir), { recursive: true });
+    for (const f of samples) {
+      await page.evaluate((f) => window.seek(f), f);
+      await page.screenshot({ path: join(OUT, id, dir, `f${f}.png`), clip: { x: 0, y: 0, width: m.width, height: m.height } });
+    }
+    await ctx.close();
+    return active;
+  };
+  const clips = {};
+  for (const { id: clip, frames } of m.dotLottie?.clips ?? []) {
+    const samples = [...new Set([0, Math.floor(frames / 4), Math.floor(frames / 2), Math.floor((3 * frames) / 4), frames - 1])];
+    const loaded = await open(`animation=${clip}`, join("dotlottie-clip", clip), samples);
+    await open(`json=${clip}`, join("dotlottie-json", clip), samples);
+    clips[clip] = { loaded, samples };
+  }
+  return { opensWith: await open("", "", []), clips };
+}
+
 async function main() {
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ executablePath: opts.chrome, args: ["--disable-gpu"] });
-  const run = { chrome: browser.version(), players: {}, lottieSpec: {}, stateMachine: {} };
+  const run = { chrome: browser.version(), players: {}, lottieSpec: {}, stateMachine: {}, dotLottie: {} };
   for (const id of scenes) {
     run.lottieSpec[id] = validateLottie(id);
     const sm = await stateMachineProbe(browser, base, id);
     if (sm) run.stateMachine[id] = sm;
-    await packDotLottie(id);
+    if (runs("dotlottie")) run.dotLottie[id] = { ...(await readDotLottie(id)), ...(await dotLottieClips(browser, base, id)) };
     const errors = {};
     try {
       if (runs("skottie")) await skottie(id);

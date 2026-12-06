@@ -7,6 +7,7 @@ export * from "./animation.js";
 export * from "./geometry.js";
 export * from "./render.js";
 export * from "./lottie.js";
+export * from "./dotlottie.js";
 export * from "./schema.js";
 export * from "./editor.js";
 export * from "./commands.js";
