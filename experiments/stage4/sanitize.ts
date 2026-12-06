@@ -1,24 +1,29 @@
+import { z } from "zod";
 import { localName, parseXml, vetSvg, type XmlEl } from "@raveanima/core";
 
 export type ViewBox = [number, number, number, number];
 
-export interface Prep {
-  source: { width: number; height: number };
-  processed: { width: number; height: number };
-  scale: number;
-  padX: number;
-  padY: number;
-  alphaFlatten: string | null;
-}
+const Size = z.object({ width: z.number().positive(), height: z.number().positive() });
+
+export const Prep = z.object({
+  source: Size,
+  processed: Size,
+  fitted: Size,
+  padX: z.number().nonnegative(),
+  padY: z.number().nonnegative(),
+  alphaFlatten: z.string().nullable(),
+});
+export type Prep = z.infer<typeof Prep>;
 
 export function identityPrep(width: number, height: number): Prep {
-  return { source: { width, height }, processed: { width, height }, scale: 1, padX: 0, padY: 0, alphaFlatten: null };
+  const size = { width, height };
+  return { source: size, processed: size, fitted: size, padX: 0, padY: 0, alphaFlatten: null };
 }
 
 export function cropViewBox(vb: ViewBox, prep: Prep): ViewBox {
   const kx = vb[2] / prep.processed.width;
   const ky = vb[3] / prep.processed.height;
-  return [vb[0] + prep.padX * kx, vb[1] + prep.padY * ky, prep.source.width * prep.scale * kx, prep.source.height * prep.scale * ky];
+  return [vb[0] + prep.padX * kx, vb[1] + prep.padY * ky, prep.fitted.width * kx, prep.fitted.height * ky];
 }
 
 const DROP_ELEMENTS = new Set(["metadata", "title", "desc"]);
