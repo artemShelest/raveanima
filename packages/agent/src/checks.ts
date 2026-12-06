@@ -2,8 +2,8 @@ import { apply, cameraGroup, clone, evaluate, nodeBounds, worldMatrix, type Anim
 import { deepEqual } from "./equal.js";
 
 const PIVOT_PROPS = new Set(["transform.rotation", "transform.scaleX", "transform.scaleY"]);
-const PIVOT_MARGIN_RATIO = 0.1;
-const PIVOT_MARGIN_MIN = 8;
+export const PIVOT_MARGIN_RATIO = 0.1;
+export const PIVOT_MARGIN_MIN = 8;
 const TIME_SAMPLES = 4;
 
 interface Point {

@@ -176,18 +176,22 @@ at `127.0.0.1:11434` only.
   groups the plan empties. The model's job stays at what it can see; the code does what it would get wrong: local
   pivot coordinates, reusing an imported group that already holds exactly a part's nodes (rename, or reparent child
   parts into it), refs to new groups.
-- **Checks**: unknown or repeated labels and names, and parent cycles, drop the part. Each part is tried on a
-  scratch copy and rejected if two overlapping nodes would swap front and back, or the render changes; its members
-  go to its parent part. A pivot farther outside the part's bounds than the scene-check margin of `packages/agent`
-  is dropped. The plan is then applied once through `applyPlan` (one undo step, verified rollback) whose accept
-  hook rechecks stacking, every leaf's world matrix, the render (no pixel off by more than 8) and that no other node,
-  property or track changed; a deleted node must be a group that had children, lost no shape and has no tracks. Each run also applies a plan grouping the first and last node and expects a
-  rejection that leaves document and history unchanged.
+- **Checks** ([`gate.ts`](gate.ts), table-tested in [`gate.test.ts`](gate.test.ts)): a part with unknown or
+  repeated labels, a repeated or unsafe name, or a parent cycle is dropped. Every part, pivot and deletion is tried
+  on a scratch copy against the checks of the final apply, and a failing part hands its members to its parent part.
+  Those checks: no shape deleted; no two overlapping shapes swap front and back; every shape keeps its world matrix,
+  effective visibility, opacity and group effects; no node changes parent while it, an old or a new ancestor has
+  transform, opacity or visibility tracks; the camera group is untouched; the render matches (no pixel off by more
+  than 8); only names, parents, transforms and group children change; a deleted node is a group that had children
+  and no tracks; a pivot never moves on a node with rotation or scale tracks. A pivot farther outside the part than
+  the `packages/agent` scene-check margin is dropped. The plan is applied through `applyPlan` as one undo step that
+  rolls back on any failure. Each run first applies a plan that must restack (a node grouped with the last one,
+  lifted over a node it overlaps) to a copy, and fails unless it is rejected with document and history unchanged.
 - **Stacking is checked on overlapping pairs only**: vtracer's stacked order puts disjoint fills between a part's
   members (the head fill below the legs), so a strict draw-order rule would reject every head in A with no visible
-  change.
+  change. Finding the pairs renders each shape alone and compares masks pairwise, O(n^2) in shapes.
 - **Smoke test** ([`smoke.ts`](smoke.ts)): the same request for every case: the part named `tail` rotates 0, 25, 0,
-  -25, 0 degrees over 2 s, then `head` lifts 40 units and settles; a 9-frame contact sheet; changed pixels outside
+  -25, 0 degrees from its rest angle over 2 s, then `head` lifts 40 units and settles; a 9-frame contact sheet; changed pixels outside
   the moving part's swept bounds; `recognized.anima` and `animated.anima` saved and reloaded.
 
 Output per run: `before.png`, `numbered.png`, `nodes.json`, `system-prompt.txt`, `user-prompt.txt`, `raw.txt`,

@@ -97,7 +97,7 @@ const hasPrototypeKey = (value: unknown): boolean =>
 
 // The headless renderer loads image src from files and URLs, and core getProp/setProp walk inherited keys,
 // so model output must never set an image source or name a prototype member.
-function assertSafeStep(step: Plan["steps"][number]): void {
+export function assertSafeStep(step: Plan["steps"][number]): void {
   if (step.command === "node.add" && step.params.type === "image") throw new Error("image nodes are not allowed; draw with shapes and paths");
   if (hasSrc(step.params)) throw new Error('"src" is not allowed; image sources cannot be set');
   if (hasPrototypeKey(step.params)) throw new Error('"__proto__", "constructor" and "prototype" are not allowed in keys or property paths');
