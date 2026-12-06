@@ -1,8 +1,7 @@
-import { localName, parseXml, type XmlEl } from "@raveanima/core";
+import { localName, parseXml, vetSvg, type XmlEl } from "@raveanima/core";
 
 export type ViewBox = [number, number, number, number];
 
-/** Source image -> scaled by `scale` -> placed at padX/padY (processed px) on the processed canvas the pipeline saw. */
 export interface Prep {
   source: { width: number; height: number };
   processed: { width: number; height: number };
@@ -16,7 +15,6 @@ export function identityPrep(width: number, height: number): Prep {
   return { source: { width, height }, processed: { width, height }, scale: 1, padX: 0, padY: 0, alphaFlatten: null };
 }
 
-/** The part of `vb` (spanning the processed canvas) that shows the source image. */
 export function cropViewBox(vb: ViewBox, prep: Prep): ViewBox {
   const kx = vb[2] / prep.processed.width;
   const ky = vb[3] / prep.processed.height;
@@ -46,9 +44,10 @@ function rootViewBox(root: XmlEl): ViewBox {
   throw new Error("SVG root needs a viewBox or unitless width/height");
 }
 
-/** Drops declaration, comments, metadata and editor namespaces; crops the viewBox back to the source image. */
-export function sanitizeSvg(vetted: string, prep: Prep): { svg: string; viewBox: ViewBox } {
-  const root = parseXml(vetted, () => {}).children[0];
+export function sanitizeSvg(src: string, prep: Prep): { svg: string; viewBox: ViewBox } {
+  const vet = vetSvg(src);
+  if (!vet.ok) throw new Error(`SVG rejected: ${vet.errors.join("; ")}`);
+  const root = parseXml(src, () => {}).children[0];
   const viewBox = cropViewBox(rootViewBox(root), prep);
   const attrs: [string, string][] = [
     ["xmlns", "http://www.w3.org/2000/svg"],

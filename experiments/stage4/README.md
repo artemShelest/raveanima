@@ -36,20 +36,21 @@ npx tsx experiments/stage4/geometry.ts --vtracer '{"hierarchical":"cutout"}'
 | `--vtracer` | `{}` | JSON object merged over the default `vtracer.Config` settings in `geometry.ts`. |
 
 Each stage runs in order; if `raw.svg` fails `vetSvg` (core, limits in `SVG_VET_LIMITS`), the errors go to
-`metrics.json` and the run stops before any render or import.
+`metrics.json` and the run stops before any render or import. The vet is this harness's ingestion gate;
+`import.svg` itself does not call it.
 
 ## Output
 
 | File | Content |
 | --- | --- |
-| `prep.json` | Source size and the transform to the image the pipeline saw (scale, padX/padY, alpha flatten). Identity for vtracer; `cropViewBox` in [`sanitize.ts`](sanitize.ts) maps a padded result back. |
+| `prep.json` | How the pipeline's input was made from the source: scaled, then padded by padX/padY processed px, alpha flattened. Identity for vtracer. |
 | `settings.json` | Pipeline settings and tool versions. |
 | `raw.svg` | Tracer/model output, untouched. |
-| `sanitized.svg` | Vetted, re-serialized without declaration, comments, metadata or editor namespaces; viewBox cropped to the source, width/height = source size. |
+| `sanitized.svg` | Vetted and re-serialized by [`sanitize.ts`](sanitize.ts), viewBox cropped back to the source. |
 | `svg-render.png` | `sanitized.svg` rendered by resvg at the source size on white. |
 | `imported.anima`, `import-render.png` | `import.svg` into an artboard of the source size (fitted and centred), rendered by RaveAnima. |
 | `compare.png` | Reference, svg render, import render side by side. |
-| `metrics.json` | Wall-clock ms per stage (`tool`: the tracer alone, without Python start-up), tool versions, vet result and stats (bytes, elements, depth, paths, points) for raw and sanitized SVG, import node count and warnings, fidelity. |
+| `metrics.json` | Wall-clock ms per stage (`tool`: the tracer alone, without Python start-up), tool versions, vet results for raw and sanitized SVG, import node count and warnings, fidelity. |
 
 Fidelity is per pixel at the source size after compositing on white: `meanAbsDiff` (mean absolute RGB difference,
 0-255) and `pctDiffering` (pixels whose largest channel difference exceeds 32).
