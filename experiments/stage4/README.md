@@ -36,8 +36,9 @@ SHA-256 of every `.py` file it loaded. It needs a CUDA GPU (about 13.5 GiB).
 The Ollama runtime uses the same venv for the shared preprocessing and talks to `127.0.0.1:11434` only. The
 [markldn GGUF](https://huggingface.co/markldn/Unlimited-SVG-GGUF) (HF revision
 `f54081eec87ea8d3d93a6103e026ef5bdd2ee8f8`, Ollama manifest `4aacb3b4277c`, F16 projector) is the one Ollama
-accepts. The pragmaticl GGUF was pulled but not run: Ollama rejects its projector (`unknown projector type:
-unlimitedsvg`), which needs the patched llama.cpp its model card supplies.
+accepts. The [Pragmaticl GGUF](https://huggingface.co/Pragmaticl/Unlimited-SVG-GGUF) (revision
+`98c99f44e7022b88b13a04e0658592c85e73f9b2`) fails every request: Ollama cannot load its projector (`Failed to load
+CLIP model`); its model card requires a patched llama.cpp.
 
 ## Fixture
 
