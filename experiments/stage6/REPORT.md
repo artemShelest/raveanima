@@ -115,7 +115,7 @@ marked.
 | `.anima` as saved | 36.9 / 1.8 | 37.0 / 1.9 | 37.0 / 1.8 | 36.4 / 1.8 | 36.4 / 1.8 | 16.6 / 1.0 | 525 / 16.6 |
 | `.anima` minified | 19.7 / 1.6 | 19.7 / 1.7 | 19.7 / 1.7 | 16.6 / 1.6 | 16.6 / 1.6 | 8.5 / 0.9 | 272 / 15.4 |
 | Lottie JSON | 20.4 / 1.5 | 22.6 / 1.7 | 26.6 / 1.6 | 42.2 / 3.1 | 32.6 / 2.6 | 10.0 / 1.1 | 303 / 11.4 |
-| dotLottie, every clip | 2.1 | 2.6 | 2.4 | 5.6 | 4.4 | 1.7 | 46.8 (3 clips) |
+| dotLottie, every clip | 2.1 | 2.6 | 2.4 | 5.6 | 4.4 | 1.7 | 46.8 (3 clips; 47.3 with its state machine) |
 | HTML embed | 53.2 / 13.7 | 53.3 / 13.6 | 53.3 / 13.7 | 50.2 / 13.6 | 50.2 / 13.6 | 42.1 / 12.8 | 305 / 27.4 |
 | SVG, one frame | 10.4 / 1.8 | 139 / 32.1 | 153 / 32.1 | 5.3 / 1.1 | 5.3 / 1.1 | 38.3 / 7.3 | 120 / 10.8 |
 | SMIL flipbook (experimental) | 1.9 MB / 7.9 | 25.0 MB / 2.7 MB | 27.6 MB / 2.8 MB | 1.9 MB / 9.3 | 646 / 3.9 | 5.5 MB / 475 | 43.4 MB / 107 |
@@ -235,10 +235,12 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
    State machines, measured by [`sm-probe.mjs`](sm-probe.mjs) ([results](results/sm-probe.json)): dotlottie-web 0.83.2
    in Chrome, real pointer events, a hand-written owl machine and variants, then the product's own export.
 
-   - **The owl plays.** Driven by the embed probe's hover, click and leave, the exported owl went Idle, Alert, Hoot,
-     Alert once the hoot ended, Idle, the same states as the embed at each step. Paused at each step, its frame was
-     within 0.87/255 (0.04 % of pixels off) of the embed's render of the same clip at the same time, except mid-hoot,
-     1.57 / 1.1 %, which the Hoot clip gives at that frame without a machine too: ThorVG against Canvas2D (M).
+   - **The owl plays.** Driven by the embed probe's hover, a click, a second click once the first hoot ended, and
+     leave, the exported owl went Idle, Alert, Hoot, Alert, Hoot again (played through), Alert, Idle, the same states
+     as the embed at each step. Paused at each step, its frame was within 0.87/255 (0.04 % of pixels off) of the
+     embed's render of the same clip at the same time, except mid-hoot: 1.57 / 1.1 % at frame 20, 0.95 / 0.18 % at
+     21. The same clip loaded without a machine and set to the same frame gives the same figure at every step, so the
+     gap is ThorVG against Canvas2D on that clip, not the machine (M).
    - **Mapping.** Each state is a PlaybackState on its clip's file with `loop` from the clip's loop mode (pingpong stays
      baked, so no `mode`; Bounce and Reverse also play as specified, M) and its `speed`; a state on the rest pose gets
      a `rest` clip. Transitions are nested in their source state in document order, as dotLottie checks them in order
@@ -247,15 +249,21 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
      guarded, M). Listeners on a top-level node become Click, PointerDown, PointerUp, PointerEnter and PointerExit
      interactions on the layer of its name, those sharing an event and node as one interaction. `exitTime` 1 on a
      play-once clip becomes a Boolean `<state> done` that an OnComplete interaction sets and the state's entry resets
-     (M: the hoot returned to Alert or Idle by hover).
+     (M: each hoot, the second included, played through and returned to Alert or Idle by hover; a Hoot → Hoot
+     transition on it replayed the clip each time it ended, as the runtime does). `exitTime` 0 with no conditions is a
+     guardless transition: a chain of two ran through in one step on start, as in the runtime (M); a guardless cycle,
+     which the runtime cuts after 8 hops, was not tried.
    - **Warned, not exported.** Crossfade durations play as cuts: a 2 s Tweened transition switched to the target clip
      at once, its frame the target clip's own (M), and the spec defines no blend (D). Listeners on nested nodes: only
      top-level layers took pointer events, nested group names never did (M). Any other `exitTime`, conditions with no
      guard (an order comparison on a bool, a trigger compared instead of fired) and listener actions with no
      equivalent (toggling a number). Repeated layer names are warned: of two layers named "Pine" clicked, one took
      pointer events (M).
-   - **Not warned.** dotlottie-web hit-tests a layer's bounding box: a point on the sky inside the owl's box made it
-     Alert, where the embed, hit-testing shapes, stayed Idle (M).
+   - **Hit testing.** dotlottie-web hit-tests a layer's bounding box: a point on the sky inside the owl's box made it
+     Alert, where the embed, hit-testing shapes, stayed Idle (M); not warned. It also gives an event to every layer
+     whose box holds the point, not only the topmost: a click on the owl counted for the Owl, Sky and Background
+     layers (M), where the runtime takes the topmost shape and its ancestors. A listener's layer with an exported layer
+     above it whose box overlaps its own, at the rest pose, is warned.
    - **Starting it.** dotlottie-web ignores `initial.stateMachine`: with no `stateMachineId` the machine did not start
      and hover did nothing (M). The spec defines the field (D) and other players may honour it, so the export writes
      it and warns with the id the page must pass. dotlottie-js validates every file the probe built (M).
