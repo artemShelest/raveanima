@@ -23,11 +23,16 @@ Chrome loads files from a static server the script starts on `127.0.0.1` for the
 npx tsx experiments/stage6/export.ts --video     # exports + RaveAnima reference frames
 node experiments/stage6/players.mjs              # dotLottie packing, schema check, five players
 npx tsx experiments/stage6/measure.ts            # sizes, fidelity, contact sheets
-npx tsx experiments/stage6/pingpong.ts           # pingpong baked into Lottie: Skottie on the mirrored half
+
+# pingpong baked into Lottie: Skottie, then lottie-web and dotLottie on the out/pingpong-* clips it writes
+npx tsx experiments/stage6/pingpong.ts
+node experiments/stage6/players.mjs --players lottie-web,dotlottie --only pingpong-cat-camera,pingpong-cat-twos,pingpong-cat-twos-cut,pingpong-cat-walk-traced,pingpong-cat-walk-threes,pingpong-owl-idle
+npx tsx experiments/stage6/pingpong.ts
 ```
 
 `players.mjs` is plain JavaScript because its dependencies live only in this directory: the root typecheck
-(`experiments/**/*.ts`) must pass without them. `--only a,b` limits it to some scenes.
+(`experiments/**/*.ts`) must pass without them. `--only a,b` limits it to some directories of `out/`; `--players`
+to some players, and then it leaves `players.json` alone.
 
 ## Scenes
 

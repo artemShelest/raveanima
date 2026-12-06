@@ -8854,14 +8854,15 @@ function keyed(node2, prop2, value) {
 }
 function unexported(doc, anim, warnings) {
   const others = doc.animations.filter((a) => a !== anim).map((a) => a.name);
-  if (others.length) warnings.push(`${others.length} other clip${others.length > 1 ? "s" : ""} not exported: ${others.join(", ")} (Lottie holds one clip)`);
+  if (others.length && !anim) warnings.push(`no clip exported (none active or named), only the rest pose; clips: ${others.join(", ")}`);
+  else if (others.length) warnings.push(`${others.length} other clip${others.length > 1 ? "s" : ""} not exported: ${others.join(", ")} (Lottie holds one clip)`);
   for (const sm of doc.stateMachines) warnings.push(`state machine "${sm.name}" not exported`);
   if (anim?.loop === "none") warnings.push(`"${anim.name}" plays once, but Lottie has no loop setting: players loop it unless told to play once`);
 }
 function pingpong(anim, fps) {
   const d = anim.duration;
-  const last = Math.round(d * fps);
-  const perFrame = (keys2) => Array.from({ length: 2 * last + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys2, Math.min(f, 2 * last - f) / fps), ease: "linear" }));
+  const op = Math.round(2 * d * fps);
+  const perFrame = (keys2) => Array.from({ length: op + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys2, f / fps <= d ? f / fps : 2 * d - f / fps), ease: "linear" }));
   const keys = (k) => k.length < 2 ? k : k.some((x) => x.time > d + 1e-9) ? perFrame(k) : mirrored(k, d, HOLD_LAG / fps);
   return { ...anim, duration: 2 * d, tracks: anim.tracks.map((t) => ({ ...t, keys: keys(t.keys) })) };
 }

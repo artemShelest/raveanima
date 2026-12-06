@@ -398,7 +398,8 @@ function keyed(node: AnimaNode, prop: string, value: unknown): AnimaNode {
 
 function unexported(doc: AnimaDocument, anim: Animation | null, warnings: string[]): void {
   const others = doc.animations.filter((a) => a !== anim).map((a) => a.name);
-  if (others.length) warnings.push(`${others.length} other clip${others.length > 1 ? "s" : ""} not exported: ${others.join(", ")} (Lottie holds one clip)`);
+  if (others.length && !anim) warnings.push(`no clip exported (none active or named), only the rest pose; clips: ${others.join(", ")}`);
+  else if (others.length) warnings.push(`${others.length} other clip${others.length > 1 ? "s" : ""} not exported: ${others.join(", ")} (Lottie holds one clip)`);
   for (const sm of doc.stateMachines) warnings.push(`state machine "${sm.name}" not exported`);
   if (anim?.loop === "none") warnings.push(`"${anim.name}" plays once, but Lottie has no loop setting: players loop it unless told to play once`);
 }
@@ -407,9 +408,9 @@ function unexported(doc: AnimaDocument, anim: Animation | null, warnings: string
 // clip's end leaves a segment cut mid-ease that no reversed ease mirrors, so such a track is sampled per frame.
 function pingpong(anim: Animation, fps: number): Animation {
   const d = anim.duration;
-  const last = Math.round(d * fps);
+  const op = Math.round(2 * d * fps);
   const perFrame = (keys: Keyframe[]): Keyframe[] =>
-    Array.from({ length: 2 * last + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys, Math.min(f, 2 * last - f) / fps), ease: "linear" as const }));
+    Array.from({ length: op + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys, f / fps <= d ? f / fps : 2 * d - f / fps), ease: "linear" as const }));
   const keys = (k: Keyframe[]) => (k.length < 2 ? k : k.some((x) => x.time > d + 1e-9) ? perFrame(k) : mirrored(k, d, HOLD_LAG / fps));
   return { ...anim, duration: 2 * d, tracks: anim.tracks.map((t) => ({ ...t, keys: keys(t.keys) })) };
 }

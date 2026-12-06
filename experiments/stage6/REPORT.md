@@ -2,9 +2,9 @@
 
 Research for [Stage 6](../../docs/PRODUCT_VISION.md#6--portable-vector-animation-bonus), 2026-12-06. Harness,
 scenes and reproduction: [README.md](README.md); the run's tables and player log: [results/](results/results.md).
-Evidence is marked **M** (measured here), **D** (documented, linked) or **I** (inferred). The tables hold for the
-current exporter: the fixes under [Exporter findings](#exporter-findings) change no clip the run played, since those
-loop or play once.
+Evidence is marked **M** (measured here), **D** (documented, linked) or **I** (inferred). Every clip the run plays
+loops or plays once, so the [loop handling](#exporter-findings) leaves its Lottie files and tables as they are;
+`export.ts` now also logs a play-once warning for the `none` fixtures.
 
 ## Answer
 
@@ -186,25 +186,28 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
 
 ## Exporter findings
 
-1. **Lottie holds one clip and no state machine. Fixed: warned.** `node packages/headless/dist/anima.js export
-   examples/owl-interactive.anima owl.json` writes the active clip (Idle) and warns
+1. **Lottie holds one clip and no state machine.** `exportLottie` writes the chosen clip and warns for the rest:
+   `node packages/headless/dist/anima.js export examples/owl-interactive.anima owl.json` writes Idle and warns
    `2 other clips not exported: Alert, Hoot (Lottie holds one clip)` and `state machine "Owl" not exported`.
    dotLottie can carry both (follow-ups 1 and 2).
-2. **Lottie has no loop field; players loop. Fixed: pingpong baked, play-once warned.** `exportLottie` writes a
-   `pingpong` clip as the clip then its mirror, `op` doubled: eases reversed, and a reversed hold takes its new value
-   0.01 frame after its segment starts, since a Lottie hold switches at its key. A track keyed past the clip's end is
-   sampled per frame instead. A `none` clip gets a warning that players loop it unless told to play once. Skottie
-   against RaveAnima's render, each clip set to pingpong, mean / worst sampled frame (M, [`pingpong.ts`](pingpong.ts);
-   mirrored adds three subframes):
+2. **Lottie has no loop field; players loop.** `exportLottie` writes a `pingpong` clip as the clip then its mirror,
+   `op` doubled: eases reversed, and a reversed hold takes its new value 0.01 frame after its segment starts, since a
+   Lottie hold switches at its key. A track keyed past the clip's end is sampled per frame instead: exact on whole
+   frames, linear between them. A `none` clip is warned: players loop it unless told to play once. Each clip set to
+   pingpong, forward-half mean → mirrored-half mean (mirrored worst), against RaveAnima's render; the mirrored
+   frames include three subframes (M, [`pingpong.ts`](pingpong.ts); 0 schema errors on every baked file):
 
-   | Clip | Forward half | Mirrored half | Control: unbaked loop | Lottie KB unbaked / baked |
-   | --- | --- | --- | --- | --- |
-   | cat-camera | 0.027 / 0.036 | 0.029 / 0.036 | 19.9 / 22.0 | 19.9 / 20.4 |
-   | cat on twos | 0.027 / 0.036 | 0.029 / 0.036 | 19.9 / 22.0 | 22.1 / 25.0 |
-   | cat on twos, cut to 2.5 s (per frame) | 0.031 / 0.048 | 0.034 / 0.048 | 13.7 / 15.9 | 20.7 / 45.4 |
-   | cat-walk-traced | 0.003 / 0.004 | 0.006 / 0.017 | 25.5 / 28.5 | 41.2 / 71.4 |
-   | cat-walk-threes | 0.003 / 0.003 | 0.003 / 0.003 | 25.6 / 28.5 | 31.8 / 54.9 |
-   | owl Idle | 0.215 / 0.220 | 0.215 / 0.220 | 1.45 / 5.05 | 296 / 377 |
+   | Clip | Skottie | lottie-web | dotLottie (ThorVG) | Control: unbaked loop, Skottie | Lottie KB unbaked / baked |
+   | --- | --- | --- | --- | --- | --- |
+   | cat-camera | 0.027 → 0.029 (0.036) | 0.32 → 0.33 (0.35) | 0.075 → 0.082 (0.14) | 19.9 (22.0) | 19.9 / 20.4 |
+   | cat on twos | 0.027 → 0.029 (0.036) | 0.32 → 0.33 (0.35) | 0.075 → 0.082 (0.14) | 19.9 (22.0) | 22.1 / 25.0 |
+   | cat on twos, cut to 2.51 s = 75.3 frames (per frame) | 0.031 → 0.068 (0.45) | 0.31 → 0.35 (0.76) | 0.074 → 0.12 (0.49) | 13.7 (15.9) | 20.7 / 45.5 |
+   | cat-walk-traced | 0.003 → 0.006 (0.017) | 0.36 → 0.36 (0.37) | 0.091 → 0.087 (0.10) | 25.5 (28.5) | 41.2 / 71.4 |
+   | cat-walk-threes | 0.003 → 0.003 (0.003) | 0.36 → 0.36 (0.37) | 0.088 → 0.083 (0.095) | 25.6 (28.5) | 31.8 / 54.9 |
+   | owl Idle | 0.215 → 0.215 (0.220) | 0.45 → 0.45 (0.46) | 0.90 → 0.90 (0.90) | 1.45 (5.05) | 296 / 377 |
+
+   The cut clip's worst frame is the subframe at its turn, which falls between frames 75 and 76; its whole frames
+   stay within 0.05 in Skottie.
 
 3. **`createEditor(doc)` edits the object it is given** rather than a copy; callers that reuse the document must pass
    a clone.
