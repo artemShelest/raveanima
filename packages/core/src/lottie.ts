@@ -2,7 +2,7 @@ import { sampleTrack } from "./animation.js";
 import { formatColor, parseColor } from "./color.js";
 import { cameraGroup, clone, getAnimation } from "./doc.js";
 import { apply, localMatrix, multiply, nodeContours } from "./geometry.js";
-import { easeToCubic } from "./easing.js";
+import { easeToCubic, reverseEase } from "./easing.js";
 import { bandFold, bandGroupId, bandId, docStyle, INK_LINE, inkChoice, toneColor, toned } from "./style.js";
 import { setProp } from "./props.js";
 import type { AnimaDocument, AnimaNode, Animation, Keyframe, Paint, PathPoint, Track } from "./types.js";
@@ -403,10 +403,38 @@ function unexported(doc: AnimaDocument, anim: Animation | null, warnings: string
   if (anim?.loop === "none") warnings.push(`"${anim.name}" plays once, but Lottie has no loop setting: players loop it unless told to play once`);
 }
 
+// Lottie players loop, so pingpong is baked: the clip, then its mirror, in one clip twice as long. A key past the
+// clip's end leaves a segment cut mid-ease that no reversed ease mirrors, so such a track is sampled per frame.
+function pingpong(anim: Animation, fps: number): Animation {
+  const d = anim.duration;
+  const last = Math.round(d * fps);
+  const perFrame = (keys: Keyframe[]): Keyframe[] =>
+    Array.from({ length: 2 * last + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys, Math.min(f, 2 * last - f) / fps), ease: "linear" as const }));
+  const keys = (k: Keyframe[]) => (k.length < 2 ? k : k.some((x) => x.time > d + 1e-9) ? perFrame(k) : mirrored(k, d, HOLD_LAG / fps));
+  return { ...anim, duration: 2 * d, tracks: anim.tracks.map((t) => ({ ...t, keys: keys(t.keys) })) };
+}
+
+// A Lottie hold switches at its key, but a reversed hold must switch right after the segment starts: its new value
+// gets a key HOLD_LAG frames in, so every whole frame matches.
+const HOLD_LAG = 0.01;
+
+function mirrored(keys: Keyframe[], d: number, lag: number): Keyframe[] {
+  const back = keys.slice(1).reverse().flatMap((b, i): Keyframe[] => {
+    const a = keys[keys.length - 2 - i]!;
+    const at = 2 * d - b.time;
+    return a.ease === "hold" ? [{ time: at, value: b.value, ease: "hold" }, { time: at + lag, value: a.value, ease: "hold" }] : [{ time: at, value: b.value, ease: reverseEase(a.ease) }];
+  });
+  const ahead = keys.at(-1)!.time >= d - 1e-9 ? keys.slice(0, -1) : keys;
+  const all = [...ahead, ...back, { time: 2 * d - keys[0]!.time, value: keys[0]!.value, ease: "hold" as const }];
+  // A hold repeating the held value adds nothing; dropping it keeps cadence-baked tracks from doubling their keys.
+  return all.filter((k, i) => !(i >= ahead.length && k.ease === "hold" && all[i - 1]!.ease === "hold" && JSON.stringify(k.value) === JSON.stringify(all[i - 1]!.value)));
+}
+
 export function exportLottie(source: AnimaDocument, animId?: string | null, warnings: string[] = []): Json {
   const picked = source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null;
   unexported(source, picked, warnings);
-  const { doc, anim } = styled(source, picked, warnings);
+  const { doc, anim: forward } = styled(source, picked, warnings);
+  const anim = forward?.loop === "pingpong" ? pingpong(forward, doc.fps) : forward;
   const duration = anim?.duration ?? 1;
   const frames = Math.max(1, Math.round(duration * doc.fps));
   const ctx: Ctx = { anim, fps: doc.fps, frames, warnings };

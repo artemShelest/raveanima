@@ -2,8 +2,9 @@
 
 Research for [Stage 6](../../docs/PRODUCT_VISION.md#6--portable-vector-animation-bonus), 2026-12-06. Harness,
 scenes and reproduction: [README.md](README.md); the run's tables and player log: [results/](results/results.md).
-Evidence is marked **M** (measured here), **D** (documented, linked) or **I** (inferred). No product code was
-changed.
+Evidence is marked **M** (measured here), **D** (documented, linked) or **I** (inferred). The tables hold for the
+current exporter: the fixes under [Exporter findings](#exporter-findings) change no clip the run played, since those
+loop or play once.
 
 ## Answer
 
@@ -145,9 +146,9 @@ marked.
 | Vector fidelity | Exact renderer (M) | Within 0.4/255 (owl 0.9) without boil in 3 players (M); text not exported, images, blur, shadow and clipping top level only, all warned | Same Lottie (M, ThorVG) | Static `exportSvg` exact ([Stage 3](../stage3/ACCEPTANCE.md)); flipbook within 0.04/255 on cartoons (M) | We cannot write it | Raster, resolution-bound |
 | Easing | All eases | Every RaveAnima ease is a cubic, exported as bezier keys (M: walk 0.003/255) | Same | Flipbook bakes; SMIL `keySplines` could carry it (I) | n/a | Baked |
 | Holds, on twos/threes | Yes | Hold keys (`h: 1`, [spec](https://github.com/lottie/lottie-spec/blob/main/schema/properties/base-keyframe.json)) per drawing, camera keys left smooth; matched on threes, weakly on twos (M) | Same | Flipbook bakes; [`calcMode="discrete"`](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/calcMode) | n/a | Baked |
-| Loops | none / loop / pingpong | No loop field, the player decides ([spec](https://github.com/lottie/lottie-spec/blob/main/docs/specs/composition.md)); pingpong lost silently (I: the exporter never reads `loop`) | PlaybackState `loop`, `mode: "Bounce"` ([spec](https://dotlottie.io/spec/2.0/)) | `repeatCount` | n/a | Player loop only |
-| Several clips | Yes | One per file; the others dropped without a warning (M) | Many animations per file (M: owl's 3 clips packed, 47 KB; not played) | No | n/a | One |
-| State machines | Yes; pointer probe passed (M) | Dropped without a warning (M) | [Spec](https://dotlottie.io/spec/2.0/): states, guards, inputs, pointer interactions by `layerName`, tweened transitions; not exported | Needs JS | Yes ([docs](https://rive.app/docs/runtimes/getting-started)) | No |
+| Loops | none / loop / pingpong | No loop field, the player decides ([spec](https://github.com/lottie/lottie-spec/blob/main/docs/specs/composition.md)); pingpong baked, play-once warned ([finding 2](#exporter-findings)) | PlaybackState `loop`, `mode: "Bounce"` ([spec](https://dotlottie.io/spec/2.0/)) | `repeatCount` | n/a | Player loop only |
+| Several clips | Yes | One per file; the others warned ([finding 1](#exporter-findings)) | Many animations per file (M: owl's 3 clips packed, 47 KB; not played) | No | n/a | One |
+| State machines | Yes; pointer probe passed (M) | Dropped, warned ([finding 1](#exporter-findings)) | [Spec](https://dotlottie.io/spec/2.0/): states, guards, inputs, pointer interactions by `layerName`, tweened transitions; not exported | Needs JS | Yes ([docs](https://rive.app/docs/runtimes/getting-started)) | No |
 | Camera | Group transform | Nested group transforms (M: 0.027/255) | Same | Baked | n/a | Baked |
 | Tone (ink, mono) | Yes | Recoloured shapes and ink bands (M: 0.05 to 0.33/255); images keep colour, warned | Same | Yes | n/a | Baked |
 | Line boil | Yes, procedural | Lost, warned (M: 1.3 to 7/255); bakeable as path keys at an estimated MB scale | Same | Flipbook bakes it, MB scale (M) | n/a | Baked |
@@ -183,14 +184,28 @@ and video. Spine needs [a per-user editor licence](https://en.esotericsoftware.c
 runtimes and is skeletal. Flash/SWF [ended in 2020](https://www.adobe.com/products/flashplayer/end-of-life.html).
 CSS / Web Animations on inline SVG are browser-only, like SMIL.
 
-## Exporter findings (not fixed here)
+## Exporter findings
 
-1. **Lottie silently drops clips and state machines.** `node packages/headless/dist/anima.js export
-   examples/owl-interactive.anima owl.json` writes only the active clip (Idle) and returns `"warnings": []`; Alert,
-   Hoot and the Owl state machine are gone. A warning per dropped clip and machine would match how other losses are
-   reported.
-2. **Loop mode is neither exported nor warned.** `exportLottie` never reads `Animation.loop`; Lottie has no field
-   for it, so a `pingpong` clip plays forward in every player. dotLottie can carry it.
+1. **Lottie holds one clip and no state machine. Fixed: warned.** `node packages/headless/dist/anima.js export
+   examples/owl-interactive.anima owl.json` writes the active clip (Idle) and warns
+   `2 other clips not exported: Alert, Hoot (Lottie holds one clip)` and `state machine "Owl" not exported`.
+   dotLottie can carry both (follow-ups 1 and 2).
+2. **Lottie has no loop field; players loop. Fixed: pingpong baked, play-once warned.** `exportLottie` writes a
+   `pingpong` clip as the clip then its mirror, `op` doubled: eases reversed, and a reversed hold takes its new value
+   0.01 frame after its segment starts, since a Lottie hold switches at its key. A track keyed past the clip's end is
+   sampled per frame instead. A `none` clip gets a warning that players loop it unless told to play once. Skottie
+   against RaveAnima's render, each clip set to pingpong, mean / worst sampled frame (M, [`pingpong.ts`](pingpong.ts);
+   mirrored adds three subframes):
+
+   | Clip | Forward half | Mirrored half | Control: unbaked loop | Lottie KB unbaked / baked |
+   | --- | --- | --- | --- | --- |
+   | cat-camera | 0.027 / 0.036 | 0.029 / 0.036 | 19.9 / 22.0 | 19.9 / 20.4 |
+   | cat on twos | 0.027 / 0.036 | 0.029 / 0.036 | 19.9 / 22.0 | 22.1 / 25.0 |
+   | cat on twos, cut to 2.5 s (per frame) | 0.031 / 0.048 | 0.034 / 0.048 | 13.7 / 15.9 | 20.7 / 45.4 |
+   | cat-walk-traced | 0.003 / 0.004 | 0.006 / 0.017 | 25.5 / 28.5 | 41.2 / 71.4 |
+   | cat-walk-threes | 0.003 / 0.003 | 0.003 / 0.003 | 25.6 / 28.5 | 31.8 / 54.9 |
+   | owl Idle | 0.215 / 0.220 | 0.215 / 0.220 | 1.45 / 5.05 | 296 / 377 |
+
 3. **`<anima-player>` has no public seek.** Tests and hosts set its `time` field; a `currentTime` or `frame` setter
    would also let pages keep it in step with something else.
 4. **`createEditor(doc)` edits the object it is given** rather than a copy; callers that reuse the document must pass
@@ -198,20 +213,19 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
 
 ## Follow-up work, ranked
 
-1. Warn about dropped clips, state machines and loop mode in `exportLottie` (findings 1 and 2). Small, no format work.
-2. dotLottie export: every clip as an animation and the loop mode as PlaybackState `loop` / `mode`, zipped in core or
+1. dotLottie export: every clip as an animation and the loop mode as PlaybackState `loop` / `mode`, zipped in core or
    headless. Small; the point is one portable file with all clips and playback settings, which Lottie JSON cannot
-   hold, and the base for item 3. Not size: brotli'd Lottie JSON is smaller.
-3. State machine to dotLottie: states to PlaybackStates, bool/number/trigger inputs to Boolean/Numeric/Event inputs
+   hold, and the base for item 2. Not size: brotli'd Lottie JSON is smaller.
+2. State machine to dotLottie: states to PlaybackStates, bool/number/trigger inputs to Boolean/Numeric/Event inputs
    and guards, listeners to pointer interactions. Gaps to settle first: listeners on nested nodes (the exporter emits
    only top-level nodes as layers, interactions target `layerName`), crossfade `duration` against Tweened
    transitions (the spec does not say a tween crossfades two animations), `exitTime`. Verify in dotlottie-web
    before promising it.
-4. Optional boil baking for Lottie: per-shape hold path keys with a boil cycle of a few drawings and coarser cuts, to
+3. Optional boil baking for Lottie: per-shape hold path keys with a boil cycle of a few drawings and coarser cuts, to
    keep the file in the hundreds of KB. Build it and measure it in the players; the numbers above are estimates.
-5. A public seek on `<anima-player>` (finding 3).
-6. Text to paths for Lottie (already warned), if text appears in real cartoons.
-7. Not planned: a structural SMIL exporter, a `.riv` writer, a new format.
+4. A public seek on `<anima-player>` (finding 3).
+5. Text to paths for Lottie (already warned), if text appears in real cartoons.
+6. Not planned: a structural SMIL exporter, a `.riv` writer, a new format.
 
 ## Not verified
 

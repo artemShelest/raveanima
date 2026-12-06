@@ -8858,10 +8858,29 @@ function unexported(doc, anim, warnings) {
   for (const sm of doc.stateMachines) warnings.push(`state machine "${sm.name}" not exported`);
   if (anim?.loop === "none") warnings.push(`"${anim.name}" plays once, but Lottie has no loop setting: players loop it unless told to play once`);
 }
+function pingpong(anim, fps) {
+  const d = anim.duration;
+  const last = Math.round(d * fps);
+  const perFrame = (keys2) => Array.from({ length: 2 * last + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys2, Math.min(f, 2 * last - f) / fps), ease: "linear" }));
+  const keys = (k) => k.length < 2 ? k : k.some((x) => x.time > d + 1e-9) ? perFrame(k) : mirrored(k, d, HOLD_LAG / fps);
+  return { ...anim, duration: 2 * d, tracks: anim.tracks.map((t) => ({ ...t, keys: keys(t.keys) })) };
+}
+var HOLD_LAG = 0.01;
+function mirrored(keys, d, lag) {
+  const back = keys.slice(1).reverse().flatMap((b, i) => {
+    const a = keys[keys.length - 2 - i];
+    const at = 2 * d - b.time;
+    return a.ease === "hold" ? [{ time: at, value: b.value, ease: "hold" }, { time: at + lag, value: a.value, ease: "hold" }] : [{ time: at, value: b.value, ease: reverseEase(a.ease) }];
+  });
+  const ahead = keys.at(-1).time >= d - 1e-9 ? keys.slice(0, -1) : keys;
+  const all = [...ahead, ...back, { time: 2 * d - keys[0].time, value: keys[0].value, ease: "hold" }];
+  return all.filter((k, i) => !(i >= ahead.length && k.ease === "hold" && all[i - 1].ease === "hold" && JSON.stringify(k.value) === JSON.stringify(all[i - 1].value)));
+}
 function exportLottie(source, animId, warnings = []) {
   const picked = source.animations.length && (animId || source.activeAnimation) ? getAnimation(source, animId) : null;
   unexported(source, picked, warnings);
-  const { doc, anim } = styled(source, picked, warnings);
+  const { doc, anim: forward } = styled(source, picked, warnings);
+  const anim = forward?.loop === "pingpong" ? pingpong(forward, doc.fps) : forward;
   const duration3 = anim?.duration ?? 1;
   const frames = Math.max(1, Math.round(duration3 * doc.fps));
   const ctx = { anim, fps: doc.fps, frames, warnings };

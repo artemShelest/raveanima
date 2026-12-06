@@ -23,6 +23,7 @@ Chrome loads files from a static server the script starts on `127.0.0.1` for the
 npx tsx experiments/stage6/export.ts --video     # exports + RaveAnima reference frames
 node experiments/stage6/players.mjs              # dotLottie packing, schema check, five players
 npx tsx experiments/stage6/measure.ts            # sizes, fidelity, contact sheets
+npx tsx experiments/stage6/pingpong.ts           # pingpong baked into Lottie: Skottie on the mirrored half
 ```
 
 `players.mjs` is plain JavaScript because its dependencies live only in this directory: the root typecheck

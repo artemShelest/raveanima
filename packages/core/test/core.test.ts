@@ -273,6 +273,23 @@ describe("export", () => {
     expect(warnings).toEqual(expected.map((re) => expect.stringMatching(re)));
   });
 
+  it("bakes pingpong as the clip then its mirror: eases reversed, a reversed hold switching right after its start", () => {
+    const ed = createEditor();
+    const id = ed.execute<{ id: string }>("node.add", { type: "rect" }).id;
+    ed.execute("anim.new", { duration: 1, loop: "pingpong" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.x", time: 0, value: 0, ease: "easeIn" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.x", time: 1, value: 100 });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time: 0, value: 0, ease: "hold" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time: 0.5, value: 90 });
+    type Key = { t: number; s: number[]; h?: number; o?: { x: number[] }; i?: { x: number[] } };
+    const l = exportLottie(ed.doc) as { op: number; layers: { shapes: { it: { ty: string; p: { k: Key[] }; r: { k: Key[] } }[] }[] }[] };
+    const tr = l.layers[0]!.shapes[0]!.it.find((i) => i.ty === "tr")!;
+    expect(l.op).toBe(120);
+    expect(tr.p.k.map((k) => [k.t, k.s[0]])).toEqual([[0, 0], [60, 100], [120, 0]]);
+    expect([tr.p.k[1]!.o!.x[0], tr.p.k[1]!.i!.x[0]]).toEqual([0, 0.58]);
+    expect(tr.r.k.map((k) => [k.t, k.s[0], k.h])).toEqual([[0, 0, 1], [30, 90, undefined], [90, 90, 1], [90.01, 0, undefined]]);
+  });
+
   it("writes SVG", () => {
     const ed = createEditor();
     ed.execute("node.add", { type: "star", props: { fill: "#FF3B2E" } });
