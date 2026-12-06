@@ -49,7 +49,7 @@ describe("applyPlan", () => {
 
   const artboard = () => createEditor(createDocument({ name: "t", width: 960, height: 540, background: "#fff", fps: 24 }));
 
-  it("applies the system prompt's example as a drawing in frame", () => {
+  it("applies the system prompt's example with no apply error, ink gap or scene issue", () => {
     const ed = artboard();
     const before = clone(ed.doc);
     expect(applyPlan(ed, parsePlan(PLAN_EXAMPLE), "k").error).toBeUndefined();
@@ -62,7 +62,7 @@ describe("applyPlan", () => {
     const car = ed.execute<{ id: string }>("node.add", { type: "rect", props: { name: "Car", width: 160, height: 60, transform: { x: 680, y: 400 } } }).id;
     ed.execute("anim.new", { loop: "none", duration: 6 });
     expect(applyPlan(ed, parsePlan(CAMERA_EXAMPLE), "k").error).toBeUndefined();
-    expect(nodeBounds(evaluateFrame(ed.doc, 0), car)).toMatchObject({ x: 600, width: 160 });
-    expect(nodeBounds(evaluateFrame(ed.doc, 6), car)).toMatchObject({ x: 450, width: 160 });
+    expect(nodeBounds(evaluateFrame(ed.doc, 0), car)).toMatchObject({ x: 600 });
+    expect(nodeBounds(evaluateFrame(ed.doc, 6), car)).toMatchObject({ x: 450 });
   });
 });

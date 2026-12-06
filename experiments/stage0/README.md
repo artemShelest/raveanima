@@ -33,8 +33,8 @@ npx tsx experiments/stage0/run.ts --model gemma4:31b-it-q4_K_M --vision --steps 
 
 Requested with Ollama structured outputs (`format` is a JSON schema): `{"steps":[{"command","ref","params"}]}`. The
 system prompt shows one complete example, `PLAN_EXAMPLE` in `packages/agent/src/context.ts`: a group with drawn,
-painted children, an animation and keys. A test applies it to a blank 960x540 scene and requires it to draw in frame
-without an ink gap or scene issue, so the canonical example never teaches an empty or failing plan. The camera rule
+painted children, an animation and keys. A test applies it to a blank 960x540 scene and requires no apply error, ink gap
+or scene issue, so the canonical example never teaches an empty or failing plan. The camera rule
 has its own worked pan, `CAMERA_EXAMPLE`, tested to leave its subject where the rule says.
 
 `ref` binds the `id` a command returns; `""` binds nothing. A string param `"$name"`, at any depth, is replaced by

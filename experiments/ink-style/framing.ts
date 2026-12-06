@@ -5,8 +5,9 @@ import { drawnNodes, evaluateFrame, nodeBounds, type AnimaDocument } from "@rave
 import { readDocument } from "../../packages/headless/src/io.js";
 
 // Usage: npx tsx experiments/ink-style/framing.ts <out dir>. Per case: at how many scene-check sample times the
-// subject (initial) and the follow-up's added nodes have a drawn node whose box overlaps the artboard, camera
-// included (no camera exemption): the camera's framing as rendered, by boxes.
+// subject (initial) and each node the follow-up added (with its descendants) have a drawn node whose box overlaps
+// the artboard, camera included (no camera exemption): the camera's framing as rendered, by boxes. A document
+// without an active animation has one sample, so the denominator shows it.
 function inFrame(doc: AnimaDocument, ids: ReadonlySet<string>): string {
   const times = sceneSampleTimes(doc);
   const shown = times.filter((t) => {
@@ -18,6 +19,13 @@ function inFrame(doc: AnimaDocument, ids: ReadonlySet<string>): string {
     });
   });
   return `${shown.length}/${times.length}`;
+}
+
+function cameraKeys(doc: AnimaDocument): string {
+  if (!doc.camera) return "no camera";
+  const anim = doc.animations.find((a) => a.id === doc.activeAnimation);
+  const track = anim?.tracks.find((t) => t.nodeId === doc.camera && t.prop === "transform.x");
+  return track ? track.keys.map((k) => `${k.time}s ${String(k.value)}`).join(", ") : `not keyed (x ${doc.nodes[doc.camera]!.transform.x})`;
 }
 
 function subtree(doc: AnimaDocument, id: string): Set<string> {
@@ -43,8 +51,11 @@ for (const name of readdirSync(out).sort()) {
   if (existsSync(join(dir, "followup.anima"))) {
     const follow = readDocument(join(dir, "followup.anima"));
     const added = new Set(Object.keys(follow.nodes).filter((id) => !initial.nodes[id]));
-    detail = added.size ? `${inFrame(follow, added)} (${[...added].map((id) => JSON.stringify(follow.nodes[id]!.name)).join(", ")})` : "no node added";
+    const roots = [...added].filter((id) => !added.has(follow.nodes[id]!.parent ?? ""));
+    detail = roots.length ? roots.map((id) => `${JSON.stringify(follow.nodes[id]!.name)} ${inFrame(follow, subtree(follow, id))}`).join(", ") : "no node added";
   }
-  rows.push(`| ${name} | ${c.selected ? `${c.selected.id} ${JSON.stringify(c.selected.name)}${c.selected.fallback ? " (fallback)" : ""}` : "-"} | ${subject} | ${detail} |`);
+  const who = c.selected ? `${c.selected.id} ${JSON.stringify(c.selected.name)}${c.selected.fallback ? " (fallback)" : ""}` : "-";
+  rows.push(`| ${name} | ${who} | ${subject} | ${detail} | ${cameraKeys(initial)} |`);
 }
-process.stdout.write(["| case | subject | subject in frame (initial) | follow-up additions in frame |", "|---|---|---|---|", ...rows].join("\n") + "\n");
+const head = ["| case | subject | subject in frame (initial) | follow-up additions in frame, per added node | camera x keys (initial) |", "|---|---|---|---|---|"];
+process.stdout.write([...head, ...rows].join("\n") + "\n");
