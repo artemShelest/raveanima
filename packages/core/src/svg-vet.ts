@@ -1,4 +1,4 @@
-import { mulMatrix, parsePath, parseTransform, parseXml, type Matrix, type XmlEl } from "./svg-import.js";
+import { mulMatrix, parseLength, parsePath, parseTransform, parseXml, type Matrix, type XmlEl } from "./svg-import.js";
 
 export interface SvgVetLimits {
   maxBytes: number;
@@ -88,6 +88,8 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
   if (roots.length !== 1 || lowerLocal(roots[0].tag) !== "svg") err(`xml: expected one <svg> root element, found ${roots.map((r) => `<${r.tag}>`).join(", ") || "none"}`);
   if (doc.text.trim()) err("xml: text outside the root element");
 
+  const ref = rootExtent(roots[0]);
+  const len = (s: string | undefined) => parseLength(s, ref) ?? 0;
   const ids = new Map<string, XmlEl>();
   const info = new Map<XmlEl, ElInfo>();
   const stack = roots.map((el) => ({ el, ns: {} as Record<string, string> }));
@@ -106,8 +108,9 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
     if (UNSUPPORTED.has(tag) || (tag === "svg" && el.parent !== doc)) err(`unsupported: ${at} is not allowed`);
     if (tag === "style") checkCss(el.text, at, lim, err, true);
     for (const [name, value] of Object.entries(el.attrs)) checkAttr(name, value, at, lim, err);
-    const m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
-    info.set(el, { at, tag, m, shape: shapeOf(el, tag, (t) => err(`path: ${at}: ${t}`)) });
+    let m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
+    if (tag === "use") m = mulMatrix(m ?? IDENTITY, [1, 0, 0, 1, len(el.attrs.x), len(el.attrs.y)]);
+    info.set(el, { at, tag, m, shape: shapeOf(el, tag, len, (t) => err(`path: ${at}: ${t}`)) });
     for (let i = el.children.length - 1; i >= 0; i--) stack.push({ el: el.children[i], ns });
   }
 
@@ -120,13 +123,20 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
   return done();
 }
 
-const num = (s: string | undefined) => Number.parseFloat(s ?? "") || 0;
+function rootExtent(root: XmlEl | undefined): number {
+  const vb = (root?.attrs.viewBox ?? "").trim().split(/[\s,]+/).map(Number);
+  if (vb.length === 4 && vb.every(Number.isFinite)) return Math.max(Math.abs(vb[2]), Math.abs(vb[3]));
+  return Math.max(parseLength(root?.attrs.width, 0) ?? 0, parseLength(root?.attrs.height, 0) ?? 0) || 300;
+}
 
-function shapeOf(el: XmlEl, tag: string, warn: Err): ElInfo["shape"] {
+function shapeOf(el: XmlEl, tag: string, num: (s: string | undefined) => number, warn: Err): ElInfo["shape"] {
   const a = el.attrs;
   switch (tag) {
-    case "path":
-      return { count: 0, pts: parsePath(a.d ?? "", warn).flatMap((c) => c.points) };
+    case "path": {
+      const anchors = parsePath(a.d ?? "", warn).flatMap((c) => c.points);
+      const handles = anchors.flatMap((p) => [{ x: p.x + p.inX, y: p.y + p.inY }, { x: p.x + p.outX, y: p.y + p.outY }]);
+      return { count: anchors.length, pts: [...anchors, ...handles] };
+    }
     case "polyline":
     case "polygon": {
       const v = (a.points ?? "").match(NUM_G)?.map(Number) ?? [];
@@ -154,8 +164,7 @@ function walkRendered(root: XmlEl, info: Map<XmlEl, ElInfo>, ids: Map<string, Xm
     if (depth > lim.maxDepth) throw new Abort(`depth: nesting deeper than ${lim.maxDepth}, counting <use> expansion`);
     stats.depth = Math.max(stats.depth, depth);
     const { at, tag, m: own, shape } = info.get(el)!;
-    let m = own ? mulMatrix(parent, own) : parent;
-    if (tag === "use") m = mulMatrix(m, [1, 0, 0, 1, num(el.attrs.x), num(el.attrs.y)]);
+    const m = own ? mulMatrix(parent, own) : parent;
     if (m !== parent) checkMatrix(m, at, lim, err);
     if (shape) {
       if (++stats.paths > lim.maxPaths) throw new Abort(`paths: more than ${lim.maxPaths}, counting <use> expansion`);

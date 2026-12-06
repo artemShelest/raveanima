@@ -52,6 +52,8 @@ describe("vetSvg", () => {
     ["unclosed url()", svg(`<rect fill="url(http://x/a" width="1" height="1"/>`), {}, "external: <rect> (element 2) fill url(http://x/a is not"],
     ["points through <use>", svg(`<path id="p" d="M0 0${" L1 1".repeat(100)}"/>${`<use href="#p"/>`.repeat(10)}`), { maxPoints: 500 }, "points: more than 500"],
     ["scale through <use>", svg(`<path id="u0" d="M0 0 L100 100"/>${[1, 2, 3, 4, 5].map((i) => `<g id="u${i}"><use href="#u${i - 1}" transform="scale(100)"/></g>`).join("")}`), {}, "accumulated transform exceeds"],
+    ["length units", svg(`<rect width="1000000in" height="1"/>`), {}, "number: <rect> (element 2) reaches a point outside"],
+    ["Bézier handles", svg(`<path transform="scale(1000)" d="M0 0 C1000000 0 1000000 0 1 0"/>`), {}, "number: <path> (element 2) reaches a point outside"],
     ["accumulated relative coords", svg(`<path d="M0 0${" l1000 0".repeat(1001)}"/>`), {}, "number: <path> (element 2) reaches a point outside"],
   ])("rejects %s", (_name, src, limits, error) => {
     const r = vetSvg(src, limits);

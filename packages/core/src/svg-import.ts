@@ -208,7 +208,7 @@ function parseNumbers(s: string): number[] {
 
 const UNITS: Record<string, number> = { "": 1, px: 1, pt: 4 / 3, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, em: 16, ex: 8 };
 
-function parseLength(s: string | undefined, ref: number): number | null {
+export function parseLength(s: string | undefined, ref: number): number | null {
   if (s == null) return null;
   const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(px|pt|pc|mm|cm|in|em|ex|%)?\s*$/i.exec(s);
   if (!m) return null;
