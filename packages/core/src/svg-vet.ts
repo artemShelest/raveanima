@@ -1,4 +1,5 @@
-import { elementContours, mulMatrix, parseLength, parseTransform, parseXml, rootViewport, type Matrix, type XmlEl } from "./svg-import.js";
+import { elementContours, mulMatrix, parseCss, parseLength, parseSvg, parseTransform, parseXml, rootViewport, type CssRule, type Matrix, type SvgNode, type XmlEl } from "./svg-import.js";
+import type { Paint } from "./types.js";
 
 export interface SvgVetLimits {
   maxBytes: number;
@@ -9,6 +10,10 @@ export interface SvgVetLimits {
   maxAbsCoord: number;
   maxScale: number;
   minDash: number;
+  maxCssSelectors: number;
+  maxGradientStops: number;
+  /** Attribute and text bytes summed over every element visit, counting `<use>` expansion. */
+  maxExpandedBytes: number;
 }
 
 export const SVG_VET_LIMITS: SvgVetLimits = {
@@ -20,6 +25,9 @@ export const SVG_VET_LIMITS: SvgVetLimits = {
   maxAbsCoord: 1e6,
   maxScale: 1e6,
   minDash: 0.01,
+  maxCssSelectors: 1_000,
+  maxGradientStops: 64,
+  maxExpandedBytes: 16 * 1024 * 1024,
 };
 
 /** Counts follow `<use>` references, as rendered. */
@@ -65,6 +73,7 @@ interface ElInfo {
   tag: string;
   m: Matrix | null;
   shape: { count: number; pts: Pt[] } | null;
+  bytes: number;
 }
 
 const lowerLocal = (name: string) => name.slice(name.lastIndexOf(":") + 1).toLowerCase();
@@ -91,6 +100,7 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
 
   const [, , vw, vh] = roots.length ? rootViewport(roots[0], () => {}).viewBox : [0, 0, 300, 150];
   const ids = new Map<string, XmlEl>();
+  const cssRules: CssRule[] = [];
   const info = new Map<XmlEl, ElInfo>();
   const stack = roots.map((el) => ({ el, ns: {} as Record<string, string> }));
   while (stack.length) {
@@ -106,21 +116,67 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
     if (ACTIVE.has(tag)) err(`active: ${at} is not allowed`);
     if (RASTER.has(tag)) err(`raster: ${at} embeds a raster image`);
     if (UNSUPPORTED.has(tag) || (tag === "svg" && el.parent !== doc)) err(`unsupported: ${at} is not allowed`);
-    if (tag === "style") checkCss(el.text, at, lim, err, true);
+    if (tag === "style") {
+      checkCss(el.text, at, lim, err, true);
+      if (cssDepth(el.text) > 2) err(`css: ${at} nests blocks more than 2 deep`);
+      else parseCss(el.text, cssRules, () => {});
+    }
+    if (/gradient$/.test(tag) && el.children.filter((c) => lowerLocal(c.tag) === "stop").length > lim.maxGradientStops) err(`elements: ${at} has more than ${lim.maxGradientStops} stops`);
     for (const [name, value] of Object.entries(el.attrs)) checkAttr(name, value, at, lim, err);
     let m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
     if (tag === "use") m = mulMatrix(m ?? IDENTITY, [1, 0, 0, 1, parseLength(el.attrs.x, vw) ?? 0, parseLength(el.attrs.y, vh) ?? 0]);
-    info.set(el, { at, tag, m, shape: shapeOf(el, tag, vw, vh, (t) => err(`path: ${at}: ${t}`)) });
+    const bytes = Object.entries(el.attrs).reduce((n, [k, v]) => n + k.length + v.length, el.text.length);
+    info.set(el, { at, tag, m, bytes, shape: shapeOf(el, tag, vw, vh, (t) => err(`path: ${at}: ${t}`)) });
     for (let i = el.children.length - 1; i >= 0; i--) stack.push({ el: el.children[i], ns });
   }
 
+  const selectors = cssRules.reduce((n, r) => n + r.parts.length, 0);
+  if (selectors > lim.maxCssSelectors) err(`css: ${selectors} compound selectors exceed ${lim.maxCssSelectors}`);
   try {
     for (const r of roots) walkRendered(r, info, ids, lim, stats, err);
   } catch (e) {
     if (!(e instanceof Abort)) throw e;
     err(e.message);
   }
+  if (!errors.size) checkImported(src, lim, err);
   return done();
+}
+
+/** Bounds what the importer actually produces, in the viewport space `import.svg` maps to by default. */
+function checkImported(src: string, lim: SvgVetLimits, err: Err): void {
+  let res: ReturnType<typeof parseSvg>;
+  try {
+    res = parseSvg(src);
+  } catch (e) {
+    err(`import: the importer failed: ${e instanceof Error ? e.message : String(e)}`);
+    return;
+  }
+  const [vx, vy, vw] = res.viewBox;
+  const k = res.width / vw;
+  const ok = (v: number) => Math.abs(v) <= lim.maxAbsCoord;
+  const pt = (x: number, y: number) => ok((x - vx) * k) && ok((y - vy) * k);
+  const paintOk = (p: Paint) =>
+    p.type === "linear" ? pt(p.from.x, p.from.y) && pt(p.to.x, p.to.y) : p.type === "radial" ? pt(p.center.x, p.center.y) && ok(p.radius * k) : true;
+  const visit = (n: SvgNode): void => {
+    if (n.kind === "group") return n.children.forEach(visit);
+    const inside =
+      n.contours.every((c) => c.points.every((p) => pt(p.x, p.y) && pt(p.x + p.inX, p.y + p.inY) && pt(p.x + p.outX, p.y + p.outY))) &&
+      paintOk(n.fill) &&
+      (!n.stroke || (ok(n.stroke.width * k) && paintOk(n.stroke.paint)));
+    if (!inside) err(`number: imported "${n.name.slice(0, 40)}" has a coordinate, stroke width or gradient outside ±${lim.maxAbsCoord}`);
+  };
+  if (!(ok(res.width) && ok(res.height))) err(`number: viewport ${res.width} x ${res.height} is outside ±${lim.maxAbsCoord}`);
+  res.nodes.forEach(visit);
+}
+
+function cssDepth(css: string): number {
+  let depth = 0;
+  let max = 0;
+  for (const c of css) {
+    if (c === "{") max = Math.max(max, ++depth);
+    else if (c === "}") depth--;
+  }
+  return max;
 }
 
 function shapeOf(el: XmlEl, tag: string, vw: number, vh: number, warn: Err): ElInfo["shape"] {
@@ -133,11 +189,13 @@ function shapeOf(el: XmlEl, tag: string, vw: number, vh: number, warn: Err): ElI
 /** Visits the tree as rendered, re-entering `<use>` targets, and aborts as soon as a budget is exceeded. */
 function walkRendered(root: XmlEl, info: Map<XmlEl, ElInfo>, ids: Map<string, XmlEl>, lim: SvgVetLimits, stats: SvgVetStats, err: Err): void {
   const using = new Set<XmlEl>();
+  let bytes = 0;
   const visit = (el: XmlEl, depth: number, parent: Matrix): void => {
     if (++stats.elements > lim.maxElements) throw new Abort(`elements: more than ${lim.maxElements}, counting <use> expansion`);
     if (depth > lim.maxDepth) throw new Abort(`depth: nesting deeper than ${lim.maxDepth}, counting <use> expansion`);
     stats.depth = Math.max(stats.depth, depth);
-    const { at, tag, m: own, shape } = info.get(el)!;
+    const { at, tag, m: own, shape, bytes: size } = info.get(el)!;
+    if ((bytes += size) > lim.maxExpandedBytes) throw new Abort(`size: more than ${lim.maxExpandedBytes} attribute bytes, counting <use> expansion`);
     const m = own ? mulMatrix(parent, own) : parent;
     if (m !== parent) checkMatrix(m, at, lim, err);
     if (shape) {
@@ -173,6 +231,7 @@ function checkCss(s: string, where: string, lim: SvgVetLimits, err: Err, numbers
   if (s.includes("\\")) err(`css: ${where} contains a backslash escape`);
   const banned = CSS_BANNED.exec(s);
   if (banned) err(`external: ${where} uses CSS ${banned[0]}`);
+  if (/\)\s*url\(/i.test(s)) err(`css: ${where} chains url() fallbacks`);
   for (const m of s.matchAll(URL_START)) {
     LOCAL_URL.lastIndex = m.index;
     if (!LOCAL_URL.test(s)) err(`external: ${where} ${s.slice(m.index, m.index + 60)} is not url(#fragment)`);

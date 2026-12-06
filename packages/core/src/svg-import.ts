@@ -386,7 +386,7 @@ interface Compound {
   classes: string[];
 }
 
-interface CssRule {
+export interface CssRule {
   parts: Compound[];
   combs: string[]; // combs[i] joins parts[i] and parts[i + 1]: " " or ">"
   spec: number;
@@ -437,7 +437,7 @@ function parseSelector(s: string): Omit<CssRule, "order" | "decls"> | null {
   return parts.length ? { parts, combs, spec } : null;
 }
 
-function parseCss(css: string, rules: CssRule[], warn: (m: string) => void): void {
+export function parseCss(css: string, rules: CssRule[], warn: (m: string) => void): void {
   css = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const n = css.length;
   let i = 0;
@@ -483,13 +483,31 @@ function matchCompound(c: Compound, el: XmlEl): boolean {
   return true;
 }
 
-function matchFrom(r: CssRule, idx: number, el: XmlEl): boolean {
-  if (!matchCompound(r.parts[idx], el)) return false;
-  if (idx === 0) return true;
-  let p = el.parent;
-  if (r.combs[idx - 1] === ">") return !!p && p.tag !== "#document" && matchFrom(r, idx - 1, p);
-  for (; p && p.tag !== "#document"; p = p.parent) if (matchFrom(r, idx - 1, p)) return true;
-  return false;
+/** Memoised, so descendant selectors cost O(parts x depth) instead of backtracking exponentially. */
+function ruleMatches(r: CssRule, el: XmlEl): boolean {
+  if (r.parts.length === 1) return matchCompound(r.parts[0], el);
+  const self = r.parts.map(() => new Map<XmlEl, boolean>());
+  const up = r.parts.map(() => new Map<XmlEl, boolean>());
+  const isEl = (p: XmlEl | null): p is XmlEl => !!p && p.tag !== "#document";
+  const at = (i: number, e: XmlEl): boolean => {
+    let v = self[i].get(e);
+    if (v === undefined) {
+      const p = e.parent;
+      v = matchCompound(r.parts[i], e) && (i === 0 || (isEl(p) && (r.combs[i - 1] === ">" ? at(i - 1, p) : within(i - 1, p))));
+      self[i].set(e, v);
+    }
+    return v;
+  };
+  const within = (i: number, e: XmlEl): boolean => {
+    let v = up[i].get(e);
+    if (v === undefined) {
+      const p = e.parent;
+      v = at(i, e) || (isEl(p) && within(i, p));
+      up[i].set(e, v);
+    }
+    return v;
+  };
+  return at(r.parts.length - 1, el);
 }
 
 // ---------------------------------------------------------------- geometry
@@ -935,6 +953,7 @@ interface State {
   vw: number;
   vh: number;
   useStack: Set<XmlEl>;
+  declared: Map<XmlEl, Record<string, string>>;
 }
 
 const diag = (st: State) => Math.sqrt((st.vw * st.vw + st.vh * st.vh) / 2);
@@ -942,13 +961,16 @@ const NONE: Paint = { type: "none" };
 
 /** Specified properties: presentation attributes < stylesheet rules (by specificity, then order) < style="". */
 function declared(st: State, el: XmlEl): Record<string, string> {
+  const known = st.declared.get(el);
+  if (known) return known;
   const out: Record<string, string> = {};
   for (const p of PRESENTATION) {
     const v = el.attrs[p];
     if (v !== undefined) out[p] = v.trim();
   }
-  for (const r of st.rules) if (matchFrom(r, r.parts.length - 1, el)) Object.assign(out, r.decls);
+  for (const r of st.rules) if (ruleMatches(r, el)) Object.assign(out, r.decls);
   if (el.attrs.style) Object.assign(out, parseDecls(el.attrs.style));
+  st.declared.set(el, out);
   return out;
 }
 
@@ -1131,7 +1153,7 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
 
 /** `tag` is passed separately so callers can match more loosely than the importer does. */
 export function elementContours(el: XmlEl, tag: string, vw: number, vh: number, warn: (m: string) => void): SvgContour[] {
-  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set() }, el, tag);
+  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set(), declared: new Map() }, el, tag);
 }
 
 function pathNode(st: State, name: string, opacity: number, style: Style, local: SvgContour[], m: Matrix): SvgNode | null {
@@ -1272,7 +1294,7 @@ export function parseSvg(svg: string): SvgImport {
 
   const { width, height, viewBox } = rootViewport(r, warn);
 
-  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set() };
+  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set(), declared: new Map() };
   const d = declared(st, r);
   let nodes: SvgNode[] = [];
   if (d.display !== "none") {

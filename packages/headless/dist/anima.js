@@ -29841,13 +29841,30 @@ function matchCompound(c, el) {
   }
   return true;
 }
-function matchFrom(r, idx, el) {
-  if (!matchCompound(r.parts[idx], el)) return false;
-  if (idx === 0) return true;
-  let p = el.parent;
-  if (r.combs[idx - 1] === ">") return !!p && p.tag !== "#document" && matchFrom(r, idx - 1, p);
-  for (; p && p.tag !== "#document"; p = p.parent) if (matchFrom(r, idx - 1, p)) return true;
-  return false;
+function ruleMatches(r, el) {
+  if (r.parts.length === 1) return matchCompound(r.parts[0], el);
+  const self = r.parts.map(() => /* @__PURE__ */ new Map());
+  const up = r.parts.map(() => /* @__PURE__ */ new Map());
+  const isEl = (p) => !!p && p.tag !== "#document";
+  const at = (i, e) => {
+    let v = self[i].get(e);
+    if (v === void 0) {
+      const p = e.parent;
+      v = matchCompound(r.parts[i], e) && (i === 0 || isEl(p) && (r.combs[i - 1] === ">" ? at(i - 1, p) : within(i - 1, p)));
+      self[i].set(e, v);
+    }
+    return v;
+  };
+  const within = (i, e) => {
+    let v = up[i].get(e);
+    if (v === void 0) {
+      const p = e.parent;
+      v = at(i, e) || isEl(p) && within(i, p);
+      up[i].set(e, v);
+    }
+    return v;
+  };
+  return at(r.parts.length - 1, el);
 }
 var KAPPA2 = 0.5522847498;
 var pt2 = (x, y) => ({ x, y, inX: 0, inY: 0, outX: 0, outY: 0 });
@@ -30240,13 +30257,16 @@ var PRESENTATION = [
 var diag = (st) => Math.sqrt((st.vw * st.vw + st.vh * st.vh) / 2);
 var NONE2 = { type: "none" };
 function declared(st, el) {
+  const known = st.declared.get(el);
+  if (known) return known;
   const out = {};
   for (const p of PRESENTATION) {
     const v = el.attrs[p];
     if (v !== void 0) out[p] = v.trim();
   }
-  for (const r of st.rules) if (matchFrom(r, r.parts.length - 1, el)) Object.assign(out, r.decls);
+  for (const r of st.rules) if (ruleMatches(r, el)) Object.assign(out, r.decls);
   if (el.attrs.style) Object.assign(out, parseDecls(el.attrs.style));
+  st.declared.set(el, out);
   return out;
 }
 function computeStyle(st, parent, d) {
@@ -30563,7 +30583,7 @@ function parseSvg(svg) {
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
   const { width, height, viewBox } = rootViewport(r, warn);
-  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set() };
+  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map() };
   const d = declared(st, r);
   let nodes = [];
   if (d.display !== "none") {
@@ -30969,7 +30989,10 @@ var SVG_VET_LIMITS = {
   maxPoints: 2e5,
   maxAbsCoord: 1e6,
   maxScale: 1e6,
-  minDash: 0.01
+  minDash: 0.01,
+  maxCssSelectors: 1e3,
+  maxGradientStops: 64,
+  maxExpandedBytes: 16 * 1024 * 1024
 };
 
 // ../core/src/statemachine.ts

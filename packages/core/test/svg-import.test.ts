@@ -288,6 +288,13 @@ describe("svg import: styling", () => {
     expect(p.stroke).toEqual({ paint: { type: "solid", color: "#ff0000" }, width: 2, join: "round", cap: "square" });
   });
 
+  it("matches long descendant selectors without exponential backtracking", () => {
+    const nest = (inner: string) => `${"<g>".repeat(30)}${inner}${"</g>".repeat(30)}`;
+    const css = (first: string) => `<style>${first} ${"g ".repeat(16)}rect { fill: blue }</style>`;
+    expect(firstPath(svg(css("x") + nest('<rect width="1" height="1"/>'))).fill).toEqual({ type: "solid", color: "#000000" });
+    expect(firstPath(svg(css("g") + nest('<rect width="1" height="1"/>'))).fill).toEqual({ type: "solid", color: "#0000ff" });
+  });
+
   it("orders presentation attribute < stylesheet < style attribute", () => {
     const p = firstPath(svg('<style>path { fill: blue }</style><path fill="red" style="stroke: #123; stroke-width: 4px" d="M0 0 L1 1"/>'));
     expect(p.fill).toEqual({ type: "solid", color: "#0000ff" });

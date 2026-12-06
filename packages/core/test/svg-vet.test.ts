@@ -57,6 +57,13 @@ describe("vetSvg", () => {
     ["sheared rect", svg(`<rect x="600000" y="600000" width="600000" height="300000" transform="matrix(2 0 -2 1 0 0)"/>`), {}, "number: <rect> (element 2) reaches a point outside"],
     ["ellipse with one radius", svg(`<ellipse ry="1000" transform="scale(10000 1)"/>`), {}, "number: <ellipse> (element 2) reaches a point outside"],
     ["percentages per axis", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 10"><line x1="100%" y1="100%" x2="50%" y2="50%" transform="matrix(20000 0 -20000 1 0 0)"/></svg>`, {}, "number: <line> (element 2) reaches a point outside"],
+    ["imported stroke width through a transform", svg(`<g transform="scale(1000)"><path d="M0 0 L1 1" stroke="black" stroke-width="10000"/></g>`), {}, 'number: imported "path"'],
+    ["viewport scale", `<svg xmlns="http://www.w3.org/2000/svg" width="1000000" height="1000000" viewBox="0 0 0.000001 0.000001"><rect width="1" height="1"/></svg>`, {}, 'number: imported "rect"'],
+    ["chained url() fallbacks", svg(`<rect fill="${"url(#x) ".repeat(3)}" width="1" height="1"/>`), {}, "css: <rect> (element 2) fill chains url() fallbacks"],
+    ["too many CSS selectors", svg(`<style>a b{fill:red} c{fill:red}</style>`), { maxCssSelectors: 2 }, "css: 3 compound selectors exceed 2"],
+    ["nested CSS blocks", svg(`<style>@media a{@media b{rect{fill:red}}}</style>`), {}, "css: <style> (element 2) nests blocks more than 2 deep"],
+    ["too many gradient stops", svg(`<linearGradient id="g"><stop/><stop/></linearGradient>`), { maxGradientStops: 1 }, 'elements: <linearGradient id="g"> has more than 1 stops'],
+    ["expanded attribute bytes", svg(`<path id="p" d="M0 0 L1 1"/><use href="#p"/><use href="#p"/>`), { maxExpandedBytes: 130 }, "size: more than 130 attribute bytes"],
     ["accumulated relative coords", svg(`<path d="M0 0${" l1000 0".repeat(1001)}"/>`), {}, "number: <path> (element 2) reaches a point outside"],
   ])("rejects %s", (_name, src, limits, error) => {
     const r = vetSvg(src, limits);
