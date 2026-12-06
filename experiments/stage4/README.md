@@ -141,3 +141,96 @@ brackets: background (1), tail (1), far-legs (2), body (1), ears (3), head (1), 
 
 Per the [runtime gate](PLAN.md#runtime-gate), product integration of Unlimited-SVG needs an owner decision: the
 working runtime is not Ollama, and the Ollama runtime does not reproduce the model's preprocessing.
+
+## Semantic recognition
+
+Second slice of the [plan](PLAN.md#second-slice-semantic-recognition), on the three cat documents: A, the vtracer
+import; B, the Unlimited-SVG Transformers import; C, [`fixtures/cat.anima`](fixtures/cat.anima) as drawn in the
+editor (recognized in place, never rasterized and retraced).
+
+```sh
+npx tsx experiments/stage4/recognize.ts --doc out/<run>/imported.anima --reference experiments/stage4/fixtures/cat.png
+npx tsx experiments/stage4/recognize.ts --doc experiments/stage4/fixtures/cat.anima --model qwen3.8:27b --think --num-ctx 24576 --num-predict 16384
+npx tsx experiments/stage4/recognize.ts --doc <doc> --mapping out/<run>/raw.txt   # replay a saved reply, no model
+```
+
+Defaults: `gemma4:31b-it-q4_K_M`, temperature 0, seed 42, `num_ctx` 16384, `num_predict` 4096, no thinking, Ollama
+at `127.0.0.1:11434` only.
+
+- **Sheet** ([`sheet.ts`](sheet.ts)): every shape node gets a label, its draw order from 1. The numbered image
+  repaints each node in its own flat colour at document scale with a 100-unit grid and puts the label where the
+  node's visible area is thickest (a leader line for small or covered nodes). Metadata per node: label, name, type,
+  parent, draw order, world bounds, fill, stroke, contour count and visible pixels; existing groups by label. The
+  request is one `/api/chat` call with the reference (A, B), the normal render and the numbered image, and an
+  Ollama `format` schema.
+- **Mapping, not plan**: the model returns parts (name, member labels, parent part, pivot in document coordinates,
+  note) and flags (`fused`, `missing`, `occluded`, `split`, `other`). [`regroup.ts`](regroup.ts) turns that into a
+  typed plan of `node.update`, `node.group`, `node.reparent` and `node.setPivot` only. The model's job stays at
+  what it can see; the code does what it would get wrong: local pivot coordinates, reusing an imported group that
+  already holds exactly a part's nodes (rename, or reparent child parts into it), refs to new groups.
+- **Checks**: unknown or repeated labels and names, and parent cycles, drop the part. Each part is tried on a
+  scratch copy and rejected if two overlapping nodes would swap front and back, or the render changes; its members
+  go to its parent part. A pivot farther outside the part's bounds than the scene-check margin of `packages/agent`
+  is dropped. The plan is then applied once through `applyPlan` (one undo step, verified rollback) whose accept
+  hook rechecks stacking, every leaf's world matrix, the render (no pixel off by more than 8) and that no other node,
+  property or track changed. Each run also applies a plan grouping the first and last node and expects a
+  rejection that leaves document and history unchanged.
+- **Stacking is checked on overlapping pairs only**: vtracer's stacked order puts disjoint fills between a part's
+  members (the head fill below the legs), so a strict draw-order rule would reject every head in A with no visible
+  change.
+- **Smoke test** ([`smoke.ts`](smoke.ts)): the same request for every case: the part named `tail` rotates 0, 25, 0,
+  -25, 0 degrees over 2 s, then `head` lifts 40 units and settles; a 9-frame contact sheet; changed pixels outside
+  the moving part's swept bounds; `recognized.anima` and `animated.anima` saved and reloaded.
+
+Output per run: `before.png`, `numbered.png`, `nodes.json`, `system-prompt.txt`, `user-prompt.txt`, `raw.txt`,
+`mapping.json`, `plan.json`, `validation.json` (rejections, flags, checks, drill), `after.png`,
+`recognized.anima`, `animated.anima`, `contact.png`, `metrics.json` (model digest, settings, prompt sizes,
+timings, tokens, thinking).
+
+### Results
+
+Measured 2026-12-06, same machine, Ollama 0.40.10: gemma4 `17ba34c06c80`, qwen3.8 `aaee06c39dcf`. Latency is the
+warm request; the first request loads the model (gemma4 47.1 s, qwen3.8 38.4 s from the page cache). Prompts are
+2.6 to 3.2 k characters of metadata plus two or three 1024 or 1200 px images (2.6 k prompt tokens for gemma4,
+3.7 to 4.0 k for qwen3.8). Correct parts are judged against head, ears, eye, nose and whiskers, torso, tail, near
+legs, far legs.
+
+| Case | Model | Latency | Parts | Correct parts | Pivots | Validation | Animate smoke |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A vtracer | gemma4 | 12.0 s | 11 of 12 | 7/8 proposed; the fused outline mapped as `whiskers` in the head | joints, one ear pivot dropped | head rejected (it would lift the outline over body and legs), applied, 0 px | tail fill swings, its outline stays; no head part |
+| A vtracer | qwen3.8 think | 45.5 s | 11 | 7/8; outline put in `body`, whiskers have no node | joints | applied, 0 px | tail and head fills move, outlines stay behind |
+| A vtracer | qwen3.8 | 9.7 s | 1 | 0/8: everything in `cat` | n/a | applied, 0 px | no tail or head |
+| B Unlimited-SVG | gemma4 | 9.3 s | 12 | 8/8 | tail, legs, head at joints; both ear pivots inside the head, dropped | applied, 0 px | clean, 0 px outside |
+| B Unlimited-SVG | qwen3.8 think | 35.5 s | 9 | 8/8, legs as near and far pairs | joints; ears at the pair's centre | applied, 0 px | clean, 0 px outside |
+| B Unlimited-SVG | qwen3.8 | 43.8 s (38.4 load) | 1 | 0/8 | n/a | applied, 0 px | no tail or head |
+| C editor | gemma4 | 8.9 s | 12 | 8/8 | tail, head at joints; legs, eye, nose at their bounds' top-left corner | applied, 0 px | clean, 0 px outside |
+| C editor | qwen3.8 think | 44.4 s | 13 | 8/8, inner ear a child of the near ear | joints: leg tops, ear bases; inner-ear pivot dropped | applied, 0 px | clean, 0 px outside |
+| C editor | qwen3.8 | 5.2 s | 1 | 0/8 | n/a | applied, 0 px | no tail or head |
+
+In every run the drill was rejected with document and history unchanged, the applied plan was one undo step that
+undo and redo restore exactly, and both saved documents reloaded identical in document and every sampled render.
+
+![left: numbered sheet of C; right: qwen3.8 think, tail wag frames 0 to 1.88 s](recognize-cat.jpg)
+
+- **Fused outlines (A) are flagged, not fixed.** vtracer draws every outline as one silhouette path under the
+  fills. gemma4 and qwen3.8 with thinking both flag it `fused`; grouping cannot split it, so the moved tail and head
+  fills leave a dark tail and a dark rim behind. The whiskers exist only inside that path, so no part can hold them;
+  no model flagged them `missing`. The pixel measure cannot see this: the stranded outline lies inside the swept
+  region, so it reads 0 px outside; only the contact sheet shows it.
+- **gemma4's A mapping put the silhouette in the head** as `whiskers`, so the head group would raise the outline
+  above body and legs; the stacking check rejected the head and its features fell back to `body`. Rejection is per
+  part, so the tail, legs, ears, eye and nose still applied, and the silhouette node is now named `whiskers`.
+- **qwen3.8 needs thinking.** Without it, the same prompt returns one part holding every node in all three cases.
+  With it, the mappings are the most complete and its pivots the best placed, at about four times gemma4's
+  latency (2.3 to 3.5 k output tokens, mostly thinking).
+- **Pivots**: gemma4 often copies a bounds corner for small parts; ear pivots placed in the head fail the
+  near-bounds rule and are dropped, which leaves the default pivot rather than a wrong one.
+- **Names** are free text: `leg_back_far`, `far-legs`, `back_leg_left` (qwen3.8 on C, for the far hind leg). The
+  smoke test finds parts by `tail` and `head` in the name; a consumer needing stable roles would need a fixed
+  vocabulary in the schema.
+- **Imported groups are reused, and some are emptied.** On B the parts mostly matched the importer's groups, which
+  were kept or renamed, and child parts were reparented into the existing `head` group. Where the model split or
+  regrouped an imported group (gemma4 made each leg and ear its own part; both models split `mouth` into nose and
+  whiskers), the old group is left empty (`emptiedGroups` in `validation.json`: four for gemma4, one for qwen3.8):
+  `node.delete` is outside the allowed commands.
+- Replaying each saved reply with `--mapping` gives the same plan.
