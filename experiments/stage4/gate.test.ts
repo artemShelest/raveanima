@@ -21,8 +21,9 @@ function scene(): { ed: Editor; ids: Record<"a" | "b" | "c" | "d" | "g", string>
 describe("applyRecognition", () => {
   it.each<[string, (ids: Record<string, string>) => ReturnType<typeof step>[], RegExp]>([
     ["a restack of overlapping nodes", (i) => [step("node.group", { ids: [i.a!, i.d!] })], /restacks overlapping nodes/],
+    ["lifting a shape over an animated one it clears at rest", (i) => [step("node.group", { ids: [i.b!, i.d!] })], /restacks overlapping nodes/],
     ["a moved world transform", (i) => [step("node.update", { id: i.a!, props: { transform: { x: 45 } } })], /world transform changed/],
-    ["a move out of an animated group", (i) => [step("node.reparent", { id: i.c!, parent: null })], /is animated/],
+    ["a move out of an animated group", (i) => [step("node.reparent", { id: i.c!, parent: null, index: 2 })], /is animated/],
     ["deleting a group that still holds a shape", (i) => [step("node.delete", { ids: [i.g!] })], /shapes deleted/],
     ["an unsafe name", (i) => [step("node.update", { id: i.a!, props: { name: "constructor" } })], /not allowed/],
   ])("rejects %s and leaves document and history unchanged", (_, plan, reason) => {
