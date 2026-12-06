@@ -15,6 +15,8 @@ export interface SvgVetLimits {
   maxTransformOps: number;
   maxSimpleSelectors: number;
   maxDigitRun: number;
+  /** Except `d`, `points` and `style`, which the importer charges by length. */
+  maxAttrLength: number;
   /** Steps `parseSvg` may spend (selector matching, style and paint resolution, contour points). */
   maxImportWork: number;
   /** Attribute and text bytes summed over every element visit, counting `<use>` expansion. */
@@ -35,6 +37,7 @@ export const SVG_VET_LIMITS: SvgVetLimits = {
   maxTransformOps: 64,
   maxSimpleSelectors: 32,
   maxDigitRun: 64,
+  maxAttrLength: 4096,
   maxImportWork: 2_000_000,
   maxExpandedBytes: 16 * 1024 * 1024,
 };
@@ -63,6 +66,7 @@ const ACTIVE = new Set(["script", "foreignobject", "iframe", "embed", "object", 
 const RASTER = new Set(["image", "feimage"]);
 const UNSUPPORTED = new Set(["pattern", "marker"]);
 const NO_NUMBERS = new Set(["id", "class"]);
+const LONG_ATTRS = new Set(["d", "points", "style"]);
 const SHAPES = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
 const NUM_G = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g;
 const URL_START = /url\(/gi;
@@ -148,7 +152,10 @@ function vetTree(src: string, lim: SvgVetLimits, stats: SvgVetStats, err: Err, e
       parseCss(el.text, cssRules, (m) => m === CSS_TOO_DEEP && err(`css: ${at}: ${m}`));
     }
     if (/gradient$/.test(tag) && el.children.filter((c) => lowerLocal(c.tag) === "stop").length > lim.maxGradientStops) err(`elements: ${at} has more than ${lim.maxGradientStops} stops`);
-    for (const [name, value] of Object.entries(el.attrs)) checkAttr(name, value, at, lim, err);
+    for (const [name, value] of Object.entries(el.attrs)) {
+      if (value.length > lim.maxAttrLength && !LONG_ATTRS.has(lowerLocal(name))) err(`size: ${at} ${name} is longer than ${lim.maxAttrLength} characters`);
+      checkAttr(name, value, at, lim, err);
+    }
     let m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
     if (tag === "use") m = mulMatrix(m ?? IDENTITY, [1, 0, 0, 1, parseLength(el.attrs.x, vw) ?? 0, parseLength(el.attrs.y, vh) ?? 0]);
     const bytes = Object.entries(el.attrs).reduce((n, [k, v]) => n + k.length + v.length, el.text.length);

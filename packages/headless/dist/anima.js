@@ -12283,8 +12283,8 @@ function handleArrayResult(result, final, index) {
 }
 var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
   $ZodType.init(inst, def);
-  const memo2 = globalConfig.memoizer;
-  memo2?.attach(inst);
+  const memo3 = globalConfig.memoizer;
+  memo3?.attach(inst);
   inst._zod.parse = (payload, ctx) => {
     const input2 = payload.value;
     if (!Array.isArray(input2)) {
@@ -12296,7 +12296,7 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
       });
       return payload;
     }
-    payload.value = memo2 ? memo2.alloc(inst, payload, Array(input2.length), ctx) : Array(input2.length);
+    payload.value = memo3 ? memo3.alloc(inst, payload, Array(input2.length), ctx) : Array(input2.length);
     const proms = [];
     const abortEarly = ctx?.abortEarly;
     for (let i = 0; i < input2.length; i++) {
@@ -12456,8 +12456,8 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
   const isObject2 = isObject;
   const catchall = def.catchall;
   let value;
-  const memo2 = globalConfig.memoizer;
-  memo2?.attach(inst);
+  const memo3 = globalConfig.memoizer;
+  memo3?.attach(inst);
   inst._zod.parse = (payload, ctx) => {
     value ?? (value = _normalized.value);
     const input2 = payload.value;
@@ -12470,7 +12470,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
       });
       return payload;
     }
-    payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
+    payload.value = memo3 ? memo3.alloc(inst, payload, {}, ctx) : {};
     const proms = [];
     const shape3 = value.shape;
     const abortEarly = ctx?.abortEarly;
@@ -12503,11 +12503,11 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
   $ZodObject.init(inst, def);
   const superParse = inst._zod.parse;
   const _normalized = cached(() => normalizeDef(def));
-  const memo2 = globalConfig.memoizer;
+  const memo3 = globalConfig.memoizer;
   const generateFastpass = (shape3) => {
     const normalized = _normalized.value;
     const syms = normalized.symbolKeys;
-    const doc = new Doc(["payload", "ctx"], { shape: shape3, inst, memo: memo2, syms });
+    const doc = new Doc(["payload", "ctx"], { shape: shape3, inst, memo: memo3, syms });
     const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
     const prefixStr = (id, k) => `
           let ${id}_ab = false;
@@ -12527,7 +12527,7 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     for (const key of normalized.allKeys) {
       ids[key] = `key_${counter++}`;
     }
-    doc.write(memo2 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
+    doc.write(memo3 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
     for (const key of normalized.allKeys) {
       if (key === "__proto__")
         continue;
@@ -12961,8 +12961,8 @@ function handleIntersectionResults(result, left, right) {
 var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
   $ZodType.init(inst, def);
   const items = def.items;
-  const memo2 = globalConfig.memoizer;
-  memo2?.attach(inst);
+  const memo3 = globalConfig.memoizer;
+  memo3?.attach(inst);
   inst._zod.parse = (payload, ctx) => {
     const input2 = payload.value;
     if (!Array.isArray(input2)) {
@@ -12974,7 +12974,7 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
       });
       return payload;
     }
-    payload.value = memo2 ? memo2.alloc(inst, payload, [], ctx) : [];
+    payload.value = memo3 ? memo3.alloc(inst, payload, [], ctx) : [];
     const proms = [];
     const optinStart = getTupleOptStart(items, "optin");
     const optoutStart = getTupleOptStart(items, "optout");
@@ -13083,8 +13083,8 @@ function handleTupleResults(itemResults, final, items, input2, optoutStart) {
 }
 var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
   $ZodType.init(inst, def);
-  const memo2 = globalConfig.memoizer;
-  memo2?.attach(inst);
+  const memo3 = globalConfig.memoizer;
+  memo3?.attach(inst);
   inst._zod.parse = (payload, ctx) => {
     const input2 = payload.value;
     if (!isPlainObject(input2)) {
@@ -13099,7 +13099,7 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
     const proms = [];
     const values = def.keyType._zod.values;
     if (values && !def.partial) {
-      payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
+      payload.value = memo3 ? memo3.alloc(inst, payload, {}, ctx) : {};
       const recordKeys = /* @__PURE__ */ new Set();
       for (const key of values) {
         if (typeof key === "string" || typeof key === "number" || typeof key === "symbol") {
@@ -13163,7 +13163,7 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
         });
       }
     } else {
-      payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
+      payload.value = memo3 ? memo3.alloc(inst, payload, {}, ctx) : {};
       let unrecognized;
       for (const key of Reflect.ownKeys(input2)) {
         if (key === "__proto__")
@@ -13238,8 +13238,8 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
 });
 var $ZodMap = /* @__PURE__ */ $constructor("$ZodMap", (inst, def) => {
   $ZodType.init(inst, def);
-  const memo2 = globalConfig.memoizer;
-  memo2?.attach(inst);
+  const memo3 = globalConfig.memoizer;
+  memo3?.attach(inst);
   inst._zod.parse = (payload, ctx) => {
     const input2 = payload.value;
     if (!(input2 instanceof Map)) {
@@ -13252,7 +13252,7 @@ var $ZodMap = /* @__PURE__ */ $constructor("$ZodMap", (inst, def) => {
       return payload;
     }
     const proms = [];
-    payload.value = memo2 ? memo2.alloc(inst, payload, /* @__PURE__ */ new Map(), ctx) : /* @__PURE__ */ new Map();
+    payload.value = memo3 ? memo3.alloc(inst, payload, /* @__PURE__ */ new Map(), ctx) : /* @__PURE__ */ new Map();
     const abortEarly = ctx?.abortEarly;
     let seen = payload.issues.length;
     for (const [key, value] of input2) {
@@ -13309,8 +13309,8 @@ function handleMapResult(keyResult, valueResult, final, key, input2, inst, ctx) 
 }
 var $ZodSet = /* @__PURE__ */ $constructor("$ZodSet", (inst, def) => {
   $ZodType.init(inst, def);
-  const memo2 = globalConfig.memoizer;
-  memo2?.attach(inst);
+  const memo3 = globalConfig.memoizer;
+  memo3?.attach(inst);
   inst._zod.parse = (payload, ctx) => {
     const input2 = payload.value;
     if (!(input2 instanceof Set)) {
@@ -13323,7 +13323,7 @@ var $ZodSet = /* @__PURE__ */ $constructor("$ZodSet", (inst, def) => {
       return payload;
     }
     const proms = [];
-    payload.value = memo2 ? memo2.alloc(inst, payload, /* @__PURE__ */ new Set(), ctx) : /* @__PURE__ */ new Set();
+    payload.value = memo3 ? memo3.alloc(inst, payload, /* @__PURE__ */ new Set(), ctx) : /* @__PURE__ */ new Set();
     const abortEarly = ctx?.abortEarly;
     let seen = payload.issues.length;
     for (const item of input2) {
@@ -29631,20 +29631,22 @@ function parseNumbers(s) {
   return (s.match(NUM_G) ?? []).map(Number);
 }
 var UNITS = { "": 1, px: 1, pt: 4 / 3, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, em: 16, ex: 8 };
-function parseLength(s, ref) {
-  if (s == null) return null;
+function lengthOf(s) {
   const m = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:(px|pt|pc|mm|cm|in|em|ex|%)\s*)?$/i.exec(s);
   if (!m) return null;
-  const v = parseFloat(m[1]);
   const u = (m[2] ?? "").toLowerCase();
-  return u === "%" ? v / 100 * ref : v * UNITS[u];
+  return u === "%" ? { v: parseFloat(m[1]) / 100, pct: true } : { v: parseFloat(m[1]) * UNITS[u], pct: false };
+}
+var resolveLength = (l, ref) => l ? l.pct ? l.v * ref : l.v : null;
+function parseLength(s, ref) {
+  return s == null ? null : resolveLength(lengthOf(s), ref);
+}
+function opacityOf(s) {
+  const m = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:(%)\s*)?$/.exec(s);
+  return m ? Math.min(1, Math.max(0, parseFloat(m[1]) / (m[2] ? 100 : 1))) : null;
 }
 function parseOpacity(s, def) {
-  if (s == null) return def;
-  const m = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:(%)\s*)?$/.exec(s);
-  if (!m) return def;
-  const v = parseFloat(m[1]) / (m[2] ? 100 : 1);
-  return Math.min(1, Math.max(0, v));
+  return (s == null ? null : opacityOf(s)) ?? def;
 }
 var IDENTITY2 = [1, 0, 0, 1, 0, 0];
 function mul(m, n) {
@@ -30278,12 +30280,27 @@ var PRESENTATION = [
   "stop-opacity"
 ];
 var READ_PROPS = new Set(PRESENTATION);
+var valueCaches = () => ({ colors: /* @__PURE__ */ new Map(), lengths: /* @__PURE__ */ new Map(), opacities: /* @__PURE__ */ new Map(), transforms: /* @__PURE__ */ new Map(), paints: /* @__PURE__ */ new Map() });
 var SvgWorkLimitError = class extends Error {
 };
 function spend(st, steps) {
   if ((st.work.used += steps) > st.work.max) throw new SvgWorkLimitError(`SVG import exceeded ${st.work.max} work steps`);
 }
 var spendText = (st, text2) => spend(st, 1 + (text2.length >> 4));
+function memo2(st, cache, raw, parse3) {
+  if (cache.has(raw)) {
+    spend(st, 1);
+    return cache.get(raw);
+  }
+  spendText(st, raw);
+  const v = parse3(raw);
+  cache.set(raw, v);
+  return v;
+}
+var lengthIn = (st, s, ref) => s == null ? null : resolveLength(memo2(st, st.values.lengths, s, lengthOf), ref);
+var opacityIn = (st, s, def) => (s == null ? null : memo2(st, st.values.opacities, s, opacityOf)) ?? def;
+var colorIn = (st, s) => memo2(st, st.values.colors, s, parseColor2);
+var transformIn = (st, s) => memo2(st, st.values.transforms, s, (t) => parseTransform(t, st.warn));
 var diag = (st) => Math.sqrt((st.vw * st.vw + st.vh * st.vh) / 2);
 var NONE2 = { type: "none" };
 function declared(st, el) {
@@ -30318,15 +30335,15 @@ function computeStyle(st, parent, d) {
   if (v = get("fill")) s.fill = v;
   if (v = get("stroke")) s.stroke = v;
   if (v = get("stroke-width")) {
-    const w = parseLength(v, diag(st));
+    const w = lengthIn(st, v, diag(st));
     if (w !== null && w >= 0) s.strokeWidth = w;
     else st.warn(`Invalid stroke-width "${v}" ignored`);
   }
   if (v = get("stroke-linejoin")) s.join = v === "round" ? "round" : v === "bevel" ? "bevel" : "miter";
   if (v = get("stroke-linecap")) s.cap = v === "round" ? "round" : v === "square" ? "square" : "butt";
   if (v = get("fill-rule")) s.fillRule = v === "evenodd" ? "evenodd" : "nonzero";
-  if (v = get("fill-opacity")) s.fillOpacity = parseOpacity(v, s.fillOpacity);
-  if (v = get("stroke-opacity")) s.strokeOpacity = parseOpacity(v, s.strokeOpacity);
+  if (v = get("fill-opacity")) s.fillOpacity = opacityIn(st, v, s.fillOpacity);
+  if (v = get("stroke-opacity")) s.strokeOpacity = opacityIn(st, v, s.strokeOpacity);
   if (v = get("visibility")) s.hidden = v === "hidden" || v === "collapse";
   return s;
 }
@@ -30336,17 +30353,17 @@ function parseStops(st, el) {
   for (const s of el.children) {
     if (localName(s.tag) !== "stop") continue;
     const d = declared(st, s);
-    const off = Math.max(last, parseOpacity(s.attrs.offset ?? "0", 0));
+    const off = Math.max(last, opacityIn(st, s.attrs.offset ?? "0", 0));
     last = off;
     let cs = d["stop-color"];
     if (!cs || cs === "inherit") cs = "black";
     if (cs.toLowerCase() === "currentcolor") cs = d.color ?? "black";
-    let c = parseColor2(cs);
+    let c = colorIn(st, cs);
     if (!c) {
       st.warn(`Invalid stop-color "${cs}"; using black`);
       c = [0, 0, 0, 1];
     }
-    out.push({ offset: off, rgba: c, alpha: parseOpacity(d["stop-opacity"], 1) });
+    out.push({ offset: off, rgba: c, alpha: opacityIn(st, d["stop-opacity"], 1) });
   }
   return out;
 }
@@ -30370,7 +30387,7 @@ function gradientDef(st, el) {
   const gt = attr("gradientTransform");
   const coord = (k, def2, ref) => {
     const r = userSpace ? ref : 1;
-    return parseLength(attr(k, true), r) ?? parseLength(def2, r);
+    return lengthIn(st, attr(k, true), r) ?? lengthIn(st, def2, r);
   };
   let coords;
   if (kind === "linearGradient") coords = [coord("x1", "0%", st.vw), coord("y1", "0%", st.vh), coord("x2", "100%", st.vw), coord("y2", "0%", st.vh)];
@@ -30380,7 +30397,7 @@ function gradientDef(st, el) {
       st.warn("Radial gradient focal point (fx/fy) is not supported and was ignored");
     }
   }
-  const def = { kind, stops: stopsEl ? parseStops(st, stopsEl) : [], userSpace, gt: gt ? parseTransform(gt, st.warn) : IDENTITY2, coords };
+  const def = { kind, stops: stopsEl ? parseStops(st, stopsEl) : [], userSpace, gt: gt ? transformIn(st, gt) : IDENTITY2, coords };
   st.gradients.set(el, def);
   return def;
 }
@@ -30407,32 +30424,40 @@ function gradientPaint(st, el, opacity, bbox, m) {
   if (Math.abs(ax - ay) > 1e-6 * Math.max(ax, ay)) st.warn("Non-uniformly scaled radial gradient approximated by a circle");
   return { type: "radial", center: apply2(M, c[0], c[1]), radius: c[2] * Math.sqrt(Math.abs(det(M))), stops };
 }
-function resolvePaint(st, raw, opacity, color, bbox, m) {
-  spendText(st, raw);
+function paintSpec(raw) {
   const s = raw.trim();
-  if (s === "none" || s === "") return NONE2;
-  const black = { type: "solid", color: hex3([0, 0, 0, 1], opacity) };
+  if (s === "none" || s === "") return { t: "none" };
+  const shown = s.slice(0, 60);
   if (/^url\(/i.test(s)) {
     const url2 = /^url\(\s*(?:['"]\s*)?#([^'")\s]+)\s*(?:['"]\s*)?\)([\s\S]*)$/i.exec(s);
-    if (!url2) {
-      st.warn(`External paint reference "${s}" is not supported; using black`);
-      return black;
-    }
-    const ref = st.ids.get(url2[1]);
-    const tag = ref ? localName(ref.tag) : "";
-    if (ref && (tag === "linearGradient" || tag === "radialGradient")) return gradientPaint(st, ref, opacity, bbox, m);
-    const fallback = url2[2].trim();
-    if (/^url\(/i.test(fallback)) {
-      st.warn(`Paint "${s.slice(0, 60)}" has more than one url(); using black`);
-      return black;
-    }
-    if (fallback) return resolvePaint(st, fallback, opacity, color, bbox, m);
-    st.warn(ref ? `Paint server <${tag}> "#${url2[1]}" is not supported; using black` : `Paint reference "#${url2[1]}" not found; using black`);
+    return url2 ? { t: "url", id: url2[1], fallback: url2[2].trim(), shown } : { t: "external", shown };
+  }
+  return s.toLowerCase() === "currentcolor" ? { t: "current", shown } : { t: "color", rgba: parseColor2(s), shown };
+}
+function resolvePaint(st, raw, opacity, color, bbox, m) {
+  const p = memo2(st, st.values.paints, raw, paintSpec);
+  if (p.t === "none") return NONE2;
+  const black = { type: "solid", color: hex3([0, 0, 0, 1], opacity) };
+  if (p.t === "external") {
+    st.warn(`External paint reference "${p.shown}" is not supported; using black`);
     return black;
   }
-  const c = parseColor2(s.toLowerCase() === "currentcolor" ? color : s);
+  if (p.t === "url") {
+    const ref = st.ids.get(p.id);
+    const tag = ref ? localName(ref.tag) : "";
+    if (ref && (tag === "linearGradient" || tag === "radialGradient")) return gradientPaint(st, ref, opacity, bbox, m);
+    if (/^url\(/i.test(p.fallback)) {
+      st.warn(`Paint "${p.shown}" has more than one url(); using black`);
+      return black;
+    }
+    if (p.fallback) return resolvePaint(st, p.fallback, opacity, color, bbox, m);
+    const id = p.id.slice(0, 60);
+    st.warn(ref ? `Paint server <${tag}> "#${id}" is not supported; using black` : `Paint reference "#${id}" not found; using black`);
+    return black;
+  }
+  const c = p.t === "current" ? colorIn(st, color) : p.rgba;
   if (!c) {
-    st.warn(`Invalid colour "${s}"; using black`);
+    st.warn(`Invalid colour "${p.shown}"; using black`);
     return black;
   }
   return { type: "solid", color: hex3(c, opacity) };
@@ -30466,7 +30491,7 @@ var NOT_RENDERED = /* @__PURE__ */ new Set([
 ]);
 function shapeContours(st, el, tag) {
   const a = el.attrs;
-  const L = (k, ref) => parseLength(a[k], ref) ?? 0;
+  const L = (k, ref) => lengthIn(st, a[k], ref) ?? 0;
   switch (tag) {
     case "path":
       spendText(st, a.d ?? "");
@@ -30475,8 +30500,8 @@ function shapeContours(st, el, tag) {
       const w = L("width", st.vw);
       const h = L("height", st.vh);
       if (w <= 0 || h <= 0) return [];
-      let rx = parseLength(a.rx, st.vw);
-      let ry = parseLength(a.ry, st.vh);
+      let rx = lengthIn(st, a.rx, st.vw);
+      let ry = lengthIn(st, a.ry, st.vh);
       if (rx === null || rx < 0) rx = ry !== null && ry >= 0 ? ry : 0;
       if (ry === null || ry < 0) ry = rx;
       return [rectContour2(L("x", st.vw), L("y", st.vh), w, h, Math.min(rx, w / 2), Math.min(ry, h / 2))];
@@ -30486,8 +30511,8 @@ function shapeContours(st, el, tag) {
       return r > 0 ? [ellipseContour(L("cx", st.vw), L("cy", st.vh), r, r)] : [];
     }
     case "ellipse": {
-      let rx = parseLength(a.rx, st.vw);
-      let ry = parseLength(a.ry, st.vh);
+      let rx = lengthIn(st, a.rx, st.vw);
+      let ry = lengthIn(st, a.ry, st.vh);
       rx ??= ry;
       ry ??= rx;
       return rx && ry && rx > 0 && ry > 0 ? [ellipseContour(L("cx", st.vw), L("cy", st.vh), rx, ry)] : [];
@@ -30539,9 +30564,8 @@ function walk(st, el, ctx, viaUse = false) {
   spendText(st, Object.values(d).join(""));
   if (d.display === "none") return null;
   const style = computeStyle(st, ctx.style, d);
-  spendText(st, el.attrs.transform ?? "");
-  let m = el.attrs.transform ? mul(ctx.m, parseTransform(el.attrs.transform, st.warn)) : ctx.m;
-  const opacity = parseOpacity(d.opacity, 1);
+  let m = el.attrs.transform ? mul(ctx.m, transformIn(st, el.attrs.transform)) : ctx.m;
+  const opacity = opacityIn(st, d.opacity, 1);
   const name = el.attrs.id || el.attrs["inkscape:label"] || tag;
   const group = (children) => children.length ? { kind: "group", name, opacity, children } : null;
   switch (tag) {
@@ -30551,10 +30575,10 @@ function walk(st, el, ctx, viaUse = false) {
     case "symbol":
       return group(walkChildren(st, el, { m, style }));
     case "svg": {
-      m = mul(m, translate(parseLength(el.attrs.x, st.vw) ?? 0, parseLength(el.attrs.y, st.vh) ?? 0));
+      m = mul(m, translate(lengthIn(st, el.attrs.x, st.vw) ?? 0, lengthIn(st, el.attrs.y, st.vh) ?? 0));
       const vb = parseViewBox(el.attrs.viewBox, st.warn);
-      const w = parseLength(el.attrs.width, st.vw);
-      const h = parseLength(el.attrs.height, st.vh);
+      const w = lengthIn(st, el.attrs.width, st.vw);
+      const h = lengthIn(st, el.attrs.height, st.vh);
       if (vb && w && h && w > 0 && h > 0) {
         const par = (el.attrs.preserveAspectRatio ?? "").trim();
         let sx = w / vb[2];
@@ -30584,7 +30608,7 @@ function walk(st, el, ctx, viaUse = false) {
         st.warn(`Circular <use> reference "${href}" ignored`);
         return null;
       }
-      m = mul(m, translate(parseLength(el.attrs.x, st.vw) ?? 0, parseLength(el.attrs.y, st.vh) ?? 0));
+      m = mul(m, translate(lengthIn(st, el.attrs.x, st.vw) ?? 0, lengthIn(st, el.attrs.y, st.vh) ?? 0));
       st.useStack.add(ref);
       const child = walk(st, ref, { m, style }, true);
       st.useStack.delete(ref);
@@ -30640,7 +30664,7 @@ function parseSvg(svg, opts = {}) {
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
   const { width, height, viewBox } = rootViewport(r, warn);
-  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map(), classes: /* @__PURE__ */ new Map(), work: { used: 0, max: opts.maxWork ?? Infinity } };
+  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map(), classes: /* @__PURE__ */ new Map(), values: valueCaches(), work: { used: 0, max: opts.maxWork ?? Infinity } };
   const d = declared(st, r);
   let nodes = [];
   if (d.display !== "none") {
@@ -31052,6 +31076,7 @@ var SVG_VET_LIMITS = {
   maxTransformOps: 64,
   maxSimpleSelectors: 32,
   maxDigitRun: 64,
+  maxAttrLength: 4096,
   maxImportWork: 2e6,
   maxExpandedBytes: 16 * 1024 * 1024
 };
