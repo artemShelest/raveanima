@@ -1,4 +1,4 @@
-import { docStyle, formatColor, isColor, parseColor, type AnimaDocument, type AnimaNode, type Color, type Paint } from "@raveanima/core";
+import { docStyle, evaluateFrame, formatColor, isColor, parseColor, toned, type AnimaDocument, type AnimaNode, type Color, type Paint } from "@raveanima/core";
 
 export const MODES = {
   strokes: { neutral: false, accent: false },
@@ -13,7 +13,7 @@ export type PaintClass = "ink" | "neutral" | "accent" | "paper" | "other";
 export const SWATCHES = { ink: ["#202020"], neutral: ["#b0b0b0", "#707070"], accent: ["#c44b35", "#913629"], paper: ["#ffffff"] } as const;
 const DEFAULT_FILL = "#ff3b2e";
 
-// Tolerant rule in OKLCH (L 0..1, C chroma, h degrees). Values: experiments/ink-style/RESULTS.md#checker.
+// Tolerant rule in OKLCH (L 0..1, C chroma, h degrees); ACCENT_HUE is the mean hue of the two accent swatches.
 const GREY_MAX_C = 0.03;
 const INK_MAX_L = 0.35;
 const INK_MAX_C = 0.04;
@@ -41,8 +41,9 @@ const rgbHex = (c: Color) => formatColor({ ...parseColor(c), a: 1 }).toLowerCase
 const within = (v: number, [lo, hi]: readonly [number, number]) => v >= lo && v <= hi;
 const hueGap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
-/** Alpha is ignored here; callers flag it separately. */
-export function classify(color: Color, rule: Rule): PaintClass {
+/** Alpha is ignored here; callers flag it separately. A string that is not a hex colour is "other". */
+export function classify(color: string, rule: Rule): PaintClass {
+  if (!isColor(color)) return "other";
   if (rule === "exact") {
     const hex = rgbHex(color);
     const hit = (Object.keys(SWATCHES) as (keyof typeof SWATCHES)[]).find((k) => (SWATCHES[k] as readonly string[]).includes(hex));
@@ -56,25 +57,30 @@ export function classify(color: Color, rule: Rule): PaintClass {
 }
 
 export function allowed(mode: Mode): Set<PaintClass> {
+  return new Set<PaintClass>(["ink", ...fillClasses(mode)]);
+}
+
+/** Strokes and text glyphs are line work: ink only. Strokes-only allows no fill at all. */
+export function fillClasses(mode: Mode): PaintClass[] {
   const m = MODES[mode];
-  return new Set<PaintClass>(["ink", ...(m.neutral ? (["neutral"] as const) : []), ...(m.accent ? (["accent"] as const) : [])]);
+  return [...(m.neutral ? (["neutral"] as const) : []), ...(m.accent ? (["accent"] as const) : [])];
 }
 
 export type IssueKind =
   | "offPalette"
+  | "wrongRole"
   | "paperFill"
   | "defaultFill"
   | "gradient"
   | "effect"
   | "alpha"
   | "raster"
-  | "fillOnOpenPath"
   | "missingStroke"
   | "noInk"
   | "noShading"
   | "noAccent"
   | "toneConflict";
-const PALETTE_KINDS: ReadonlySet<IssueKind> = new Set(["offPalette", "paperFill", "defaultFill", "gradient", "effect", "alpha", "raster"]);
+const PALETTE_KINDS: ReadonlySet<IssueKind> = new Set(["offPalette", "wrongRole", "paperFill", "defaultFill", "gradient", "effect", "alpha", "raster"]);
 
 export interface Issue {
   kind: IssueKind;
@@ -82,10 +88,12 @@ export interface Issue {
   detail: string;
 }
 
+type Role = "fill" | "stroke" | "text" | "shadow";
+
 export interface PaintUse {
   node: string;
-  where: string;
-  color: Color;
+  role: Role;
+  color: string;
   cls: PaintClass;
 }
 
@@ -94,94 +102,122 @@ export interface DocCheck {
   structurePass: boolean;
   pass: boolean;
   tone: string;
+  frames: number;
   issues: Issue[];
+  /** Not failures: a fill on an open path is drawn by no renderer or export. */
+  notes: string[];
   paints: PaintUse[];
-  counts: { shapes: number; unfilled: number; inkFills: number; neutralFills: number; accentPaints: number };
+  counts: { shapes: number; unfilled: number; neutralFills: number; accentFills: number };
 }
 
 const SHAPES = new Set(["rect", "ellipse", "polygon", "star", "path"]);
-const colorsOf = (p: Paint): Color[] => (p.type === "none" ? [] : p.type === "solid" ? [p.color] : p.stops.map((s) => s.color));
-const visiblePaint = (p: Paint) => colorsOf(p).some((c) => isColor(c) && parseColor(c).a > 0);
-const isOpenPath = (n: AnimaNode) => n.type === "path" && !n.closed && !n.subpaths.some((s) => s.closed);
+const colorsOf = (p: Paint): string[] => (p.type === "none" ? [] : p.type === "solid" ? [p.color] : p.stops.map((s) => s.color));
+const alphaOf = (c: string) => (isColor(c) ? parseColor(c).a : 1);
+const shows = (p: Paint) => colorsOf(p).some((c) => alphaOf(c) > 0);
+const isClosed = (n: AnimaNode) => n.type !== "path" || n.closed || n.subpaths.some((s) => s.closed);
 
-function clipMasks(doc: AnimaDocument): Set<string> {
-  return new Set(Object.values(doc.nodes).flatMap((n) => (n.type === "group" && n.clip && n.children.length > 1 ? [n.children[0]!] : [])));
+/** Every animation at time 0, its key times and the midpoints between them, as drawn (cadence holds applied). */
+export function sampleFrames(doc: AnimaDocument): { label: string; doc: AnimaDocument }[] {
+  if (!doc.animations.length) return [{ label: "t=0", doc: evaluateFrame(doc, 0) }];
+  return doc.animations.flatMap((a) => {
+    const keys = [...new Set([0, ...a.tracks.flatMap((t) => t.keys.map((k) => k.time))])].sort((x, y) => x - y);
+    const times = keys.flatMap((k, i) => (i ? [(keys[i - 1]! + k) / 2, k] : [k]));
+    return times.map((t) => ({ label: `${a.id}@${+t.toFixed(3)}`, doc: evaluateFrame(doc, t, a.id) }));
+  });
 }
 
-function nodePaints(n: AnimaNode): { where: string; paint: Paint }[] {
+/** Nodes the renderer draws, with their effective opacity: hidden, fully transparent and clip-mask nodes are skipped. */
+function drawn(doc: AnimaDocument): { node: AnimaNode; opacity: number }[] {
+  const out: { node: AnimaNode; opacity: number }[] = [];
+  const visit = (id: string, inherited: number) => {
+    const n = doc.nodes[id];
+    if (!n || !n.visible || inherited * n.opacity <= 0) return;
+    const opacity = inherited * n.opacity;
+    out.push({ node: n, opacity });
+    if (n.type === "group") (n.clip && n.children.length > 1 ? n.children.slice(1) : n.children).forEach((c) => visit(c, opacity));
+  };
+  doc.root.forEach((id) => visit(id, 1));
+  return out;
+}
+
+function drawnPaints(n: AnimaNode): { role: Role; paint: Paint }[] {
   if (n.type === "group" || n.type === "image") return [];
-  return [{ where: "fill", paint: n.fill }, ...(n.stroke && n.stroke.width > 0 ? [{ where: "stroke", paint: n.stroke.paint }] : [])];
+  const stroke = n.stroke && n.stroke.width > 0 ? [{ role: "stroke" as const, paint: n.stroke.paint }] : [];
+  if (n.type === "text") return [{ role: "text", paint: n.fill }, ...stroke];
+  return [...(isClosed(n) ? [{ role: "fill" as const, paint: n.fill }] : []), ...stroke];
 }
 
-function keyedColors(doc: AnimaDocument): { node: string; where: string; color: Color }[] {
-  return doc.animations.flatMap((a) =>
-    a.tracks.filter((t) => t.prop.endsWith("color")).flatMap((t) => t.keys.filter((k) => isColor(k.value)).map((k) => ({ node: t.nodeId, where: `${a.id}:${t.prop}@${k.time}`, color: k.value as Color }))),
-  );
+function paintIssue(u: PaintUse, mode: Mode): IssueKind | null {
+  if (u.role === "shadow") return null;
+  if (u.role === "fill" && isColor(u.color) && rgbHex(u.color) === DEFAULT_FILL) return "defaultFill";
+  if (u.role === "fill" && u.cls === "paper") return "paperFill";
+  if ((u.role === "fill" ? fillClasses(mode) : ["ink"]).includes(u.cls)) return null;
+  return allowed(mode).has(u.cls) ? "wrongRole" : "offPalette";
 }
 
-function keyedEffects(doc: AnimaDocument): Issue[] {
-  return doc.animations.flatMap((a) =>
-    a.tracks.flatMap((t): Issue[] => {
-      const vals = t.keys.map((k) => k.value).filter((v): v is number => typeof v === "number");
-      if (t.prop === "opacity" && vals.some((v) => v < 1)) return [{ kind: "alpha", node: t.nodeId, detail: `${a.id}:opacity keyed below 1` }];
-      if ((t.prop === "blur" || t.prop === "shadow.blur") && vals.some((v) => v > 0)) return [{ kind: "effect", node: t.nodeId, detail: `${a.id}:${t.prop} keyed` }];
-      return [];
-    }),
-  );
+interface FrameScan {
+  issues: Issue[];
+  paints: PaintUse[];
+  missing: string[];
+  openFills: string[];
 }
 
-function paintIssues(u: PaintUse, ok: Set<PaintClass>): Issue[] {
-  const issues: Issue[] = [];
-  if (parseColor(u.color).a < 1) issues.push({ kind: "alpha", node: u.node, detail: `${u.where} ${u.color}` });
-  if (u.where === "fill" && rgbHex(u.color) === DEFAULT_FILL) issues.push({ kind: "defaultFill", node: u.node, detail: u.color });
-  else if (u.cls === "paper" && u.where.includes("fill")) issues.push({ kind: "paperFill", node: u.node, detail: `${u.where} ${u.color}` });
-  else if (!ok.has(u.cls)) issues.push({ kind: "offPalette", node: u.node, detail: `${u.where} ${u.color} (${u.cls})` });
-  return issues;
-}
-
-export function checkDocument(doc: AnimaDocument, mode: Mode, rule: Rule): DocCheck {
-  const ok = allowed(mode);
-  const masks = clipMasks(doc);
-  const nodes = Object.values(doc.nodes).filter((n) => !masks.has(n.id));
-  const issues: Issue[] = [];
-  const paints: PaintUse[] = [];
-  const counts = { shapes: 0, unfilled: 0, inkFills: 0, neutralFills: 0, accentPaints: 0 };
-  let inkStrokes = 0;
-  for (const n of nodes) {
-    if (n.type === "image") issues.push({ kind: "raster", node: n.id, detail: "image node" });
-    if (n.blur > 0 || n.shadow) issues.push({ kind: "effect", node: n.id, detail: n.blur > 0 ? `blur ${n.blur}` : "shadow" });
-    if (n.shadow && isColor(n.shadow.color)) paints.push({ node: n.id, where: "shadow", color: n.shadow.color, cls: classify(n.shadow.color, rule) });
-    if (n.opacity < 1) issues.push({ kind: "alpha", node: n.id, detail: `opacity ${n.opacity}` });
-    for (const { where, paint } of nodePaints(n)) {
-      if (paint.type === "linear" || paint.type === "radial") issues.push({ kind: "gradient", node: n.id, detail: `${where} ${paint.type}` });
-      for (const color of colorsOf(paint).filter(isColor)) paints.push({ node: n.id, where, color, cls: classify(color, rule) });
+function scanFrame(doc: AnimaDocument, mode: Mode, rule: Rule, label: string): FrameScan {
+  const scan: FrameScan = { issues: [], paints: [], missing: [], openFills: [] };
+  const add = (kind: IssueKind, node: string, detail: string) => scan.issues.push({ kind, node, detail: `${detail} (${label})` });
+  for (const { node: n, opacity } of drawn(doc)) {
+    if (n.type === "image") add("raster", n.id, "image node");
+    if (n.blur > 0 || n.shadow) add("effect", n.id, n.blur > 0 ? `blur ${n.blur}` : "shadow");
+    if (n.type !== "group" && opacity < 1) add("alpha", n.id, `opacity ${+opacity.toFixed(3)}`);
+    if (n.shadow) scan.paints.push({ node: n.id, role: "shadow", color: n.shadow.color, cls: classify(n.shadow.color, rule) });
+    const paints = drawnPaints(n);
+    for (const { role, paint } of paints) {
+      if (paint.type === "linear" || paint.type === "radial") add("gradient", n.id, `${role} ${paint.type}`);
+      for (const color of colorsOf(paint).filter((c) => alphaOf(c) > 0)) {
+        const u: PaintUse = { node: n.id, role, color, cls: classify(color, rule) };
+        scan.paints.push(u);
+        if (alphaOf(color) < 1) add("alpha", n.id, `${role} ${color}`);
+        const kind = paintIssue(u, mode);
+        if (kind) add(kind, n.id, `${role} ${color} (${u.cls})`);
+      }
     }
     if (!SHAPES.has(n.type)) continue;
-    counts.shapes++;
-    const filled = visiblePaint(n.fill);
-    const stroked = !!n.stroke && n.stroke.width > 0 && visiblePaint(n.stroke.paint);
-    if (filled && isOpenPath(n)) issues.push({ kind: "fillOnOpenPath", node: n.id, detail: n.name });
-    if (!filled && !isOpenPath(n)) counts.unfilled++;
-    if (!filled && !stroked) issues.push({ kind: "missingStroke", node: n.id, detail: `${n.name} has neither fill nor stroke` });
+    if (!paints.some((p) => shows(p.paint))) scan.missing.push(n.id);
+    if (!isClosed(n) && shows(n.fill)) scan.openFills.push(n.id);
   }
-  for (const k of keyedColors(doc)) paints.push({ ...k, cls: classify(k.color, rule) });
-  issues.push(...keyedEffects(doc));
-  for (const u of paints) {
-    issues.push(...paintIssues(u, ok));
-    const isFill = u.where === "fill" || u.where.endsWith("fill.color");
-    if (u.where === "stroke" && u.cls === "ink") inkStrokes++;
-    if (isFill && u.cls === "ink") counts.inkFills++;
-    if (isFill && u.cls === "neutral") counts.neutralFills++;
-    if (u.cls === "accent") counts.accentPaints++;
-  }
-  if (!inkStrokes) issues.push({ kind: "noInk", detail: "no ink stroke" });
-  if (MODES[mode].neutral && !counts.neutralFills) issues.push({ kind: "noShading", detail: "no neutral fill" });
-  if (MODES[mode].accent && !counts.accentPaints) issues.push({ kind: "noAccent", detail: "no accent paint" });
+  return scan;
+}
+
+const dedupe = (issues: Issue[]) => [...new Map([...issues].reverse().map((i) => [`${i.kind}|${i.node}|${i.detail.replace(/ \([^()]*\)$/, "")}`, i])).values()].reverse();
+
+/**
+ * Scores what is drawn: every sampled frame (see sampleFrames), both as authored and, when doc.style sets a tone,
+ * as the tone renders it; a prompt passes the palette only if both do.
+ */
+export function checkDocument(doc: AnimaDocument, mode: Mode, rule: Rule): DocCheck {
   const tone = docStyle(doc).tone;
+  const frames = sampleFrames(doc);
+  const authored = frames.map((f) => scanFrame(f.doc, mode, rule, f.label));
+  const rendered = tone === "color" ? [] : frames.map((f) => scanFrame(toned(f.doc), mode, rule, `${f.label}, rendered in tone ${tone}`));
+  const issues = [...authored, ...rendered].flatMap((s) => s.issues.filter((i) => PALETTE_KINDS.has(i.kind)));
+  const paints = [...new Map(authored.flatMap((s) => s.paints).map((u) => [`${u.node}|${u.role}|${u.color}`, u])).values()];
+  const hasFill = (cls: PaintClass) => new Set(paints.filter((u) => u.role === "fill" && u.cls === cls).map((u) => u.node)).size;
+  const counts = { shapes: 0, unfilled: 0, neutralFills: hasFill("neutral"), accentFills: hasFill("accent") };
+  for (const { node: n } of drawn(frames[0]!.doc)) {
+    if (!SHAPES.has(n.type)) continue;
+    counts.shapes++;
+    if (isClosed(n) && !shows(n.fill)) counts.unfilled++;
+  }
+  for (const id of new Set(authored.flatMap((s) => s.missing))) issues.push({ kind: "missingStroke", node: id, detail: `${doc.nodes[id]?.name ?? id} draws neither fill nor stroke` });
+  if (!paints.some((u) => u.role === "stroke" && u.cls === "ink")) issues.push({ kind: "noInk", detail: "no ink stroke" });
+  if (MODES[mode].neutral && !counts.neutralFills) issues.push({ kind: "noShading", detail: "no neutral fill" });
+  if (MODES[mode].accent && !counts.accentFills) issues.push({ kind: "noAccent", detail: "no accent fill" });
   if ((MODES[mode].accent && tone !== "color") || (MODES[mode].neutral && tone === "ink")) issues.push({ kind: "toneConflict", detail: `tone ${tone} draws the requested ${MODES[mode].accent ? "accent" : "shading"} away` });
-  const palettePass = !issues.some((i) => PALETTE_KINDS.has(i.kind));
-  const structurePass = !issues.some((i) => !PALETTE_KINDS.has(i.kind));
-  return { palettePass, structurePass, pass: palettePass && structurePass, tone, issues, paints, counts };
+  const notes = [...new Set(authored.flatMap((s) => s.openFills))].map((id) => `fill on open path ${id} (not drawn)`);
+  const unique = dedupe(issues);
+  const palettePass = !unique.some((i) => PALETTE_KINDS.has(i.kind));
+  const structurePass = !unique.some((i) => !PALETTE_KINDS.has(i.kind));
+  return { palettePass, structurePass, pass: palettePass && structurePass, tone, frames: frames.length, issues: unique, notes, paints, counts };
 }
 
 export interface IdentityCheck {

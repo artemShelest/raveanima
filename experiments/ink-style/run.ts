@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { OllamaClient, runStep, systemPrompt, type SessionConfig, type StepOutcome } from "@raveanima/agent";
 import { clone, createDocument, createEditor, exportLottie, exportSvg, walkNodes, type AnimaDocument, type Editor } from "@raveanima/core";
-import { readDocument } from "../../packages/headless/src/io.js";
+import { readDocument, writeDocument } from "../../packages/headless/src/io.js";
 import { previewBase64, writeStepEvidence } from "../stage0/evidence.js";
 import { checkDocument, checkSvg, identity, MODES, SWATCHES, type DocCheck, type IdentityCheck, type Mode, type Rule, type SvgCheck } from "./check.js";
 
@@ -59,6 +59,7 @@ const Args = z.object({
   attempts: z.coerce.number().int().min(1).default(3),
   vision: z.boolean().default(false),
   repair: z.boolean().default(false),
+  "repair-missing": z.boolean().default(false),
   recheck: z.boolean().default(false),
   ollama: z.string().default("http://127.0.0.1:11434"),
 });
@@ -68,7 +69,7 @@ function parseCli(argv: string[]): Args {
   const str = { type: "string" } as const;
   const { values } = parseArgs({
     args: argv,
-    options: { model: str, out: str, subjects: str, modes: str, arms: str, temperature: str, seed: str, "num-ctx": str, "num-predict": str, attempts: str, ollama: str, vision: { type: "boolean" }, repair: { type: "boolean" }, recheck: { type: "boolean" } },
+    options: { model: str, out: str, subjects: str, modes: str, arms: str, temperature: str, seed: str, "num-ctx": str, "num-predict": str, attempts: str, ollama: str, vision: { type: "boolean" }, repair: { type: "boolean" }, "repair-missing": { type: "boolean" }, recheck: { type: "boolean" } },
   });
   return Args.parse(values);
 }
@@ -89,6 +90,7 @@ interface StepRecord {
   native?: DocCheck;
   svg?: SvgCheck;
   lottieWarnings?: string[];
+  evidenceError?: string;
   files: string[];
 }
 
@@ -114,12 +116,20 @@ async function step(client: OllamaClient, ed: Editor, cfg: SessionConfig, system
   const seconds = Math.round((performance.now() - started) / 100) / 10;
   const ok = outcome.applied !== undefined;
   if (!ok) return { id, prompt, ok, seconds, outcome, files: [] };
-  const files = await writeStepEvidence(dir, id, ed.doc);
+  let files: string[];
+  let evidenceError: string | undefined;
+  try {
+    files = await writeStepEvidence(dir, id, ed.doc);
+  } catch (err) {
+    writeDocument(join(dir, `${id}.anima`), ed.doc);
+    files = [`${id}.anima`];
+    evidenceError = err instanceof Error ? err.message : String(err);
+  }
   const svg = exportSvg(ed.doc, 0);
   writeFileSync(join(dir, `${id}.svg`), svg);
   const lottieWarnings: string[] = [];
   exportLottie(ed.doc, undefined, lottieWarnings);
-  return { id, prompt, ok, seconds, outcome, native: checkDocument(ed.doc, mode, rule), svg: checkSvg(svg, mode, rule), lottieWarnings, files: [...files, `${id}.svg`] };
+  return { id, prompt, ok, seconds, outcome, native: checkDocument(ed.doc, mode, rule), svg: checkSvg(svg, mode, rule), lottieWarnings, evidenceError, files: [...files, `${id}.svg`] };
 }
 
 function subjectNode(doc: AnimaDocument, re: RegExp): { id: string; name: string } | undefined {
@@ -141,19 +151,39 @@ async function repair(client: OllamaClient, from: AnimaDocument, selection: stri
   return step(client, ed, cfg, system, dir, id, repairPrompt(mode), mode, rule);
 }
 
+function sessionConfig(args: Args, temperature: number, seed: number): SessionConfig {
+  return {
+    model: args.model,
+    think: false,
+    attempts: args.attempts,
+    checks: true,
+    options: { temperature, seed, num_ctx: args["num-ctx"], num_predict: args["num-predict"] },
+    previewPng: args.vision ? previewBase64 : undefined,
+  };
+}
+
+// Repairs prompts that fail only under a newer checker. The selection is the case's subject, not the one at run time.
+async function repairMissing(client: OllamaClient, args: Args, out: string): Promise<void> {
+  const system = systemPrompt(createEditor(createDocument(ARTBOARD)));
+  for (const dir of caseDirs(out)) {
+    const c = readCase(dir);
+    for (const id of ["initial", "followup"]) {
+      const s = c.steps.find((x) => x.id === id);
+      if (!s?.ok || s.native!.pass || c.steps.some((x) => x.id === `${id}-repair`)) continue;
+      process.stderr.write(`${dir} ${id}\n`);
+      const cfg = sessionConfig(args, c.temperature, c.seed);
+      c.steps.push(await repair(client, readDocument(join(dir, `${id}.anima`)), c.selected ? [c.selected.id] : [], cfg, system, dir, `${id}-repair`, c.mode, c.rule));
+      writeFileSync(join(dir, "case.json"), JSON.stringify(c, null, 2) + "\n");
+    }
+  }
+}
+
 async function runCase(client: OllamaClient, args: Args, dir: string, subject: Subject, mode: Mode, arm: 1 | 2): Promise<CaseRecord> {
   const started = performance.now();
   const rule: Rule = arm === 2 ? "exact" : "tolerant";
   const ed = createEditor(createDocument({ name: `${subject}-${mode}`, ...ARTBOARD }));
   const system = systemPrompt(ed);
-  const cfg: SessionConfig = {
-    model: args.model,
-    think: false,
-    attempts: args.attempts,
-    checks: true,
-    options: { temperature: args.temperature, seed: args.seed, num_ctx: args["num-ctx"], num_predict: args["num-predict"] },
-    previewPng: args.vision ? previewBase64 : undefined,
-  };
+  const cfg = sessionConfig(args, args.temperature, args.seed);
   const suffix = arm === 2 ? `\n\n${contract(mode)}` : "";
   const rec: CaseRecord = { subject, mode, arm, rule, temperature: args.temperature, seed: args.seed, steps: [], seconds: 0 };
   const initial = await step(client, ed, cfg, system, dir, "initial", `${SUBJECTS[subject].prompt} ${STYLE[mode]}${suffix}`, mode, rule);
@@ -174,17 +204,20 @@ async function runCase(client: OllamaClient, args: Args, dir: string, subject: S
   return rec;
 }
 
-function gitCommit(): string | undefined {
+function gitCommit(): { commit: string; dirty: boolean } | undefined {
   try {
-    return execFileSync("git", ["rev-parse", "HEAD"], { cwd: HERE, encoding: "utf8" }).trim();
+    const run = (...a: string[]) => execFileSync("git", a, { cwd: HERE, encoding: "utf8" }).trim();
+    return { commit: run("rev-parse", "HEAD"), dirty: run("status", "--porcelain", "--untracked-files=no") !== "" };
   } catch {
     return undefined;
   }
 }
 
 async function modelDigest(client: OllamaClient, model: string): Promise<string | undefined> {
-  const res = (await (await fetch(`${client.base}/api/tags`, { redirect: "error" })).json()) as { models: { name: string; digest: string }[] };
-  return res.models.find((m) => m.name === model)?.digest;
+  const res = await fetch(`${client.base}/api/tags`, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`Ollama /api/tags failed with HTTP ${res.status}`);
+  const tags = (await res.json()) as { models: { name: string; digest: string }[] };
+  return tags.models.find((m) => m.name === model)?.digest;
 }
 
 function verdict(s?: StepRecord): string {
@@ -235,10 +268,15 @@ async function main(): Promise<void> {
     process.stdout.write(summarize(out) + "\n");
     return;
   }
+  if (args["repair-missing"]) {
+    await repairMissing(client, args, out);
+    process.stdout.write(summarize(out) + "\n");
+    return;
+  }
   mkdirSync(out, { recursive: true });
   const system = systemPrompt(createEditor(createDocument(ARTBOARD)));
   writeFileSync(join(out, "system-prompt.txt"), system);
-  const meta = { startedAt: new Date().toISOString(), commit: gitCommit(), model: args.model, digest: await modelDigest(client, args.model), ollama: await client.version(), args, systemPromptChars: system.length, artboard: ARTBOARD, contracts: Object.fromEntries(modes.map((m) => [m, contract(m)])) };
+  const meta = { startedAt: new Date().toISOString(), source: gitCommit(), model: args.model, digest: await modelDigest(client, args.model), ollama: await client.version(), args, systemPromptChars: system.length, artboard: ARTBOARD, contracts: Object.fromEntries(modes.map((m) => [m, contract(m)])) };
   writeFileSync(join(out, `run-t${args.temperature}-s${args.seed}.json`), JSON.stringify(meta, null, 2) + "\n");
   for (const subject of subjects)
     for (const mode of modes)

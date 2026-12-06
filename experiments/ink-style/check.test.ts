@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { classify, type PaintClass, type Rule } from "./check.js";
+import { createDocument, createEditor, type Editor } from "@raveanima/core";
+import { checkDocument, classify, type IssueKind, type Mode, type PaintClass, type Rule } from "./check.js";
 
 describe("classify", () => {
   it.each<[string, Rule, PaintClass]>([
@@ -17,7 +18,48 @@ describe("classify", () => {
     ["#ff3b2e", "tolerant", "other"],
     ["#8b4513", "tolerant", "other"],
     ["#2c3e50", "tolerant", "other"],
+    ["terracotta", "tolerant", "other"],
   ])("%s under the %s rule is %s", (color, rule, expected) => {
     expect(classify(color, rule)).toBe(expected);
+  });
+});
+
+const INK = { paint: "#202020", width: 3 };
+
+function rect(ed: Editor, fill: string | null, stroke: object | null = INK, extra: object = {}): string {
+  return (ed.execute("node.add", { type: "rect", props: { width: 40, height: 40, transform: { x: 100, y: 100 }, fill, stroke, ...extra } }) as { id: string }).id;
+}
+
+describe("checkDocument", () => {
+  it.each<[string, Mode, (ed: Editor) => void, IssueKind[]]>([
+    ["shaded and accented line art", "strokes-shades-accent", (ed) => [rect(ed, "#b0b0b0"), rect(ed, "#c44b35"), rect(ed, null)], []],
+    ["an ink fill in strokes only", "strokes", (ed) => rect(ed, "#202020"), ["wrongRole"]],
+    ["accent only on a stroke", "strokes-accent", (ed) => rect(ed, null, { paint: "#c44b35", width: 3 }), ["wrongRole", "noInk", "noAccent"]],
+    [
+      "an off-palette midpoint between two accent keys",
+      "strokes-accent",
+      (ed) => {
+        const id = rect(ed, "#c44b35");
+        ed.execute("anim.new", { loop: "none", duration: 2 });
+        ed.execute("keyframe.set", { nodeId: id, prop: "fill.color", time: 0, value: "#c44b35" });
+        ed.execute("keyframe.set", { nodeId: id, prop: "fill.color", time: 2, value: "#913629" });
+      },
+      ["offPalette"],
+    ],
+    [
+      "ink tone rendering exact ink as black",
+      "strokes",
+      (ed) => {
+        rect(ed, null);
+        ed.execute("style.set", { tone: "ink" });
+      },
+      ["offPalette"],
+    ],
+    ["a hidden off-palette node", "strokes", (ed) => [rect(ed, null), rect(ed, "#ff0000", null, { visible: false })], []],
+  ])("%s", (_, mode, build, kinds) => {
+    const ed = createEditor(createDocument({ width: 200, height: 200, background: "#ffffff" }));
+    build(ed);
+    const check = checkDocument(ed.doc, mode, "exact");
+    expect([...new Set(check.issues.map((i) => i.kind))].sort()).toEqual([...kinds].sort());
   });
 });
