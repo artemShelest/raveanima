@@ -134,7 +134,7 @@ export function buildServer({ backend, roots = [homedir()], vectorize }: McpOpti
     "export",
     {
       title: "Save / export",
-      description: "Write the document; the extension picks the format: .anima (editable source), .json (Lottie, one clip), .lottie (dotLottie: every clip, the active one initial; `animation` is ignored), .html (self-contained interactive page with the web player and state machines), .svg / .png (frame at `time`), .mp4 / .webm / .mov / .gif (rendered animation).",
+      description: "Write the document; the extension picks the format: .anima (editable source), .json (Lottie, one clip), .lottie (dotLottie: every clip, the active one initial, and the state machines; `animation` is ignored), .html (self-contained interactive page with the web player and state machines), .svg / .png (frame at `time`), .mp4 / .webm / .mov / .gif (rendered animation).",
       inputSchema: {
         path: z.string().describe("Absolute output path"),
         time: z.number().optional(),

@@ -28,6 +28,9 @@ npx tsx experiments/stage6/measure.ts            # sizes, fidelity, contact shee
 npx tsx experiments/stage6/pingpong.ts
 node experiments/stage6/players.mjs --players lottie-web,dotlottie --only pingpong-cat-camera,pingpong-cat-twos,pingpong-cat-twos-cut,pingpong-cat-walk-traced,pingpong-cat-walk-threes,pingpong-owl-idle
 npx tsx experiments/stage6/pingpong.ts
+
+# dotLottie state machines in dotlottie-web: hand-written owl machine variants, real pointer events (results/sm-probe.json)
+node experiments/stage6/sm-probe.mjs
 ```
 
 `players.mjs` is plain JavaScript because its dependencies live only in this directory: the root typecheck
@@ -67,6 +70,7 @@ Sampled frames (`sampleFrames`): 0 to 3 (each hold on twos), the quarter points,
 | `dotlottie-clip/<clip>/`, `dotlottie-json/<clip>/` | Scenes with several clips: dotlottie-web on each clip of `scene.lottie` loaded by id, and on the clip's `lottie-<clip>.json`, at 0, the quarter points and the last frame of the clip. |
 | `sheet.jpg` | Reference and every player at one sampled frame. |
 | `players.json` | Chrome version, player errors, Lottie schema check (`@lottie-animation-community/lottie-specs`, each scene's `lottie.json`), the embed's state machine probe, the dotLottie check: `@dotlottie/dotlottie-js` `validateDotLottie`, the manifest's version and initial animation, each animation read back, the animation dotlottie-web opens with and loads by id. |
+| `sm-probe/` | `sm-probe.mjs`: the product's `product.lottie` and `embed.html` of the owl, and each hand-written state machine variant as `<variant>.lottie` with its `s/owl.json` as `<variant>.json`. Its results go straight to the committed `results/sm-probe.json`. |
 | `results.json`, `results.md` | Sizes (raw, gzip -9, brotli 11) and fidelity tables: mean and worst sampled frame, against the unboiled render, frames inside a hold against the smooth control; the dotLottie check, each clip of `scene.lottie` against its Lottie JSON. |
 
 `measure.ts` also writes `results.md` and a copy of `players.json` to the committed [results/](results/), the run

@@ -679,7 +679,7 @@ export const coreCommands: CommandDef[] = [
   defineCommand({
     id: "export.dotlottie",
     title: "Export dotLottie",
-    description: `dotLottie v2 (.lottie zip) with every animation, the active one initial; plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter. Returned base64 up to ${MAX_RETURNED_MIB} MiB; to write a file use export (CLI or MCP) with a .lottie path.`,
+    description: `dotLottie v2 (.lottie zip) with every animation, the active one initial, and every state machine (crossfades cut; listeners only on top-level nodes); plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter. Returned base64 up to ${MAX_RETURNED_MIB} MiB; to write a file use export (CLI or MCP) with a .lottie path.`,
     params: z.object({}),
     mutates: false,
     run: ({ doc }) => {
