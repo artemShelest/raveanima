@@ -30,6 +30,10 @@ export const PLAN_EXAMPLE = `{"steps":[{"command":"node.add","ref":"cat","params
  {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":0,"value":0}},
  {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":1,"value":-30}}]}`;
 
+export const CAMERA_EXAMPLE = `{"steps":[{"command":"camera.setup","ref":"cam","params":{}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$cam","prop":"transform.x","time":0,"value":480}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$cam","prop":"transform.x","time":6,"value":330}}]}`;
+
 const RULES = `You edit a RaveAnima vector animation document. Reply with a JSON plan of commands; the harness runs
 the whole plan atomically. If a step fails nothing is applied and you get the error to fix.
 
@@ -63,6 +67,10 @@ Rules:
   animation, at times within the shot. Its transform.x/y are not 0: key a pan from its current x/y (camera.setup
   puts them at the artboard centre), and lower x to pan right. Zoom is about its pivot; to zoom on a
   stated point, first node.setPivot the camera to that point (its local coords are artboard coords).
+  Key the first value at the camera's current x/y and keep the requested subject in shot: lowering x by d moves
+  everything d to the left on screen. Example: a car drawn at x 600..760 on a 960x540 artboard, panned right with
+  the car in shot to the end (on screen at x 450..610 at 6 s), in a scene with an active animation:
+${CAMERA_EXAMPLE}
 - When the scene has a camera (scene "camera"), add new scene nodes inside it (parent: its id).
 - To change the look of the whole scene as drawn (hand-drawn cadence, line boil, render all of it in black-and-white
   ink or greyscale) use style.set; never recolour, retime or redraw the scene for it.
