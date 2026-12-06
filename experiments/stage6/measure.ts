@@ -1,11 +1,13 @@
 // Stage 6, step 3: sizes and per-player fidelity against RaveAnima's own render. Writes out/results.json and
-// out/results.md, plus contact sheets. npx tsx experiments/stage6/measure.ts
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+// out/results.md (copied with players.json to results/), plus contact sheets. npx tsx experiments/stage6/measure.ts
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { diff, pixels, type Fidelity } from "../stage4/fidelity.js";
-import { OUT } from "./scenes.js";
+import { HERE, OUT } from "./scenes.js";
+
+const RESULTS = join(HERE, "results");
 
 const PLAYERS = ["skottie", "lottie-web", "dotlottie", "smil-flipbook", "html-embed"] as const;
 const SIZED = [
@@ -58,11 +60,16 @@ const mean = (xs: number[]) => +(xs.reduce((a, b) => a + b, 0) / xs.length).toFi
 
 async function fidelity(m: Manifest) {
   const dir = join(OUT, m.id);
-  const rows: Record<string, { perFrame: Record<number, Fidelity>; mean: Fidelity; vsUnboiled?: Fidelity } | null> = {};
+  type Row = { perFrame: Record<number, Fidelity>; mean: Fidelity; worst: Fidelity; vsUnboiled?: Fidelity; heldFrames?: Fidelity };
+  const rows: Record<string, Row | null> = {};
   const unboiled = existsSync(join(dir, "ref-noboil"));
+  // Frames inside a hold, against the unboiled render when the scene boils: the player side of holdSignal.
+  const held = m.style.cadence > 1 ? m.samples.filter((f) => f % m.style.cadence !== 0) : [];
+  const avg = (xs: Fidelity[]): Fidelity => ({ meanAbsDiff: mean(xs.map((x) => x.meanAbsDiff)), pctDiffering: mean(xs.map((x) => x.pctDiffering)) });
   for (const p of PLAYERS) {
     const perFrame: Record<number, Fidelity> = {};
     const vsPlain: Fidelity[] = [];
+    const heldDiffs: Fidelity[] = [];
     for (const f of m.samples) {
       const ref = await frame(join(dir, "ref", `f${f}.png`), m.width, m.height);
       const got = await frame(join(dir, p, `f${f}.png`), m.width, m.height);
@@ -70,14 +77,15 @@ async function fidelity(m: Manifest) {
       perFrame[f] = diff(ref, got);
       const plain = unboiled ? await frame(join(dir, "ref-noboil", `f${f}.png`), m.width, m.height) : null;
       if (plain) vsPlain.push(diff(plain, got));
+      if (held.includes(f)) heldDiffs.push(plain ? diff(plain, got) : perFrame[f]!);
     }
     const all = Object.values(perFrame);
     if (!all.length) {
       rows[p] = null;
       continue;
     }
-    const avg = (xs: Fidelity[]): Fidelity => ({ meanAbsDiff: mean(xs.map((x) => x.meanAbsDiff)), pctDiffering: mean(xs.map((x) => x.pctDiffering)) });
-    rows[p] = { perFrame, mean: avg(all), ...(vsPlain.length ? { vsUnboiled: avg(vsPlain) } : {}) };
+    const worst = { meanAbsDiff: Math.max(...all.map((x) => x.meanAbsDiff)), pctDiffering: Math.max(...all.map((x) => x.pctDiffering)) };
+    rows[p] = { perFrame, mean: avg(all), worst, ...(vsPlain.length ? { vsUnboiled: avg(vsPlain) } : {}), ...(heldDiffs.length ? { heldFrames: avg(heldDiffs) } : {}) };
   }
   return { rows, holdSignal: await holdSignal(m) };
 }
@@ -139,14 +147,18 @@ async function main() {
     });
     md.push(`| ${name} | ${cells.join(" | ")} |`);
   }
-  md.push("", "## Fidelity vs RaveAnima (mean abs diff /255, % pixels > 32; mean over sampled frames)", "", `| Player | ${ids.join(" | ")} |`, `| --- | ${ids.map(() => "---").join(" | ")} |`);
-  for (const p of PLAYERS)
-    md.push(`| ${p} | ${ids.map((id) => (fid[id]!.rows[p] ? `${fid[id]!.rows[p]!.mean.meanAbsDiff} / ${fid[id]!.rows[p]!.mean.pctDiffering} %` : "–")).join(" | ")} |`);
-  md.push("", "Against the unboiled reference (boil scenes only):", "", `| Player | ${ids.join(" | ")} |`, `| --- | ${ids.map(() => "---").join(" | ")} |`);
-  for (const p of PLAYERS)
-    md.push(`| ${p} | ${ids.map((id) => (fid[id]!.rows[p]?.vsUnboiled ? `${fid[id]!.rows[p]!.vsUnboiled!.meanAbsDiff} / ${fid[id]!.rows[p]!.vsUnboiled!.pctDiffering} %` : "–")).join(" | ")} |`);
-  const hs = (id: string) => fid[id]!.holdSignal;
-  md.push(`| control: holds ignored | ${ids.map((id) => (hs(id) ? `${hs(id)!.meanAbsDiff} / ${hs(id)!.pctDiffering} %` : "–")).join(" | ")} |`);
+  const cell = (x: Fidelity | null | undefined) => (x ? `${x.meanAbsDiff} / ${x.pctDiffering} %` : "–");
+  type Pick = (r: NonNullable<Awaited<ReturnType<typeof fidelity>>["rows"][string]>) => Fidelity | undefined;
+  const table = (title: string, pick: Pick) => {
+    md.push("", title, "", `| Player | ${ids.join(" | ")} |`, `| --- | ${ids.map(() => "---").join(" | ")} |`);
+    for (const p of PLAYERS) md.push(`| ${p} | ${ids.map((id) => cell(fid[id]!.rows[p] && pick(fid[id]!.rows[p]!))).join(" | ")} |`);
+  };
+  md.push("", "## Fidelity vs RaveAnima (mean abs diff /255, % pixels > 32)");
+  table("Mean over the sampled frames:", (r) => r.mean);
+  table("Worst sampled frame (each column its own maximum):", (r) => r.worst);
+  table("Against the unboiled reference, all sampled frames (boil scenes only):", (r) => r.vsUnboiled);
+  table("Frames inside a hold only (f % cadence != 0), against the unboiled reference when the scene boils:", (r) => r.heldFrames);
+  md.push(`| control: smooth render at those frames | ${ids.map((id) => cell(fid[id]!.holdSignal)).join(" | ")} |`);
   md.push("", "## Per frame (mean abs diff)", "");
   for (const id of ids) {
     const m = manifests[id]!;
@@ -156,6 +168,10 @@ async function main() {
   }
   writeFileSync(join(OUT, "results.json"), JSON.stringify(results, null, 2));
   writeFileSync(join(OUT, "results.md"), md.join("\n") + "\n");
+  // Small committed copies, so the report's numbers can be inspected without a run.
+  mkdirSync(RESULTS, { recursive: true });
+  writeFileSync(join(RESULTS, "results.md"), md.join("\n") + "\n");
+  copyFileSync(join(OUT, "players.json"), join(RESULTS, "players.json"));
   console.log(md.join("\n"));
 }
 

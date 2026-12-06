@@ -1,30 +1,34 @@
 # Stage 6 report: portable vector animation formats
 
 Research for [Stage 6](../../docs/PRODUCT_VISION.md#6--portable-vector-animation-bonus), 2026-12-06. Harness,
-scenes and reproduction: [README.md](README.md). Evidence is marked **M** (measured here), **D** (documented,
-linked) or **I** (inferred). No product code was changed.
+scenes and reproduction: [README.md](README.md); the run's tables and player log: [results/](results/results.md).
+Evidence is marked **M** (measured here), **D** (documented, linked) or **I** (inferred). No product code was
+changed.
 
 ## Answer
 
 - **No new format is warranted.** The vision's bar is a demonstrated shortcoming that an existing format or a small
-  extension cannot resolve. On seven scenes from earlier stages, Lottie from the existing exporter matches
-  RaveAnima's own render in three independent players for everything except line boil: camera, easing, holds on
-  twos and threes, ink and mono tones. Boil can be carried as path keyframes at a measured size cost; clips, loop
-  mode and state machines fit dotLottie v2. A new format would need its own player on every platform, which is what
-  Lottie/dotLottie already has.
+  extension cannot resolve. In three independent players, Lottie from the existing exporter stays within 0.4/255 of
+  RaveAnima's own render on the cartoon scenes without boil and 0.9/255 on the gradient-heavy owl (per-frame mean
+  difference, both its mean over the sampled frames and its worst frame): camera, easing, tones, and holds where the run can see them (on threes clearly, on twos weakly). Line boil
+  is the one effect it loses. Carrying it as path keyframes is possible at an estimated MB-scale payload; clips,
+  loop mode and state machines fit dotLottie v2 (D). A new format would need its own player on every platform,
+  which is what Lottie/dotLottie already has.
 - **Authoring vs playback.** `.anima` stays the editable project and, through `<anima-player>` and the HTML embed,
-  the exact web delivery (every effect and state machines, about 13 KB of brotli'd player per page). Lottie JSON is
-  the portable single-clip export; dotLottie v2 should become the portable container once it carries every clip and
-  the state machine. Raster video stays the fallback where no vector player exists. Animated SVG and Rive `.riv` are
-  not recommended as targets ([below](#animated-svg)).
+  the exact web delivery: every effect, and the state machine reacted to real pointer events in the run (M). The
+  player costs 32.0 KB raw / 11.5 KB brotli per page. Lottie JSON is the portable single-clip export; dotLottie v2
+  should become the portable container because it can hold every clip, the loop mode and the state machine (D).
+  Raster video stays the fallback where no vector player exists. Animated SVG and Rive `.riv` are not recommended
+  as targets ([below](#animated-svg)).
 
 ## Scenes and players
 
-Six documents from earlier gates plus one variant ([README](README.md#scenes)): the Stage 2 cat with camera zoom
-and pan; the same on twos with boil, in colour and in ink (the Stage 3 gate setting); the Stage 4 traced cat walk,
-smooth and on threes; the ink-style street scene the model styled itself (on twos, ink, boil 10, camera); the
-upstream interactive owl (gradients, three clips, a state machine). Each goes through the real exporters and is
-rendered at 9 sampled frames, every frame of the first holds included, by:
+Seven scenes from four documents ([README](README.md#scenes)): three fixtures from earlier gates and the upstream
+owl example, four as authored and three restyled with `style.set`. They are the Stage 2 cat with camera zoom and
+pan; the same on twos with boil, in colour and in ink (the Stage 3 gate setting); the Stage 4 traced cat walk,
+smooth and on threes; the ink-style street scene the model styled itself (on twos, ink, boil 10, camera); the owl
+(gradients, three clips, a state machine). Each goes through the real exporters and is rendered at 9 sampled
+frames, every frame of the first holds included, by:
 
 | Player | Format | Engine |
 | --- | --- | --- |
@@ -34,10 +38,13 @@ rendered at 9 sampled frames, every frame of the first holds included, by:
 | smil-flipbook | animated SVG | Chrome's SMIL on an experimental baked flipbook (`flipbook.ts`) |
 | html-embed | `.anima` in HTML | `<anima-player>` (Canvas2D), Chrome |
 
-All of them rendered every scene without errors. The reference is RaveAnima's headless PNG (Skia); the metric is
-Stage 4's: mean absolute difference out of 255 / share of pixels off by more than 32.
+All of them rendered every scene without errors. The reference is RaveAnima's headless PNG (Skia). Metric (Stage
+4's): per frame, the mean absolute channel difference out of 255 and the share of pixels off by more than 32; the
+tables give the mean of those over the 9 frames, and the worst single frame.
 
 ## Fidelity (M)
+
+Mean over the sampled frames:
 
 | Player | cat-camera | cat-twos-boil | cat-ink-twos-boil | cat-walk-traced | cat-walk-threes | street-ink | owl |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -47,29 +54,58 @@ Stage 4's: mean absolute difference out of 255 / share of pixels off by more tha
 | smil-flipbook | 0.013 / 0 % | 0.010 / 0 % | 0.022 / 0.01 % | 0.030 / 0.02 % | 0.030 / 0.02 % | 0.006 / 0 % | 0.40 / 0 % |
 | html-embed | 0.006 / 0 % | 0.007 / 0 % | 0.001 / 0 % | 0.007 / 0 % | 0.007 / 0 % | 0 / 0 % | 0.38 / 0 % |
 
-The same Lottie frames against RaveAnima rendered **without boil** (same cadence and tone), and a control: RaveAnima's
-held frames against its smooth render, which is what a player that ignored the holds would score.
+Worst sampled frame (each cell its own maximum):
+
+| Player | cat-camera | cat-twos-boil | cat-ink-twos-boil | cat-walk-traced | cat-walk-threes | street-ink | owl |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| skottie | 0.036 / 0.005 % | 1.55 / 1.98 % | 8.49 / 4.79 % | 0.004 / 0 % | 0.003 / 0 % | 7.34 / 3.80 % | 0.22 / 0.02 % |
+| lottie-web | 0.35 / 0.002 % | 1.87 / 1.95 % | 8.49 / 4.79 % | 0.37 / 0.02 % | 0.37 / 0.02 % | 7.34 / 3.79 % | 0.46 / 0.03 % |
+| dotlottie | 0.14 / 0.18 % | 1.55 / 1.91 % | 8.48 / 4.79 % | 0.10 / 0.08 % | 0.095 / 0.07 % | 7.33 / 3.80 % | 0.90 / 0.05 % |
+| smil-flipbook | 0.017 / 0 % | 0.011 / 0 % | 0.028 / 0.02 % | 0.032 / 0.02 % | 0.032 / 0.02 % | 0.009 / 0.01 % | 0.41 / 0.01 % |
+| html-embed | 0.008 / 0 % | 0.008 / 0 % | 0.001 / 0 % | 0.007 / 0 % | 0.007 / 0 % | 0 / 0 % | 0.38 / 0 % |
+
+The same Lottie frames against RaveAnima rendered **without boil** (same cadence and tone), all sampled frames:
+
+| Player | cat-twos-boil | cat-ink-twos-boil | street-ink |
+| --- | --- | --- | --- |
+| skottie | 0.027 / 0.004 % | 0.061 / 0.06 % | 0.004 / 0 % |
+| lottie-web | 0.32 / 0 % | 0.053 / 0.04 % | 0.005 / 0 % |
+| dotlottie | 0.075 / 0.06 % | 0.33 / 0.19 % | 0.029 / 0.01 % |
+
+Holds: only the sampled frames inside a hold (frame not a multiple of the cadence), against the unboiled render,
+next to the control, RaveAnima's smooth render at those frames, which is what a player that ignored the holds would
+score:
 
 | Player | cat-twos-boil | cat-ink-twos-boil | cat-walk-threes | street-ink |
 | --- | --- | --- | --- | --- |
-| skottie | 0.027 / 0.004 % | 0.061 / 0.06 % | 0.003 / 0 % | 0.004 / 0 % |
-| lottie-web | 0.32 / 0 % | 0.053 / 0.04 % | 0.36 / 0.02 % | 0.005 / 0 % |
-| dotlottie | 0.075 / 0.06 % | 0.33 / 0.19 % | 0.088 / 0.06 % | 0.029 / 0.01 % |
-| control: held vs smooth | 0 / 0 % | 0.008 / 0.006 % | 0.68 / 0.84 % | 0.18 / 0.11 % |
+| skottie | 0.029 | 0.068 | 0.003 | 0.004 |
+| lottie-web | 0.33 | 0.055 | 0.36 | 0.005 |
+| dotlottie | 0.080 | 0.34 | 0.087 | 0.029 |
+| control: smooth render | 0 | 0.008 | 0.68 | 0.18 |
 
-- Wherever boil is off, every Lottie player is within 1/255 of RaveAnima. On boil scenes the whole gap is the boil:
-  1.3/255 in colour, 7/255 in ink, where every line is black on white. The exporter warns about it.
-- Holds survive: on the walk on threes and the street scene the Lottie players match the held drawing (0.003 and
-  0.004 for Skottie) where ignoring the holds would score 0.68 and 0.18. On the cat the camera moves every frame and
-  the tail barely moves between frames, so the control is near zero there.
-- The SMIL flipbook and the embed are exact: they are RaveAnima's own SVG and renderer. lottie-web's steady 0.3 to
-  0.45 is edge antialiasing and ThorVG's 0.9 on the owl gradient banding; none is visible at 1x.
+- **Boil.** Without boil every Lottie player is within 0.4/255 on the cartoons and 0.9/255 on the owl, worst frame
+  included. On boil scenes the gap is the boil: 1.3/255 in colour, 7/255 in ink, where every line is black on white.
+  The exporter warns about it.
+- **Holds.** On threes (the walk, no camera) Skottie and ThorVG match the held drawing at 0.003 and 0.087 against a
+  0.68 control; lottie-web's 0.36 floor leaves it only 2x under the control. On twos the evidence is weaker:
+  street-ink 0.004 to 0.029 against 0.18, and on the cat none, because its camera moves every frame by design and
+  the tail barely moves within a hold (control 0). Structurally the exporter writes one hold key per drawing (M:
+  the cat's 9 keyframes become 95 on twos).
+- **Same renderer, different rasteriser.** The SMIL flipbook is RaveAnima's own SVG drawn by Chrome, and the embed is
+  RaveAnima's renderer on Chrome's canvas; both are within 0.04/255 on the six cartoon scenes. The owl's 0.40 and
+  0.38 come from Chrome rasterising its gradients and many overlapping translucent shapes differently from Skia (I,
+  not isolated). Likewise lottie-web's steady 0.3 to 0.45 looks like edge antialiasing and ThorVG's 0.9 on the owl
+  like gradient banding (I, from the difference images, not isolated); none is visible at 1x.
+- **State machine.** In the embed, real pointer events on the owl gave Idle, then Alert on hover, Hoot on click and
+  Idle again after leaving (M, `results/players.json`). For the comparisons above the harness switches the machine
+  off and sets the player's internal time, since it has no public seek.
 
 ![RaveAnima, the three Lottie players, the SMIL flipbook and the embed at frame 46 of cat-ink-twos-boil](players-ink.jpg)
 
 ## Size (M)
 
-Raw / brotli 11 (gzip -9 is in `out/results.md`); `.lottie` and video are already compressed. KB unless marked.
+Raw / brotli 11 (gzip -9 in [results](results/results.md)); `.lottie` and video are already compressed. KB unless
+marked.
 
 | Format | cat-camera | cat-twos-boil | cat-ink-twos-boil | cat-walk-traced | cat-walk-threes | street-ink | owl |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -80,43 +116,49 @@ Raw / brotli 11 (gzip -9 is in `out/results.md`); `.lottie` and video are alread
 | HTML embed | 52.2 / 13.3 | 52.2 / 13.4 | 52.2 / 13.4 | 49.1 / 13.2 | 49.1 / 13.3 | 41.0 / 12.6 | 304 / 27.1 |
 | SVG, one frame | 10.4 / 1.8 | 139 / 32.1 | 153 / 32.1 | 5.3 / 1.1 | 5.3 / 1.1 | 38.3 / 7.3 | 120 / 10.8 |
 | SMIL flipbook (experimental) | 1.9 MB / 7.9 | 25.0 MB / 2.7 MB | 27.6 MB / 2.8 MB | 1.9 MB / 9.3 | 646 / 3.9 | 5.5 MB / 475 | 43.4 MB / 107 |
-| Boil as Lottie keys (estimate) | | 9.4 MB / 1.9 MB | 9.4 MB / 1.9 MB | | | 1.7 MB / 353 | |
+| Boil as Lottie keys (estimate) | | 9.4 MB / 1.9 MB | ≥ 9.4 MB / 1.9 MB | | | ≥ 1.7 MB / 353 | |
 | MP4 (H.264 crf 18) | 331 | 627 | 1.6 MB | 650 | 485 | 598 | 1.1 MB |
 | WebM (VP9 crf 30, alpha) | 276 | 490 | 2.0 MB | 752 | 477 | 541 | 820 |
 
-- dotLottie is the smallest delivery in every scene, 1.7 to 5.6 KB for a cartoon clip: it is a deflated Lottie.
-  Lottie JSON is about the size of the minified `.anima`; both compress to 1 to 3 KB for the cartoons, 11 to 15 KB
-  for the owl.
-- The HTML embed adds the player bundle (about 31 KB raw, 12 KB brotli) to the document.
-- Boil geometry is heavy: the boiled outline is cut on a 12-unit mesh, so one boiled frame of the cat is a 139 KB
-  SVG against 10 KB unboiled. Baking it into Lottie as one hold key per drawing per shape (`boil-bake.ts`, payload
-  only) adds 9.4 MB raw / 1.9 MB brotli for the 6 s cat on twos and 1.7 MB / 353 KB for the street scene. A
-  3-drawing boil cycle, the classic hand-drawn loop, would be 30 and 24 times smaller (I, arithmetic).
+- **Transport compression decides the ranking.** Served with brotli, Lottie JSON (1.1 to 3.1 KB, owl 11.4) and even
+  the `.anima` (0.9 to 1.9 KB, owl 15.4) are smaller than dotLottie (1.7 to 5.6 KB, owl 21.8) in every scene; with
+  gzip, Lottie JSON still is in every scene. dotLottie is the smallest self-contained, already-compressed file
+  (deflate), which matters only where nothing compresses in transit: app bundles, downloads, some CDNs.
+- Lottie JSON is near the minified `.anima` size, except where a property's x and y keys sit at different times:
+  the exporter then bakes it per frame (I, `lottie.ts`), so the walk's Lottie is 2.5 times its `.anima` (420
+  keyframes, M).
+- The HTML embed adds the player bundle (32.0 KB raw, 11.5 KB brotli) to the document.
+- **Boil is heavy geometry.** The boiled outline is cut on a 12-unit mesh, so one boiled frame of the cat is a 139 KB
+  SVG against 10 KB unboiled (M). `boil-bake.ts` sizes the payload of one hold key per drawing per shape in the
+  exporter's path encoding: 9.4 MB raw / 1.9 MB brotli for the 6 s cat on twos, 1.7 MB / 353 KB for the street
+  scene. This is an estimate: no such Lottie was built or played, and in ink the bands would add their own copies,
+  so the ink figures are lower bounds. A 3-drawing boil cycle, the classic hand-drawn loop, would be 30 and 24 times
+  smaller (I, arithmetic).
 - The baked SMIL flipbook is 0.6 to 43 MB raw. Brotli finds the repetition (8 KB for the smooth cat, 107 KB for the
-  owl); boil defeats it (2.7 MB), and gzip's 32 KB window mostly misses it (`out/results.md`).
+  owl); boil defeats it (2.7 MB), and gzip's 32 KB window mostly misses it.
 - Video is the fallback, not the vector goal: 0.3 to 2 MB per 6 s clip at 1x, bound to that resolution.
 
 ## Format by criterion
 
 | Criterion | `.anima` + player / embed | Lottie JSON | dotLottie v2 | Animated SVG | Rive `.riv` | Video / APNG / WebP |
 | --- | --- | --- | --- | --- | --- | --- |
-| Vector fidelity | Exact (M) | Within 1/255 without boil in 3 players (M); text not exported, images, blur, shadow and clipping top level only, all warned | Same Lottie (M, ThorVG) | Static `exportSvg` exact ([Stage 3](../stage3/ACCEPTANCE.md)); flipbook exact (M) | We cannot write it | Raster, resolution-bound |
+| Vector fidelity | Exact renderer (M) | Within 0.4/255 (owl 0.9) without boil in 3 players (M); text not exported, images, blur, shadow and clipping top level only, all warned | Same Lottie (M, ThorVG) | Static `exportSvg` exact ([Stage 3](../stage3/ACCEPTANCE.md)); flipbook within 0.04/255 on cartoons (M) | We cannot write it | Raster, resolution-bound |
 | Easing | All eases | Every RaveAnima ease is a cubic, exported as bezier keys (M: walk 0.003/255) | Same | Flipbook bakes; SMIL `keySplines` could carry it (I) | n/a | Baked |
-| Holds, on twos/threes | Yes | Hold keys (`h: 1`, [spec](https://github.com/lottie/lottie-spec/blob/main/schema/properties/base-keyframe.json)) baked per drawing, camera keys left smooth (M) | Same | Flipbook bakes; [`calcMode="discrete"`](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/calcMode) | n/a | Baked |
+| Holds, on twos/threes | Yes | Hold keys (`h: 1`, [spec](https://github.com/lottie/lottie-spec/blob/main/schema/properties/base-keyframe.json)) per drawing, camera keys left smooth; matched on threes, weakly on twos (M) | Same | Flipbook bakes; [`calcMode="discrete"`](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/calcMode) | n/a | Baked |
 | Loops | none / loop / pingpong | No loop field, the player decides ([spec](https://github.com/lottie/lottie-spec/blob/main/docs/specs/composition.md)); pingpong lost silently (I: the exporter never reads `loop`) | PlaybackState `loop`, `mode: "Bounce"` ([spec](https://dotlottie.io/spec/2.0/)) | `repeatCount` | n/a | Player loop only |
-| Several clips | Yes | One per file; the others dropped without a warning (M) | Many animations per file (M: owl's 3 clips, 47 KB) | No | n/a | One |
-| State machines | Yes, pointer listeners | Dropped without a warning (M) | [Spec](https://dotlottie.io/spec/2.0/): states, guards, inputs, pointer interactions by `layerName`, tweened transitions; not exported | Needs JS | Yes ([docs](https://rive.app/docs/runtimes/getting-started)) | No |
+| Several clips | Yes | One per file; the others dropped without a warning (M) | Many animations per file (M: owl's 3 clips packed, 47 KB; not played) | No | n/a | One |
+| State machines | Yes; pointer probe passed (M) | Dropped without a warning (M) | [Spec](https://dotlottie.io/spec/2.0/): states, guards, inputs, pointer interactions by `layerName`, tweened transitions; not exported | Needs JS | Yes ([docs](https://rive.app/docs/runtimes/getting-started)) | No |
 | Camera | Group transform | Nested group transforms (M: 0.027/255) | Same | Baked | n/a | Baked |
 | Tone (ink, mono) | Yes | Recoloured shapes and ink bands (M: 0.05 to 0.33/255); images keep colour, warned | Same | Yes | n/a | Baked |
-| Line boil | Yes, procedural | Lost, warned (M: 1.3 to 7/255); bakeable as path keys at MB scale (M, estimate) | Same | Flipbook bakes it, MB scale (M) | n/a | Baked |
+| Line boil | Yes, procedural | Lost, warned (M: 1.3 to 7/255); bakeable as path keys at an estimated MB scale | Same | Flipbook bakes it, MB scale (M) | n/a | Baked |
 | Players | Browsers only (web component, Canvas2D) | lottie-web, lottie-android, lottie-ios, Skottie, ThorVG, Windows; hold keys supported everywhere in [Airbnb's table](https://github.com/airbnb/lottie/blob/master/supported-features.md) | [dotlottie-rs](https://github.com/LottieFiles/dotlottie-rs) on ThorVG: web, Android, iOS, Flutter, React Native | Browsers, [97 % SMIL](https://caniuse.com/svg-smil), also in `<img>` ([spec](https://w3c.github.io/svgwg/specs/integration/)); no native mobile playback (I); [Gmail rasterises](https://www.caniemail.com/features/image-svg/) | Official MIT runtimes: web, mobile, C++, game engines ([docs](https://rive.app/docs/runtimes/getting-started)) | Everywhere; transparent video needs [HEVC-alpha](https://developer.apple.com/videos/play/wwdc2019/506/) plus [WebM](https://caniuse.com/webm) |
-| Tooling | Our CLI, MCP, editor | [LAC schema](https://github.com/lottie/lottie-specs-js): 0 errors, only Bodymovin legacy-field warnings (`v`, `ddd`, `sr`, `st`, `bm`, `meta`) (M); large ecosystem | [`dotlottie-js`](https://github.com/dotlottie/dotlottie-js) writes it (M) | Any SVG tool; no structure left for editing | Rive editor; [RML](https://rive.app/docs/runtimes/advanced-topic/rml) compiled by the Rive CLI | Any |
+| Tooling | Our CLI, MCP, editor | `@lottie-animation-community/lottie-specs` 0.3.2 ([LAC schema](https://github.com/lottie/lottie-specs-js)) on each scene's active-clip `lottie.json` (not per-clip files or `.lottie`): 0 errors, only Bodymovin legacy-field warnings (`v`, `ddd`, `sr`, `st`, `bm`, `meta`) (M) | [`dotlottie-js`](https://github.com/dotlottie/dotlottie-js) writes it (M) | Any SVG tool; no structure left for editing | Rive editor; [RML](https://rive.app/docs/runtimes/advanced-topic/rml) compiled by the Rive CLI | Any |
 | Audio (note) | None | Not in the spec; lottie-web plays audio layers [through Howler](https://github.com/airbnb/lottie-web/wiki/Audio) | Not in the spec | No | [Audio events](https://rive.app/docs/editor/events/audio-events) | Native |
 
 ### Animated SVG
 
-No exporter exists (`exportSvg` writes one frame). The baked flipbook shows browsers play the result exactly, but it
-is MB-scale and browser-only. A structural SMIL exporter (`animateTransform` per track, `keySplines`, discrete `d`
+No exporter exists (`exportSvg` writes one frame). The baked flipbook shows browsers play the result faithfully, but
+it is MB-scale and browser-only. A structural SMIL exporter (`animateTransform` per track, `keySplines`, discrete `d`
 values for boil) is feasible (I) but would do Lottie's job for fewer players: SVG has no native animated playback on
 Android or iOS (I), and CSS `d` morphing [does nothing in Safari](https://github.com/mdn/browser-compat-data/blob/main/css/properties/d.json).
 Not recommended beyond a possible web-only niche.
@@ -126,10 +168,13 @@ Not recommended beyond a possible web-only niche.
 RaveAnima cannot write `.riv`, and this report does not reverse-engineer it. From public docs only: the binary
 format [is documented](https://rive.app/docs/runtimes/advanced-topic/format) (major version 7; "Runtimes are
 compatible with only a single major Rive export format version") and names the Rive editor as its producer; the
-official runtimes are MIT; RML, a text form of a Rive file, is compiled to `.riv` by the Rive CLI, whose licence and
-account terms the docs we read do not state. Writing `.riv` directly means tracking a vendor format without a
-conformance suite; going through the Rive CLI adds a proprietary tool to the pipeline. Revisit only if dotLottie's
-state machines prove too weak for a real cartoon.
+official runtimes are MIT. RML, a text form of a Rive file, is compiled to `.riv` by the Rive CLI. Per its
+[getting-started page](https://rive.app/docs/cli/getting-started) it builds locally without signing in, but
+`--publish` (signing, required for scripted files on the web) and `.rev` export need an account, a publish is
+watermarked unless its Workspace is on the Cadet plan or higher, and usage counts against a Workspace's monthly
+allowance; the CLI's licence is not stated. Writing `.riv` directly means tracking a vendor format without a
+conformance suite; going through the CLI adds a proprietary, plan-metered tool to the pipeline. Revisit only if
+dotLottie's state machines prove too weak for a real cartoon.
 
 ### Others, one line each
 
@@ -148,28 +193,29 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
    for it, so a `pingpong` clip plays forward in every player. dotLottie can carry it.
 3. **`<anima-player>` has no public seek.** Tests and hosts set its `time` field; a `currentTime` or `frame` setter
    would also let pages keep it in step with something else.
-4. **`createEditor(doc)` edits the object it is given.** Not a bug, but a trap: an early harness run restyled a
-   shared document and exported the wrong videos. Callers pass a copy.
+4. **`createEditor(doc)` edits the object it is given** rather than a copy; callers that reuse the document must pass
+   a clone.
 
 ## Follow-up work, ranked
 
 1. Warn about dropped clips, state machines and loop mode in `exportLottie` (findings 1 and 2). Small, no format work.
 2. dotLottie export: every clip as an animation and the loop mode as PlaybackState `loop` / `mode`, zipped in core or
-   headless. Small; it is the smallest delivery measured.
+   headless. Small; the point is one portable file with all clips and playback settings, which Lottie JSON cannot
+   hold, and the base for item 3. Not size: brotli'd Lottie JSON is smaller.
 3. State machine to dotLottie: states to PlaybackStates, bool/number/trigger inputs to Boolean/Numeric/Event inputs
    and guards, listeners to pointer interactions. Gaps to settle first: listeners on nested nodes (the exporter emits
    only top-level nodes as layers, interactions target `layerName`), crossfade `duration` against Tweened
    transitions (the spec does not say a tween crossfades two animations), `exitTime`. Verify in dotlottie-web
    before promising it.
 4. Optional boil baking for Lottie: per-shape hold path keys with a boil cycle of a few drawings and coarser cuts, to
-   keep the file in the hundreds of KB. Measure against the numbers above.
+   keep the file in the hundreds of KB. Build it and measure it in the players; the numbers above are estimates.
 5. A public seek on `<anima-player>` (finding 3).
 6. Text to paths for Lottie (already warned), if text appears in real cartoons.
 7. Not planned: a structural SMIL exporter, a `.riv` writer, a new format.
 
 ## Not verified
 
-The Rive CLI's licence and account terms; whether dotLottie Tweened transitions crossfade two animations; native SVG
-animation on iOS (no primary source either way); Lottie blur and shadow support beyond Airbnb's table, which marks it
-unknown for the web renderers. The mobile Lottie players (Android, iOS) were not run: their support is from Airbnb's
-table.
+The Rive CLI's licence; whether dotLottie Tweened transitions crossfade two animations; native SVG animation on iOS
+(no primary source either way); Lottie blur and shadow support beyond Airbnb's table, which marks it unknown for the
+web renderers. The mobile Lottie players (Android, iOS) were not run: their support is from Airbnb's table. The
+multi-clip `.lottie` was packed but not played.

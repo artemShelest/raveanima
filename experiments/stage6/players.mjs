@@ -153,6 +153,32 @@ const CHROME_PLAYERS = {
   },
 };
 
+// Real pointer events on the HTML embed's running state machine: the state after hovering the artboard's centre,
+// clicking it, and leaving and waiting out the clip.
+async function stateMachineProbe(browser, base, id) {
+  const m = manifestOf(id);
+  if (!m.stateMachines) return null;
+  const ctx = await browser.newContext({ viewport: { width: m.width, height: m.height }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/out/${id}/embed.html`);
+  await page.waitForFunction("!!document.querySelector('anima-player')?.machine");
+  const state = () => page.evaluate(() => document.querySelector("anima-player").state);
+  const settle = (ms) => page.waitForTimeout(ms);
+  const steps = { initial: await state() };
+  await page.mouse.move(m.width / 2, m.height / 2);
+  await settle(500);
+  steps.hover = await state();
+  await page.mouse.down();
+  await page.mouse.up();
+  await settle(200);
+  steps.click = await state();
+  await page.mouse.move(1, 1);
+  await settle(2000);
+  steps.leave = await state();
+  await ctx.close();
+  return steps;
+}
+
 async function chromeRenders(browser, base, id) {
   const m = manifestOf(id);
   const errors = {};
@@ -184,9 +210,11 @@ async function main() {
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ executablePath: opts.chrome, args: ["--disable-gpu"] });
-  const run = { chrome: browser.version(), players: {}, lottieSpec: {} };
+  const run = { chrome: browser.version(), players: {}, lottieSpec: {}, stateMachine: {} };
   for (const id of scenes) {
     run.lottieSpec[id] = validateLottie(id);
+    const sm = await stateMachineProbe(browser, base, id);
+    if (sm) run.stateMachine[id] = sm;
     await packDotLottie(id);
     const errors = {};
     try {

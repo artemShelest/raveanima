@@ -59,10 +59,14 @@ Sampled frames (`sampleFrames`): 0 to 3 (each hold on twos), the quarter points,
 | `ref/`, `ref-noboil/`, `ref-smooth/` | RaveAnima's PNG at each sampled frame; the same without boil; without boil and holds (controls). |
 | `skottie/`, `lottie-web/`, `dotlottie/`, `smil-flipbook/`, `html-embed/` | Each player's frame. lottie-web uses its SVG renderer; dotlottie is `@lottiefiles/dotlottie-web` (ThorVG). |
 | `sheet.jpg` | Reference and every player at one sampled frame. |
-| `players.json` | Chrome version, player errors, Lottie schema check (`@lottie-animation-community/lottie-specs`). |
-| `results.json`, `results.md` | Sizes (raw, gzip -9, brotli 11) and fidelity tables. |
+| `players.json` | Chrome version, player errors, Lottie schema check (`@lottie-animation-community/lottie-specs`, each scene's `lottie.json`), the embed's state machine probe. |
+| `results.json`, `results.md` | Sizes (raw, gzip -9, brotli 11) and fidelity tables: mean and worst sampled frame, against the unboiled render, frames inside a hold against the smooth control. |
 
-Fidelity is the Stage 4 metric (`../stage4/fidelity.ts`): mean absolute channel difference out of 255 and the
-share of pixels where a channel differs by more than 32. The flipbook is sampled mid-frame, off the discrete
+`measure.ts` also writes `results.md` and a copy of `players.json` to the committed [results/](results/), the run
+the report quotes.
+
+Fidelity is the Stage 4 metric (`../stage4/fidelity.ts`) per frame: mean absolute channel difference out of 255
+and the share of pixels where a channel differs by more than 32. The flipbook is sampled mid-frame, off the discrete
 SMIL boundaries. `<anima-player>` has no public seek, so the harness pauses it and sets its `time` field, and turns
-a state machine off (`state-machine="none"`) to compare the clip.
+a state machine off (`state-machine="none"`) to compare the clip. Before that, the state machine probe moves the
+mouse onto the artboard's centre, clicks and leaves, and records the state after each step.
