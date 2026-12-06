@@ -30749,6 +30749,7 @@ function parseSvg(svg, opts = {}) {
 
 // ../core/src/commands-edit.ts
 var Id2 = external_exports.string().min(1);
+var STRETCH_TOLERANCE_PX = 0.5;
 function collect(doc, ids) {
   const nodes = {};
   const walk2 = (id) => {
@@ -31114,17 +31115,33 @@ var editCommands = [
   defineCommand({
     id: "import.svg",
     title: "Import SVG",
-    description: "Import SVG markup as editable paths and groups (transforms baked, gradients kept). Fits into `width` px if given, placed with its top-left at x,y (default: centred on the artboard).",
-    params: external_exports.object({ svg: external_exports.string().min(1), x: external_exports.number().optional(), y: external_exports.number().optional(), width: external_exports.number().positive().optional(), parent: Id2.nullable().optional(), name: external_exports.string().optional() }),
+    description: "Import SVG markup as editable paths and groups (transforms baked, gradients kept). Fits into `width` px if given, placed with its top-left at x,y (default: centred on the artboard). `height` with `width` stretches the group (its scaleY) to that box when it differs from the SVG's aspect by more than half a pixel. Coordinates are in `parent`'s space; `index` is the stacking position in it (0 = bottom, default top). `style` sets the group's opacity, blur and shadow.",
+    params: external_exports.object({
+      svg: external_exports.string().min(1),
+      x: external_exports.number().optional(),
+      y: external_exports.number().optional(),
+      width: external_exports.number().positive().optional(),
+      height: external_exports.number().positive().optional(),
+      parent: Id2.nullable().optional(),
+      index: external_exports.number().int().min(0).optional(),
+      name: external_exports.string().optional(),
+      style: NodePatch.pick({ opacity: true, blur: true, shadow: true }).optional()
+    }),
     mutates: true,
     run: ({ doc, editor }, p) => {
+      if (p.height && !p.width) throw new Error("import.svg: height needs width");
       const res = parseSvg(p.svg);
       const [vx, vy, vw, vh] = res.viewBox;
       const scale = p.width ? p.width / vw : res.width / vw;
       const w = vw * scale, h = vh * scale;
       const ox = p.x ?? (doc.width - w) / 2, oy = p.y ?? (doc.height - h) / 2;
       const g = makeNode(doc, "group", { name: p.name ?? "SVG" });
-      insertNode(doc, g, p.parent ?? null);
+      if (p.height && Math.abs(p.height - h) > STRETCH_TOLERANCE_PX) {
+        g.transform.scaleY = p.height / h;
+        g.transform.y = oy * (1 - g.transform.scaleY);
+      }
+      if (p.style) applyPatch(g, p.style);
+      insertNode(doc, g, p.parent ?? null, p.index);
       svgToNodes(doc, res.nodes, g.id, (x, y) => ({ x: ox + (x - vx) * scale, y: oy + (y - vy) * scale }), scale);
       editor.state.selection = [g.id];
       return { id: g.id, nodes: Object.keys(doc.nodes).length, warnings: res.warnings };
@@ -32434,6 +32451,105 @@ function prepareUnlimitedSvg(img) {
   return { image: pad(fitted, padX, padY), prep };
 }
 
+// ../agent/src/usvg-input.ts
+var USVG_MAX_BYTES = 32 * 1024 * 1024;
+var tagAt = (b, at, tag) => [...tag].every((ch, i) => b[at + i] === ch.charCodeAt(0));
+function jpegSize(b, v) {
+  let i = 2;
+  while (i + 9 <= b.length && b[i] === 255) {
+    const m = b[i + 1];
+    if (m === 255) i++;
+    else if (m >= 192 && m <= 207 && m !== 196 && m !== 200 && m !== 204) return { height: v.getUint16(i + 5), width: v.getUint16(i + 7) };
+    else if (m === 1 || m >= 208 && m <= 216) i += 2;
+    else if (m === 217 || m === 218) break;
+    else i += 2 + v.getUint16(i + 2);
+  }
+  throw new Error("The JPEG has no readable frame header.");
+}
+function webpSize(b, v) {
+  if (tagAt(b, 12, "VP8 ") && b[23] === 157 && b[24] === 1 && b[25] === 42) return { width: v.getUint16(26, true) & 16383, height: v.getUint16(28, true) & 16383 };
+  if (tagAt(b, 12, "VP8L") && b[20] === 47) {
+    const bits = v.getUint32(21, true);
+    return { width: (bits & 16383) + 1, height: (bits >>> 14 & 16383) + 1 };
+  }
+  if (tagAt(b, 12, "VP8X")) return { width: 1 + (b[24] | b[25] << 8 | b[26] << 16), height: 1 + (b[27] | b[28] << 8 | b[29] << 16) };
+  throw new Error("The WebP has no readable frame header.");
+}
+function imageHeader(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length >= 24 && tagAt(b, 0, "\x89PNG\r\n\n") && tagAt(b, 12, "IHDR")) return { format: "png", width: v.getUint32(16), height: v.getUint32(20) };
+  if (b.length >= 30 && tagAt(b, 0, "RIFF") && tagAt(b, 8, "WEBP")) return { format: "webp", ...webpSize(b, v) };
+  if (b.length >= 4 && b[0] === 255 && b[1] === 216) return { format: "jpeg", ...jpegSize(b, v) };
+  throw new Error("Unlimited-SVG takes a PNG, JPEG or WebP image.");
+}
+function checkImageSize(width, height) {
+  if (width < 1 || height < 1) throw new Error(`The image header gives no size (${width}x${height}).`);
+  if (width > USVG_MAX_SIDE || height > USVG_MAX_SIDE || width * height > USVG_MAX_PIXELS) {
+    throw new Error(`The image is ${width}x${height}; Unlimited-SVG takes at most ${USVG_MAX_SIDE} px per side and ${USVG_MAX_PIXELS / 1e6} MP.`);
+  }
+}
+function checkImageHeader(b) {
+  if (b.length > USVG_MAX_BYTES) throw new Error(`The image is ${b.length} bytes; Unlimited-SVG takes at most ${USVG_MAX_BYTES / 2 ** 20} MiB.`);
+  const { format, width, height } = imageHeader(b);
+  checkImageSize(width, height);
+  return format;
+}
+function base64Payload(src) {
+  const m = /^data:[^,]*;base64,/i.exec(src);
+  if (!m) throw new Error("The image is not embedded as base64 data; replace it from a file to vectorize it.");
+  return src.slice(m[0].length);
+}
+function dataUrlBytes(src) {
+  const b64 = base64Payload(src);
+  if (b64.length * 3 / 4 > USVG_MAX_BYTES + 3) throw new Error(`The image is over ${USVG_MAX_BYTES / 2 ** 20} MiB, the Unlimited-SVG limit.`);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// ../agent/src/usvg-node.ts
+var vectorName = (layer) => layer.replace(/\.(png|jpe?g|webp)$/i, "").replace(/ reference$/, "") || "Vector";
+function ancestors(doc, id) {
+  const out = [];
+  for (let n = doc.nodes[id]; n; n = n.parent ? doc.nodes[n.parent] : void 0) out.push(n);
+  return out;
+}
+function vectorizeTarget(doc, id, name) {
+  const image = doc.nodes[id];
+  if (!image) throw new Error(`No node "${id}".`);
+  if (image.type !== "image") throw new Error(`"${image.name}" is a ${image.type}; vectorize needs an image layer.`);
+  const locked = ancestors(doc, id).find((n) => n.locked);
+  if (locked) throw new Error(`"${locked.name}" is locked; unlock it to vectorize "${image.name}".`);
+  if (doc.animations.some((a2) => a2.tracks.some((t) => t.nodeId === id))) {
+    throw new Error(`"${image.name}" is animated; the vector group would not follow its tracks. Remove its tracks first (track.delete), then vectorize.`);
+  }
+  if (!(image.width > 0 && image.height > 0)) throw new Error(`"${image.name}" is ${image.width} x ${image.height}; give it a size first.`);
+  const { rotation, scaleX, scaleY } = image.transform;
+  if (scaleX === 0 || scaleY === 0) throw new Error(`"${image.name}" has a zero scale; give it a visible size first.`);
+  if (rotation % 360 !== 0 || scaleX < 0 || scaleY < 0) throw new Error(`"${image.name}" is rotated or flipped; reset its rotation and keep its scales positive.`);
+  base64Payload(image.src);
+  const m = localMatrix(image.transform);
+  const a = apply(m, -image.width / 2, -image.height / 2);
+  const b = apply(m, image.width / 2, image.height / 2);
+  return { image, name: name ?? vectorName(image.name), box: { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y } };
+}
+function vectorizeNodeSteps(doc, id, svg, name) {
+  const target = vectorizeTarget(doc, id, name);
+  const { image, box } = target;
+  const siblings = image.parent ? doc.nodes[image.parent].children : doc.root;
+  return {
+    target,
+    steps: [
+      { command: "node.update", params: { id, props: { visible: false, name: `${target.name} reference` } } },
+      {
+        command: "import.svg",
+        params: { svg, name: target.name, parent: image.parent, index: siblings.indexOf(id) + 1, ...box, style: { opacity: image.opacity, blur: image.blur, shadow: image.shadow } }
+      }
+    ]
+  };
+}
+
 // ../agent/src/vectorize.ts
 var USVG_DEFAULT_MODEL = "hf.co/Pragmaticl/Unlimited-SVG-GGUF:Q8_0";
 var USVG_MODELS = Object.freeze({
@@ -32504,6 +32620,11 @@ async function checkVectorRuntime(client, model, opts) {
   const message = status === "ok" ? `Single 2048 view (${res.promptTokens} prompt tokens).` : tokenMessage(res.promptTokens, expected.promptTokens);
   return { ...found, version: version2, status, message, promptTokens: res.promptTokens, expectedTokens: expected.promptTokens };
 }
+async function requireVectorRuntime(client, model, opts) {
+  const check2 = await checkVectorRuntime(client, model, opts);
+  if (check2.status !== "ok") throw new Error(`${check2.message} Nothing was imported.`);
+  return check2;
+}
 function vetted(svg, what) {
   const vet = vetSvg(svg);
   if (!vet.ok) throw new Error(`The model's ${what} was rejected: ${clip2(vet.errors.join("; "))}.`);
@@ -32512,7 +32633,7 @@ function vetted(svg, what) {
 async function vectorize(client, model, rgba, opts) {
   const { expected, ...check2 } = await modelCheck(client, model, opts.signal);
   if (check2.status !== "ok" || !expected) throw new Error(check2.message);
-  const { image, prep } = prepareUnlimitedSvg(rgba);
+  const { image, prep } = await (opts.prepare ?? prepareUnlimitedSvg)(rgba);
   const { response, ...stats } = await generate(client, model, image, USVG_OPTIONS.num_predict, opts);
   if (stats.doneReason === "length") throw new Error(`The model's SVG was cut off at ${USVG_OPTIONS.num_predict} tokens.`);
   if (stats.promptTokens !== expected.promptTokens) throw new Error(tokenMessage(stats.promptTokens, expected.promptTokens));
@@ -42460,49 +42581,8 @@ var StdioServerTransport = class {
 import { closeSync, constants, fstatSync, openSync, readFileSync as readFileSync3 } from "node:fs";
 import { basename } from "node:path";
 import { createCanvas as createCanvas2, ImageData, loadImage as loadImage2 } from "@napi-rs/canvas";
-var USVG_MAX_BYTES = 32 * 1024 * 1024;
 var REFERENCE_MAX_BYTES = 2 * 1024 * 1024;
 var REFERENCE_MIN_SIDE = 256;
-var tagAt = (b, at, tag) => [...tag].every((ch, i) => b[at + i] === ch.charCodeAt(0));
-function jpegSize(b, v) {
-  let i = 2;
-  while (i + 9 <= b.length && b[i] === 255) {
-    const m = b[i + 1];
-    if (m === 255) i++;
-    else if (m >= 192 && m <= 207 && m !== 196 && m !== 200 && m !== 204) return { height: v.getUint16(i + 5), width: v.getUint16(i + 7) };
-    else if (m === 1 || m >= 208 && m <= 216) i += 2;
-    else if (m === 217 || m === 218) break;
-    else i += 2 + v.getUint16(i + 2);
-  }
-  throw new Error("The JPEG has no readable frame header.");
-}
-function webpSize(b, v) {
-  if (tagAt(b, 12, "VP8 ") && b[23] === 157 && b[24] === 1 && b[25] === 42) return { width: v.getUint16(26, true) & 16383, height: v.getUint16(28, true) & 16383 };
-  if (tagAt(b, 12, "VP8L") && b[20] === 47) {
-    const bits = v.getUint32(21, true);
-    return { width: (bits & 16383) + 1, height: (bits >>> 14 & 16383) + 1 };
-  }
-  if (tagAt(b, 12, "VP8X")) return { width: 1 + (b[24] | b[25] << 8 | b[26] << 16), height: 1 + (b[27] | b[28] << 8 | b[29] << 16) };
-  throw new Error("The WebP has no readable frame header.");
-}
-function imageHeader(b) {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (b.length >= 24 && tagAt(b, 0, "\x89PNG\r\n\n") && tagAt(b, 12, "IHDR")) return { format: "png", width: v.getUint32(16), height: v.getUint32(20) };
-  if (b.length >= 30 && tagAt(b, 0, "RIFF") && tagAt(b, 8, "WEBP")) return { format: "webp", ...webpSize(b, v) };
-  if (b.length >= 4 && b[0] === 255 && b[1] === 216) return { format: "jpeg", ...jpegSize(b, v) };
-  throw new Error("Unlimited-SVG takes a PNG, JPEG or WebP image.");
-}
-function checkSize(width, height) {
-  if (width < 1 || height < 1) throw new Error(`The image header gives no size (${width}x${height}).`);
-  if (width > USVG_MAX_SIDE || height > USVG_MAX_SIDE || width * height > USVG_MAX_PIXELS) {
-    throw new Error(`The image is ${width}x${height}; Unlimited-SVG takes at most ${USVG_MAX_SIDE} px per side and ${USVG_MAX_PIXELS / 1e6} MP.`);
-  }
-}
-function checkImageHeader(b) {
-  const { format, width, height } = imageHeader(b);
-  checkSize(width, height);
-  return format;
-}
 function readImageFile(path) {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
@@ -42517,7 +42597,7 @@ function readImageFile(path) {
 async function decodeImage(bytes) {
   checkImageHeader(bytes);
   const img = await loadImage2(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
-  checkSize(img.width, img.height);
+  checkImageSize(img.width, img.height);
   const ctx = createCanvas2(img.width, img.height).getContext("2d");
   ctx.drawImage(img, 0, 0);
   return { width: img.width, height: img.height, data: ctx.getImageData(0, 0, img.width, img.height).data };
@@ -42548,12 +42628,9 @@ function checkPlacement({ width, x, y }) {
   if (width !== void 0 && !(width > 0 && Number.isFinite(width))) throw new Error(`width must be a positive number, got ${width}.`);
   for (const [k, n] of Object.entries({ x, y })) if (n !== void 0 && !Number.isFinite(n)) throw new Error(`${k} must be a number, got ${n}.`);
 }
-async function vectorizeImage(backend, client, model, path, opts = {}) {
-  checkPlacement(opts);
-  const bytes = readImageFile(path);
+async function runModel(client, model, bytes, opts) {
   checkImageHeader(bytes);
-  const check2 = await checkVectorRuntime(client, model, { encodePng, signal: opts.signal });
-  if (check2.status !== "ok") throw new Error(`${check2.message} Nothing was imported.`);
+  await requireVectorRuntime(client, model, { encodePng, signal: opts.signal });
   const rgba = await decodeImage(bytes);
   let input2;
   const encodeInput = async (img) => {
@@ -42563,6 +42640,11 @@ async function vectorizeImage(backend, client, model, path, opts = {}) {
     return png;
   };
   const res = await vectorizeReference(client, model, rgba, { encodePng: encodeInput, signal: opts.signal });
+  return { res, input: input2 };
+}
+async function vectorizeImage(backend, client, model, path, opts = {}) {
+  checkPlacement(opts);
+  const { res, input: input2 } = await runModel(client, model, readImageFile(path), opts);
   const box = placeViewBox(await backend.document(), res.viewBox, opts);
   const name = opts.name ?? basename(path).replace(/\.[^.]*$/, "");
   const src = `data:image/jpeg;base64,${(await referenceJpeg(input2, res.prep)).toString("base64")}`;
@@ -42578,6 +42660,17 @@ async function vectorizeImage(backend, client, model, path, opts = {}) {
     { command: "import.svg", params: { svg: res.svg, name, width: box.width, x: box.x, y: box.y } }
   ]);
   return { id: svg.id, referenceId: ref.id, box, nodes: svg.nodes, warnings: svg.warnings, stats: res.stats };
+}
+async function vectorizeNode(backend, client, model, nodeId, opts = {}) {
+  const { src } = vectorizeTarget(await backend.document(), nodeId).image;
+  const { res } = await runModel(client, model, dataUrlBytes(src), opts);
+  const doc = await backend.document();
+  if (doc.nodes[nodeId]?.src !== src) {
+    throw new Error("The image changed while vectorizing; nothing was imported.");
+  }
+  const { target, steps } = vectorizeNodeSteps(doc, nodeId, res.svg, opts.name);
+  const [, svg] = await backend.batch(steps);
+  return { id: svg.id, referenceId: nodeId, box: target.box, nodes: svg.nodes, warnings: svg.warnings, stats: res.stats };
 }
 
 // src/mcp.ts
@@ -42725,10 +42818,17 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       "reference_vectorize",
       {
         title: "Vectorize a reference image",
-        description: "Opt-in Unlimited-SVG on the local patched Ollama: turn a .png/.jpg/.webp (absolute path) into editable paths in a new group; takes minutes. Fits the artboard, centred, unless width (px) and top-left x,y are given. The image is kept as a hidden reference node below the group; one undo step. An unverified runtime or a rejected SVG imports nothing.",
-        inputSchema: { path: external_exports.string(), width: external_exports.number().positive().optional(), x: external_exports.number().optional(), y: external_exports.number().optional(), name: external_exports.string().optional() }
+        description: "Opt-in Unlimited-SVG on the local patched Ollama: turn a .png/.jpg/.webp into editable paths in a new group; takes minutes. Give exactly one of path (absolute) or nodeId (an embedded image layer). A path fits the artboard, centred, unless width (px) and top-left x,y are given, and is kept as a hidden reference node below the group. A nodeId's group lands on the image's box directly above it, and the image becomes the hidden reference. One undo step. An unverified runtime or a rejected SVG imports nothing.",
+        inputSchema: { path: external_exports.string().optional(), nodeId: external_exports.string().optional(), width: external_exports.number().positive().optional(), x: external_exports.number().optional(), y: external_exports.number().optional(), name: external_exports.string().optional() }
       },
-      guard(async ({ path, ...opts }, { signal }) => text(await vectorizeImage(backend, vectorize2.client, vectorize2.model, safePath(path), { ...opts, signal })))
+      guard(async ({ path, nodeId, ...opts }, { signal }) => {
+        if (!path === !nodeId) throw new Error("Give exactly one of path or nodeId.");
+        if (nodeId) {
+          if ((opts.width ?? opts.x ?? opts.y) !== void 0) throw new Error("nodeId places the result on the image node's box; drop width, x and y.");
+          return text(await vectorizeNode(backend, vectorize2.client, vectorize2.model, nodeId, { name: opts.name, signal }));
+        }
+        return text(await vectorizeImage(backend, vectorize2.client, vectorize2.model, safePath(path), { ...opts, signal }));
+      })
     );
     server.registerTool(
       "reference_vectorize_check",
@@ -42757,8 +42857,10 @@ Usage ("anima" is an alias of "raveanima"):
                                                           contact sheet (--keys: sample around keyframes)
   raveanima vectorize <file.anima> <image> --ollama <url> [--model name] [--name text] [--width px] [--x px] [--y px]
                       [--dump-input out.png]
-                                                          PNG/JPEG/WebP to vector paths via opt-in Unlimited-SVG,
-                                                          see docs/UNLIMITED_SVG.md (--check: runtime self-test only)
+  raveanima vectorize <file.anima> --node <id> --ollama <url> [--model name] [--name text] [--dump-input out.png]
+                                                          PNG/JPEG/WebP (file or embedded image node) to vector paths
+                                                          via opt-in Unlimited-SVG, see docs/UNLIMITED_SVG.md
+                                                          (--check: runtime self-test only)
   raveanima commands [--filter text] [--json]
   raveanima guide                                         primer for agents
   raveanima mcp [--live] [--port ${DEFAULT_BRIDGE_PORT}] [--token-file path] [--root dir]...
@@ -42809,6 +42911,7 @@ async function main(argv = process.argv.slice(2)) {
       model: { type: "string" },
       check: { type: "boolean" },
       "dump-input": { type: "string" },
+      node: { type: "string" },
       name: { type: "string" },
       x: { type: "string" },
       y: { type: "string" },
@@ -42872,16 +42975,12 @@ ${ATTRIBUTION}`);
         return print(status);
       }
       const [file2, image] = rest;
-      if (!file2 || !image) fail("vectorize: usage raveanima vectorize <file.anima> <image> --ollama <url>");
+      if (!file2 || !image === !o.node) fail("vectorize: usage raveanima vectorize <file.anima> (<image> | --node <id>) --ollama <url>");
+      if (o.node && (o.width ?? o.x ?? o.y) !== void 0) fail("vectorize: --node places the result on the image node's box; drop --width, --x and --y");
       const backend = new LocalBackend(createEditor(readDocument(file2)));
       const dump = o["dump-input"];
-      const result = await vectorizeImage(backend, client, model, image, {
-        name: o.name,
-        width: num(o.width),
-        x: num(o.x),
-        y: num(o.y),
-        onInput: dump ? (png) => writeFileSync2(dump, png) : void 0
-      });
+      const onInput = dump ? (png) => writeFileSync2(dump, png) : void 0;
+      const result = o.node ? await vectorizeNode(backend, client, model, o.node, { name: o.name, onInput }) : await vectorizeImage(backend, client, model, image, { name: o.name, width: num(o.width), x: num(o.x), y: num(o.y), onInput });
       writeDocument(file2, backend.editor.doc);
       return print(result);
     }

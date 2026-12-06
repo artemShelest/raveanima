@@ -1,6 +1,7 @@
 import { isColor, type AnimaNode, type Paint } from "@raveanima/core";
 import { currentValue, editor, editProp, getUi, run, setUi, trackInfo, useStore, viewDoc } from "../store";
 import { Diamond, Icon } from "../icons";
+import { VectorizeImage } from "./Vectorize";
 
 const fmt = (v: number) => String(Math.round(v * 100) / 100);
 
@@ -296,6 +297,7 @@ export function Inspector() {
           <Row>
             <button className="chip" onClick={() => replaceImage(node.id)}>Replace image</button>
           </Row>
+          <VectorizeImage id={node.id} />
         </div>
       )}
       {restNode.type === "group" && (

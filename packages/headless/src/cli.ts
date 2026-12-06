@@ -7,7 +7,7 @@ import { BridgeBackend, DEFAULT_BRIDGE_PORT, DEFAULT_TOKEN_FILE, LocalBackend } 
 import { exportTo, readDocument, writeDocument } from "./io.js";
 import { runStdio } from "./mcp.js";
 import { renderContactSheet } from "./render.js";
-import { encodePng, vectorizeImage } from "./vectorize.js";
+import { encodePng, vectorizeImage, vectorizeNode } from "./vectorize.js";
 
 const HELP = `${PRODUCT_NAME} ${ANIMA_VERSION}: 2D vector design and animation, for humans and AI agents
 
@@ -22,8 +22,10 @@ Usage ("anima" is an alias of "raveanima"):
                                                           contact sheet (--keys: sample around keyframes)
   raveanima vectorize <file.anima> <image> --ollama <url> [--model name] [--name text] [--width px] [--x px] [--y px]
                       [--dump-input out.png]
-                                                          PNG/JPEG/WebP to vector paths via opt-in Unlimited-SVG,
-                                                          see docs/UNLIMITED_SVG.md (--check: runtime self-test only)
+  raveanima vectorize <file.anima> --node <id> --ollama <url> [--model name] [--name text] [--dump-input out.png]
+                                                          PNG/JPEG/WebP (file or embedded image node) to vector paths
+                                                          via opt-in Unlimited-SVG, see docs/UNLIMITED_SVG.md
+                                                          (--check: runtime self-test only)
   raveanima commands [--filter text] [--json]
   raveanima guide                                         primer for agents
   raveanima mcp [--live] [--port ${DEFAULT_BRIDGE_PORT}] [--token-file path] [--root dir]...
@@ -77,6 +79,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       model: { type: "string" },
       check: { type: "boolean" },
       "dump-input": { type: "string" },
+      node: { type: "string" },
       name: { type: "string" },
       x: { type: "string" },
       y: { type: "string" },
@@ -141,16 +144,14 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         return print(status);
       }
       const [file, image] = rest;
-      if (!file || !image) fail("vectorize: usage raveanima vectorize <file.anima> <image> --ollama <url>");
+      if (!file || !image === !o.node) fail("vectorize: usage raveanima vectorize <file.anima> (<image> | --node <id>) --ollama <url>");
+      if (o.node && (o.width ?? o.x ?? o.y) !== undefined) fail("vectorize: --node places the result on the image node's box; drop --width, --x and --y");
       const backend = new LocalBackend(createEditor(readDocument(file)));
       const dump = o["dump-input"];
-      const result = await vectorizeImage(backend, client, model, image, {
-        name: o.name,
-        width: num(o.width),
-        x: num(o.x),
-        y: num(o.y),
-        onInput: dump ? (png) => writeFileSync(dump, png) : undefined,
-      });
+      const onInput = dump ? (png: Uint8Array) => writeFileSync(dump, png) : undefined;
+      const result = o.node
+        ? await vectorizeNode(backend, client, model, o.node, { name: o.name, onInput })
+        : await vectorizeImage(backend, client, model, image!, { name: o.name, width: num(o.width), x: num(o.x), y: num(o.y), onInput });
       writeDocument(file, backend.editor.doc);
       return print(result);
     }

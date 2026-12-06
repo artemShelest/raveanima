@@ -6,5 +6,7 @@ export * from "./ollama.js";
 export * from "./plan.js";
 export * from "./scope.js";
 export * from "./session.js";
+export * from "./usvg-input.js";
+export * from "./usvg-node.js";
 export * from "./usvg-prep.js";
 export * from "./vectorize.js";

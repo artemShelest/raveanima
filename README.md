@@ -53,8 +53,8 @@ loop option: the model gets a paint contract, and a plan that paints outside it 
 For now they are set from the [Stage 0 CLI](experiments/stage0/README.md#ink-style) (`--style`, `--accent`); any
 agent can check a document with `npx raveanima run file.anima style.checkPaints '{"mode":"strokes"}'`.
 
-Reference-to-SVG with Unlimited-SVG is a planned opt-in path on a patched Ollama runtime:
-[docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md).
+Reference-to-SVG with Unlimited-SVG is an opt-in, experimental path on a patched Ollama runtime: the panel's settings
+button enables Vectorize for image layers ([docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md#desktop)).
 
 ## CLI
 
@@ -69,8 +69,8 @@ npx raveanima --help
 
 Commands: `new | inspect | run | batch | export | sheet | vectorize | commands | guide | mcp`. The CLI bundle is
 committed at `packages/headless/dist/anima.js`, so it works right after `npm install`; `npm run build` regenerates it.
-`vectorize` (opt-in, needs a patched local Ollama) turns a reference image into editable paths: see
-[docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md#cli-and-mcp).
+`vectorize` (opt-in, needs a patched local Ollama) turns a reference image, or an image layer with `--node`, into
+editable paths: see [docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md#cli-and-mcp).
 
 ## Agents (MCP)
 

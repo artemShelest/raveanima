@@ -3,6 +3,7 @@ import type { AttemptTrace, CheckIssue } from "@raveanima/agent";
 import { editor, getUi } from "../store";
 import { ATTEMPTS, ollama, RECOMMENDED_MODEL, sessionConfig, startPrompt, type PromptResult, type PromptRun } from "../prompt";
 import { Icon } from "../icons";
+import { VectorizeJob, VectorizeSettingsSection } from "./Vectorize";
 
 const MODEL_KEY = "anima.promptModel";
 
@@ -75,6 +76,7 @@ function runningText(run: Running, now: number): string {
 
 export function PromptPanel() {
   const [open, setOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [models, setModels] = useState<Models>({ state: "loading" });
   const [saved, setSaved] = useState(readModel);
   const [text, setText] = useState("");
@@ -136,12 +138,22 @@ export function PromptPanel() {
     <section className="prompt">
       <div className="h">
         Prompt
+        <span className="spacer" />
+        <button title="Experimental settings" className={settingsOpen && open ? "on" : ""} onClick={() => {
+            setSettingsOpen(!(settingsOpen && open));
+            setOpen(true);
+          }}>
+          <Icon name="adjust" />
+        </button>
         <button title={open ? "Collapse" : "Expand"} onClick={() => setOpen(!open)} className={open ? "" : "flip"}>
           <Icon name="chevron" />
         </button>
       </div>
+      {!open && <VectorizeJob className="prompt-body" />}
       {open && (
         <div className="prompt-body">
+          {settingsOpen && <VectorizeSettingsSection />}
+          <VectorizeJob />
           <div className="row">
             <select
               className="sel"

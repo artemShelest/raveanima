@@ -1,5 +1,6 @@
 import { OllamaClient, runStep, systemPrompt, type AttemptTrace, type ChatClient, type CheckIssue, type ScopeViolation, type SessionConfig, type StepOutcome } from "@raveanima/agent";
 import type { Editor } from "@raveanima/core";
+import { sceneGuard } from "./sceneGuard";
 
 export const ollama = new OllamaClient("http://127.0.0.1:11434");
 export const RECOMMENDED_MODEL = "qwen3.8:27b";
@@ -32,28 +33,20 @@ export interface PromptRun {
 // (UI, shortcut, undo or bridge) stops the run instead of applying the plan to a different document.
 export function startPrompt(ed: Editor, client: ChatClient, cfg: SessionConfig, prompt: string, onAttempt: (a: AttemptTrace) => void): PromptRun {
   const ctl = new AbortController();
-  let sent: string | null = null;
-  let stale = false;
-  const check = () => {
-    if (sent === null || JSON.stringify(ed.doc) === sent) return;
-    stale = true;
-    ctl.abort();
-  };
-  const unsubscribe = ed.subscribe(check);
+  const guard = sceneGuard(ed, () => ctl.abort());
   const guarded: ChatClient = {
     chat: async (req, signal) => {
-      sent = JSON.stringify(ed.doc);
+      guard.arm();
       try {
         return await client.chat(req, signal);
       } finally {
-        check();
-        sent = null;
+        guard.disarm();
       }
     },
   };
   const done = runStep(guarded, ed, cfg, systemPrompt(ed), prompt, { signal: ctl.signal, onAttempt })
-    .then((o) => toResult(o, stale), (err: unknown): PromptResult => ({ kind: "error", message: err instanceof Error ? err.message : String(err) }))
-    .finally(unsubscribe);
+    .then((o) => toResult(o, guard.isStale()), (err: unknown): PromptResult => ({ kind: "error", message: err instanceof Error ? err.message : String(err) }))
+    .finally(guard.dispose);
   return { cancel: () => ctl.abort(), done };
 }
 

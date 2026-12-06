@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { prepareUnlimitedSvg, USVG_DEFAULT_MODEL, USVG_MODELS, type RgbaImage, type VectorClient } from "@raveanima/agent";
 import { createDocument, createEditor, type ImageNode } from "@raveanima/core";
 import { LocalBackend } from "../src/backend.js";
-import { decodeImage, encodePng, vectorizeImage } from "../src/vectorize.js";
+import { decodeImage, encodePng, vectorizeImage, vectorizeNode } from "../src/vectorize.js";
 
 const CAT = new URL("../../../experiments/stage4/fixtures/cat.png", import.meta.url);
 
@@ -46,17 +46,19 @@ describe("decodeImage", () => {
   });
 });
 
+const widePng = () => encodePng({ width: 64, height: 32, data: new Uint8ClampedArray(64 * 32 * 4).fill(200) });
+const { digest, promptTokens } = USVG_MODELS[USVG_DEFAULT_MODEL];
+const client: VectorClient = {
+  version: async () => "0.40.21",
+  tags: async () => [{ name: USVG_DEFAULT_MODEL, digest }],
+  generate: async () => ({ response: '<svg viewBox="0 0 2048 2048"><rect y="512" width="2048" height="1024" fill="#f00"/></svg>', latencyMs: 1, promptTokens, doneReason: "stop" }),
+};
+
 describe("vectorizeImage", () => {
   it("imports the cropped SVG to fit the artboard above a hidden reference, as one undo step", async () => {
     const dir = mkdtempSync(join(tmpdir(), "usvg-"));
     const path = join(dir, "wide.png");
-    writeFileSync(path, await encodePng({ width: 64, height: 32, data: new Uint8ClampedArray(64 * 32 * 4).fill(200) }));
-    const { digest, promptTokens } = USVG_MODELS[USVG_DEFAULT_MODEL];
-    const client: VectorClient = {
-      version: async () => "0.40.21",
-      tags: async () => [{ name: USVG_DEFAULT_MODEL, digest }],
-      generate: async () => ({ response: '<svg viewBox="0 0 2048 2048"><rect y="512" width="2048" height="1024" fill="#f00"/></svg>', latencyMs: 1, promptTokens, doneReason: "stop" }),
-    };
+    writeFileSync(path, await widePng());
     const editor = createEditor(createDocument({ width: 1000, height: 1000 }));
     const res = await vectorizeImage(new LocalBackend(editor), client, USVG_DEFAULT_MODEL, path);
 
@@ -68,5 +70,35 @@ describe("vectorizeImage", () => {
     expect([shown.width, shown.height]).toEqual([2048, 1024]);
     editor.undo();
     expect(editor.doc.root).toEqual([]);
+  });
+});
+
+describe("vectorizeNode", () => {
+  it("vectorizes an embedded image node in place, as one undo step", async () => {
+    const editor = createEditor(createDocument({ width: 1000, height: 1000 }));
+    const src = `data:image/png;base64,${Buffer.from(await widePng()).toString("base64")}`;
+    const { id: image } = editor.execute<{ id: string }>("node.add", { type: "image", props: { name: "wide.png", src, width: 400, height: 200, transform: { x: 300, y: 300 } } });
+    const res = await vectorizeNode(new LocalBackend(editor), client, USVG_DEFAULT_MODEL, image);
+
+    expect(res.box).toEqual({ x: 100, y: 200, width: 400, height: 200 });
+    expect(editor.doc.root).toEqual([image, res.id]);
+    expect(editor.doc.nodes[image]).toMatchObject({ name: "wide reference", visible: false });
+    editor.undo();
+    expect(editor.doc.root).toEqual([image]);
+  });
+
+  it("imports nothing when the image is replaced while the model runs", async () => {
+    const editor = createEditor(createDocument({ width: 1000, height: 1000 }));
+    const src = `data:image/png;base64,${Buffer.from(await widePng()).toString("base64")}`;
+    const { id: image } = editor.execute<{ id: string }>("node.add", { type: "image", props: { name: "wide.png", src, width: 400, height: 200 } });
+    const replacing: VectorClient = {
+      ...client,
+      generate: async (...args) => {
+        editor.execute("node.update", { id: image, props: { src: `${src}AAAA` } });
+        return client.generate(...args);
+      },
+    };
+    await expect(vectorizeNode(new LocalBackend(editor), replacing, USVG_DEFAULT_MODEL, image)).rejects.toThrow(/changed while vectorizing/);
+    expect(editor.doc.root).toEqual([image]);
   });
 });
