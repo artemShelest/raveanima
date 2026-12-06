@@ -27,6 +27,7 @@ npx tsx experiments/stage0/run.ts --model gemma4:31b-it-q4_K_M --vision --steps 
 | `--attempts` | `3` | Model calls per step. |
 | `--no-checks` | checks on | Skip the scene checks (below); reproduces runs made before they existed. |
 | `--ollama` | `http://127.0.0.1:11434` | Must be a loopback URL. |
+| `--style`, `--accent` | `auto`, `#c44b35` | Ink drawing style and its accent base colour ([below](#ink-style)). |
 
 ## Plan format
 
@@ -64,6 +65,22 @@ lies outside the part, measured in its own untransformed local coords and grown
 by max(8 px, 10%). A failure is rolled back and sent back like a failed step with
 each node, its bounds, pivot and a `node.setPivot` hint; the last attempt's plan is kept with `checkWarnings`
 instead, so a step is not lost over a check.
+
+## Ink style
+
+`--style` (`SessionConfig.inkStyle`) picks an ink drawing style of
+[INK_STYLE_EXPERIMENTS.md](../../docs/INK_STYLE_EXPERIMENTS.md#conditional-ui-switch-if-prompt-only-is-unreliable):
+`auto` (default, no change), `strokes`, `strokes-accent`, `strokes-shades` or `strokes-shades-accent`; `--accent`
+(`accent`) is the accent base colour. The user message ends with the style's paint contract (`styleContract`):
+the only allowed swatches, which role each may take, fill none on other new shapes, no tone, existing paints left
+alone. A document with a `style.set` tone other than color is refused before the model is called, since the tone
+repaints every colour. Before a plan is kept, `checkPaintRoles` (`packages/core/src/paint-roles.ts`) checks the
+scene as drawn; an issue the document did not already have at the same sample times (so existing artwork, even
+off-style, is never the plan's fault) rolls the plan back and is sent like a failed step, naming each node (id,
+name, the plan's ref), role, paint, frame and the paints allowed for that role (`paintIssuesMessage`), on the
+attempt's `paintIssues`. Once per step, that repair gets its own attempt and one retry, even past `--attempts`; a
+second paint failure ends the step with the scene unchanged. A paint check that throws is a `check` error, not a
+paint failure. Nothing is ever recoloured automatically.
 
 ## Output
 

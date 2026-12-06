@@ -48,6 +48,11 @@ applied prompt is one undo step; editing the scene while the model is answering 
 selected, a prompt may change only those layers and their contents (it may still add new ones); a plan that changes
 anything else is not applied.
 
+Ink drawing styles (strokes only, strokes + accent, strokes + shades, strokes + shades + accent) are a prompt
+loop option: the model gets a paint contract, and a plan that paints outside it gets one repair or is not applied.
+For now they are set from the [Stage 0 CLI](experiments/stage0/README.md#ink-style) (`--style`, `--accent`); any
+agent can check a document with `npx raveanima run file.anima style.checkPaints '{"mode":"strokes"}'`.
+
 Reference-to-SVG with Unlimited-SVG is an opt-in, experimental path on a patched Ollama runtime: the panel's settings
 button enables Vectorize for image layers ([docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md#desktop)).
 

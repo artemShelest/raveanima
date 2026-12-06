@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineCommand, type CommandDef } from "./editor.js";
+import { checkPaintRoles, DEFAULT_ACCENT, INK_MODES, INK_SWATCHES, type InkMode } from "./paint-roles.js";
 import { BOIL_MAX, CADENCES, DEFAULT_STYLE, docStyle, SEED_MAX, TONES } from "./style.js";
 import type { Cadence, DocStyle, Tone } from "./types.js";
 
@@ -38,6 +39,22 @@ export const styleCommands: CommandDef[] = [
       if (Object.keys(stored).length) doc.style = stored;
       else delete doc.style;
       return style;
+    },
+  }),
+  defineCommand({
+    id: "style.checkPaints",
+    title: "Check ink style paints",
+    description:
+      `Checks what is drawn, at every frame and key midpoint and as the style.set tone renders it, against an ink drawing style's paint roles: strokes and text ink ${INK_SWATCHES.ink}; fills none in strokes, the neutral greys ${INK_SWATCHES.neutral.join("/")} in the shades modes, the accent (default ${DEFAULT_ACCENT}) and its darker variant in the accent modes; the artboard paper ${INK_SWATCHES.paper}; no gradients, blur, shadow, partial opacity or images. Hidden, fully transparent and clip-mask nodes are skipped. ` +
+      "Returns {issues: [{kind, nodeId, name, role, paint, at}], notes, frames}; an empty issues list passes. Changes nothing.",
+    params: z.strictObject({
+      mode: z.enum(Object.keys(INK_MODES) as [InkMode, ...InkMode[]]),
+      accent: z.string().optional(),
+    }),
+    mutates: false,
+    run: ({ doc }, p) => {
+      const { issues, notes, frames } = checkPaintRoles(doc, p.mode, { accent: p.accent });
+      return { issues, notes, frames };
     },
   }),
 ];
