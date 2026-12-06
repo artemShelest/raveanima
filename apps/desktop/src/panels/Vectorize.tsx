@@ -102,12 +102,12 @@ export function VectorizeImage({ id }: { id: string }) {
   );
 }
 
-export function VectorizeJob() {
+export function VectorizeJob({ className }: { className?: string }) {
   useTicker(!!job);
   if (!job) return null;
   const name = editor.doc.nodes[job.imageId]?.name ?? job.imageId;
   const running = job;
-  return (
+  const row = (
     <div className="row">
       <span className="prompt-msg busy" style={{ flex: 1 }} title="Scene edits stop the run">
         Vectorize "{name}": {PHASE_TEXT[running.phase].toLowerCase()} · {Math.round((performance.now() - running.started) / 1000)} s
@@ -117,6 +117,7 @@ export function VectorizeJob() {
       </button>
     </div>
   );
+  return className ? <div className={className}>{row}</div> : row;
 }
 
 type CheckState = { state: "idle" } | { state: "checking" } | { state: "done"; check: VectorRuntimeCheck };

@@ -5,7 +5,7 @@ import {
   checkImageHeader, checkImageSize, dataUrlBytes, requireVectorRuntime, USVG_MAX_BYTES, vectorizeNodeSteps, vectorizeReference, vectorizeTarget,
   type RgbaImage, type VectorClient, type VectorizeResult,
 } from "@raveanima/agent";
-import type { Prep, ViewBox } from "@raveanima/core";
+import type { ImageNode, Prep, ViewBox } from "@raveanima/core";
 import type { Backend } from "./backend.js";
 
 const REFERENCE_MAX_BYTES = 2 * 1024 * 1024;
@@ -131,9 +131,13 @@ export async function vectorizeImage(backend: Backend, client: VectorClient, mod
 }
 
 export async function vectorizeNode(backend: Backend, client: VectorClient, model: string, nodeId: string, opts: Omit<VectorizeImageOptions, keyof Placement> = {}): Promise<VectorizeImageResult> {
-  const { image } = vectorizeTarget(await backend.document(), nodeId);
-  const { res } = await runModel(client, model, dataUrlBytes(image.src), opts);
-  const { target, steps } = vectorizeNodeSteps(await backend.document(), nodeId, res.svg, opts.name);
+  const { src } = vectorizeTarget(await backend.document(), nodeId).image;
+  const { res } = await runModel(client, model, dataUrlBytes(src), opts);
+  const doc = await backend.document();
+  if ((doc.nodes[nodeId] as ImageNode | undefined)?.src !== src) {
+    throw new Error("The image changed while vectorizing; nothing was imported.");
+  }
+  const { target, steps } = vectorizeNodeSteps(doc, nodeId, res.svg, opts.name);
   const [, svg] = (await backend.batch(steps)) as [unknown, { id: string; nodes: number; warnings: string[] }];
   return { id: svg.id, referenceId: nodeId, box: target.box, nodes: svg.nodes, warnings: svg.warnings, stats: res.stats };
 }

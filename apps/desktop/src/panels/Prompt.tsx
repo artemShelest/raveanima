@@ -149,6 +149,7 @@ export function PromptPanel() {
           <Icon name="chevron" />
         </button>
       </div>
+      {!open && <VectorizeJob className="prompt-body" />}
       {open && (
         <div className="prompt-body">
           {settingsOpen && <VectorizeSettingsSection />}

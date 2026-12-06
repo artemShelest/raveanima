@@ -40,7 +40,10 @@ WebP, be unlocked (ancestors too), have no animation tracks of its own and no ro
 groups may be transformed and animated, since the result is its sibling. One undo step hides the layer, renames it
 `<name> reference` and adds the `import.svg` group on its box in the parent's space, directly above it, stretched
 vertically if the box's aspect differs from the image's. The layer itself is the reference: it is already in the
-document at full quality, so nothing is added. Its opacity, blur and shadow are not carried to the group.
+document at full quality, so nothing is added. The group takes over its opacity, blur and shadow. With
+`--live` there is no stale-scene guard: the node is read again after the model answers, the run refuses if it is gone
+or its `src` changed, and the steps are built from that document, so edits elsewhere in the meantime are kept. A
+replacement between that read and the batch (one round trip) still goes through.
 
 From a file, the reference node is a hidden image named `<name> reference` covering the group's box. It holds the model's view,
 not the original file: the fitted region of the 2048 input (flattened on white, resampled), as JPEG of at most

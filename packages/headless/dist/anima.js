@@ -30749,6 +30749,7 @@ function parseSvg(svg, opts = {}) {
 
 // ../core/src/commands-edit.ts
 var Id2 = external_exports.string().min(1);
+var STRETCH_TOLERANCE_PX = 0.5;
 function collect(doc, ids) {
   const nodes = {};
   const walk2 = (id) => {
@@ -31114,7 +31115,7 @@ var editCommands = [
   defineCommand({
     id: "import.svg",
     title: "Import SVG",
-    description: "Import SVG markup as editable paths and groups (transforms baked, gradients kept). Fits into `width` px if given, placed with its top-left at x,y (default: centred on the artboard). `height` with `width` stretches the group (its scaleY) to that box. Coordinates are in `parent`'s space; `index` is the stacking position in it (0 = bottom, default top).",
+    description: "Import SVG markup as editable paths and groups (transforms baked, gradients kept). Fits into `width` px if given, placed with its top-left at x,y (default: centred on the artboard). `height` with `width` stretches the group (its scaleY) to that box when it differs from the SVG's aspect by more than half a pixel. Coordinates are in `parent`'s space; `index` is the stacking position in it (0 = bottom, default top). `style` sets the group's opacity, blur and shadow.",
     params: external_exports.object({
       svg: external_exports.string().min(1),
       x: external_exports.number().optional(),
@@ -31123,7 +31124,8 @@ var editCommands = [
       height: external_exports.number().positive().optional(),
       parent: Id2.nullable().optional(),
       index: external_exports.number().int().min(0).optional(),
-      name: external_exports.string().optional()
+      name: external_exports.string().optional(),
+      style: NodePatch.pick({ opacity: true, blur: true, shadow: true }).optional()
     }),
     mutates: true,
     run: ({ doc, editor }, p) => {
@@ -31134,10 +31136,11 @@ var editCommands = [
       const w = vw * scale, h = vh * scale;
       const ox = p.x ?? (doc.width - w) / 2, oy = p.y ?? (doc.height - h) / 2;
       const g = makeNode(doc, "group", { name: p.name ?? "SVG" });
-      if (p.height && p.height !== h) {
+      if (p.height && Math.abs(p.height - h) > STRETCH_TOLERANCE_PX) {
         g.transform.scaleY = p.height / h;
         g.transform.y = oy * (1 - g.transform.scaleY);
       }
+      if (p.style) applyPatch(g, p.style);
       insertNode(doc, g, p.parent ?? null, p.index);
       svgToNodes(doc, res.nodes, g.id, (x, y) => ({ x: ox + (x - vx) * scale, y: oy + (y - vy) * scale }), scale);
       editor.state.selection = [g.id];
@@ -32519,8 +32522,9 @@ function vectorizeTarget(doc, id, name) {
   const locked = ancestors(doc, id).find((n) => n.locked);
   if (locked) throw new Error(`"${locked.name}" is locked; unlock it to vectorize "${image.name}".`);
   if (doc.animations.some((a2) => a2.tracks.some((t) => t.nodeId === id))) {
-    throw new Error(`"${image.name}" is animated; the vector group would not follow its tracks. Vectorize an unanimated copy.`);
+    throw new Error(`"${image.name}" is animated; the vector group would not follow its tracks. Remove its tracks first (track.delete), then vectorize.`);
   }
+  if (!(image.width > 0 && image.height > 0)) throw new Error(`"${image.name}" is ${image.width} x ${image.height}; give it a size first.`);
   const { rotation, scaleX, scaleY } = image.transform;
   if (scaleX === 0 || scaleY === 0) throw new Error(`"${image.name}" has a zero scale; give it a visible size first.`);
   if (rotation % 360 !== 0 || scaleX < 0 || scaleY < 0) throw new Error(`"${image.name}" is rotated or flipped; reset its rotation and keep its scales positive.`);
@@ -32538,7 +32542,10 @@ function vectorizeNodeSteps(doc, id, svg, name) {
     target,
     steps: [
       { command: "node.update", params: { id, props: { visible: false, name: `${target.name} reference` } } },
-      { command: "import.svg", params: { svg, name: target.name, parent: image.parent, index: siblings.indexOf(id) + 1, ...box } }
+      {
+        command: "import.svg",
+        params: { svg, name: target.name, parent: image.parent, index: siblings.indexOf(id) + 1, ...box, style: { opacity: image.opacity, blur: image.blur, shadow: image.shadow } }
+      }
     ]
   };
 }
@@ -42655,9 +42662,13 @@ async function vectorizeImage(backend, client, model, path, opts = {}) {
   return { id: svg.id, referenceId: ref.id, box, nodes: svg.nodes, warnings: svg.warnings, stats: res.stats };
 }
 async function vectorizeNode(backend, client, model, nodeId, opts = {}) {
-  const { image } = vectorizeTarget(await backend.document(), nodeId);
-  const { res } = await runModel(client, model, dataUrlBytes(image.src), opts);
-  const { target, steps } = vectorizeNodeSteps(await backend.document(), nodeId, res.svg, opts.name);
+  const { src } = vectorizeTarget(await backend.document(), nodeId).image;
+  const { res } = await runModel(client, model, dataUrlBytes(src), opts);
+  const doc = await backend.document();
+  if (doc.nodes[nodeId]?.src !== src) {
+    throw new Error("The image changed while vectorizing; nothing was imported.");
+  }
+  const { target, steps } = vectorizeNodeSteps(doc, nodeId, res.svg, opts.name);
   const [, svg] = await backend.batch(steps);
   return { id: svg.id, referenceId: nodeId, box: target.box, nodes: svg.nodes, warnings: svg.warnings, stats: res.stats };
 }

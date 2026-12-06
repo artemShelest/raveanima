@@ -30,8 +30,9 @@ export function vectorizeTarget(doc: AnimaDocument, id: string, name?: string): 
   const locked = ancestors(doc, id).find((n) => n.locked);
   if (locked) throw new Error(`"${locked.name}" is locked; unlock it to vectorize "${image.name}".`);
   if (doc.animations.some((a) => a.tracks.some((t) => t.nodeId === id))) {
-    throw new Error(`"${image.name}" is animated; the vector group would not follow its tracks. Vectorize an unanimated copy.`);
+    throw new Error(`"${image.name}" is animated; the vector group would not follow its tracks. Remove its tracks first (track.delete), then vectorize.`);
   }
+  if (!(image.width > 0 && image.height > 0)) throw new Error(`"${image.name}" is ${image.width} x ${image.height}; give it a size first.`);
   const { rotation, scaleX, scaleY } = image.transform;
   if (scaleX === 0 || scaleY === 0) throw new Error(`"${image.name}" has a zero scale; give it a visible size first.`);
   if (rotation % 360 !== 0 || scaleX < 0 || scaleY < 0) throw new Error(`"${image.name}" is rotated or flipped; reset its rotation and keep its scales positive.`);
@@ -50,7 +51,10 @@ export function vectorizeNodeSteps(doc: AnimaDocument, id: string, svg: string, 
     target,
     steps: [
       { command: "node.update", params: { id, props: { visible: false, name: `${target.name} reference` } } },
-      { command: "import.svg", params: { svg, name: target.name, parent: image.parent, index: siblings.indexOf(id) + 1, ...box } },
+      {
+        command: "import.svg",
+        params: { svg, name: target.name, parent: image.parent, index: siblings.indexOf(id) + 1, ...box, style: { opacity: image.opacity, blur: image.blur, shadow: image.shadow } },
+      },
     ],
   };
 }

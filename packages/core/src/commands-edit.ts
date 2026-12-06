@@ -1,14 +1,17 @@
 import { z } from "zod";
 import { upsertKey } from "./animation.js";
 import { clone, getAnimation, getNode, insertNode, makeNode, migrateDocument, nextId } from "./doc.js";
+import { applyPatch } from "./commands.js";
 import { defineCommand, type CommandDef } from "./editor.js";
 import { invert, nodeBounds, shapeContour, splitCubic, worldMatrix, type Bounds } from "./geometry.js";
 import { getProp } from "./props.js";
-import { PathPointSchema } from "./schema.js";
+import { NodePatch, PathPointSchema } from "./schema.js";
 import { parseSvg, type SvgNode } from "./svg-import.js";
 import type { AnimaDocument, AnimaNode, Ease, PathPoint, Track } from "./types.js";
 
 const Id = z.string().min(1);
+// Rounding in a fitted box (1024 x 683 for a 2048 x 1366 crop) must not leave a group scaled by 0.999.
+const STRETCH_TOLERANCE_PX = 0.5;
 
 /** A self-contained piece of a document: nodes (with subtrees) plus their animation tracks. */
 export interface Fragment {
@@ -346,7 +349,7 @@ export const editCommands: CommandDef[] = [
   defineCommand({
     id: "import.svg",
     title: "Import SVG",
-    description: "Import SVG markup as editable paths and groups (transforms baked, gradients kept). Fits into `width` px if given, placed with its top-left at x,y (default: centred on the artboard). `height` with `width` stretches the group (its scaleY) to that box. Coordinates are in `parent`'s space; `index` is the stacking position in it (0 = bottom, default top).",
+    description: "Import SVG markup as editable paths and groups (transforms baked, gradients kept). Fits into `width` px if given, placed with its top-left at x,y (default: centred on the artboard). `height` with `width` stretches the group (its scaleY) to that box when it differs from the SVG's aspect by more than half a pixel. Coordinates are in `parent`'s space; `index` is the stacking position in it (0 = bottom, default top). `style` sets the group's opacity, blur and shadow.",
     params: z.object({
       svg: z.string().min(1),
       x: z.number().optional(),
@@ -356,6 +359,7 @@ export const editCommands: CommandDef[] = [
       parent: Id.nullable().optional(),
       index: z.number().int().min(0).optional(),
       name: z.string().optional(),
+      style: NodePatch.pick({ opacity: true, blur: true, shadow: true }).optional(),
     }),
     mutates: true,
     run: ({ doc, editor }, p) => {
@@ -366,10 +370,11 @@ export const editCommands: CommandDef[] = [
       const w = vw * scale, h = vh * scale;
       const ox = p.x ?? (doc.width - w) / 2, oy = p.y ?? (doc.height - h) / 2;
       const g = makeNode(doc, "group", { name: p.name ?? "SVG" });
-      if (p.height && p.height !== h) {
+      if (p.height && Math.abs(p.height - h) > STRETCH_TOLERANCE_PX) {
         g.transform.scaleY = p.height / h;
         g.transform.y = oy * (1 - g.transform.scaleY);
       }
+      if (p.style) applyPatch(g, p.style);
       insertNode(doc, g, p.parent ?? null, p.index);
       svgToNodes(doc, res.nodes, g.id, (x, y) => ({ x: ox + (x - vx) * scale, y: oy + (y - vy) * scale }), scale);
       editor.state.selection = [g.id];

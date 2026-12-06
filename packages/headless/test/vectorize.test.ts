@@ -86,4 +86,19 @@ describe("vectorizeNode", () => {
     editor.undo();
     expect(editor.doc.root).toEqual([image]);
   });
+
+  it("imports nothing when the image is replaced while the model runs", async () => {
+    const editor = createEditor(createDocument({ width: 1000, height: 1000 }));
+    const src = `data:image/png;base64,${Buffer.from(await widePng()).toString("base64")}`;
+    const { id: image } = editor.execute<{ id: string }>("node.add", { type: "image", props: { name: "wide.png", src, width: 400, height: 200 } });
+    const replacing: VectorClient = {
+      ...client,
+      generate: async (...args) => {
+        editor.execute("node.update", { id: image, props: { src: `${src}AAAA` } });
+        return client.generate(...args);
+      },
+    };
+    await expect(vectorizeNode(new LocalBackend(editor), replacing, USVG_DEFAULT_MODEL, image)).rejects.toThrow(/changed while vectorizing/);
+    expect(editor.doc.root).toEqual([image]);
+  });
 });
