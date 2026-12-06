@@ -4,8 +4,8 @@ import { applyRecognition, step } from "./gate.js";
 import { overlappingPairs } from "./sheet.js";
 
 // Back to front: a, b (overlaps a), group g (animated, holding c), d, then clip group k: mask m, hidden helper h,
-// content inside the mask.
-function scene(): { ed: Editor; ids: Record<"a" | "b" | "c" | "d" | "g" | "m" | "h", string> } {
+// content inside the mask; then clip groups k2 (animated mask, content) and k1 (static mask on the same spot, x, x2).
+function scene(): { ed: Editor; ids: Record<"a" | "b" | "c" | "d" | "g" | "m" | "h" | "x" | "k2", string> } {
   const ed = createEditor();
   ed.execute("doc.new", { name: "gate", width: 200, height: 200, background: "#ffffff" });
   const rect = (x: number, y: number, size = 40, visible = true) =>
@@ -18,9 +18,19 @@ function scene(): { ed: Editor; ids: Record<"a" | "b" | "c" | "d" | "g" | "m" | 
   const [m, h] = [rect(40, 160), rect(40, 160, 20, false)];
   const k = ed.execute<{ id: string }>("node.group", { ids: [m, h, rect(40, 160, 10)] }).id;
   ed.execute("node.update", { id: k, props: { clip: true } });
+  const clip = (ids: string[]) => {
+    const id = ed.execute<{ id: string }>("node.group", { ids }).id;
+    ed.execute("node.update", { id, props: { clip: true } });
+    return id;
+  };
+  const m2 = rect(150, 95, 20);
+  const k2 = clip([m2, rect(150, 95, 10)]);
+  const [m1, x] = [rect(150, 95, 20), rect(150, 95, 10)];
+  clip([m1, x, rect(150, 95, 10)]);
   ed.execute("anim.new", { name: "move", loop: "none", duration: 1 });
   ed.execute("keyframe.set", { nodeId: g, prop: "transform.x", time: 1, value: 10 });
-  return { ed, ids: { a, b, c, d, g, m, h } };
+  ed.execute("keyframe.set", { nodeId: m2, prop: "transform.y", time: 1, value: 60 });
+  return { ed, ids: { a, b, c, d, g, m, h, x, k2 } };
 }
 
 describe("applyRecognition", () => {
@@ -31,6 +41,7 @@ describe("applyRecognition", () => {
     ["a move out of an animated group", (i) => [step("node.reparent", { id: i.c!, parent: null, index: 2 })], /is animated/],
     ["deleting a group that still holds a shape", (i) => [step("node.delete", { ids: [i.g!] })], /shapes deleted/],
     ["grouping a clip mask", (i) => [step("node.group", { ids: [i.m!, i.h!] })], /would lose its mask/],
+    ["moving a shape to another clip group whose mask coincides at rest", (i) => [step("node.reparent", { id: i.x!, parent: i.k2! })], /clip masks changed/],
     ["an unsafe name", (i) => [step("node.update", { id: i.a!, props: { name: "constructor" } })], /not allowed/],
   ])("rejects %s and leaves document and history unchanged", (_, plan, reason) => {
     const { ed, ids } = scene();

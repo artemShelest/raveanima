@@ -39,8 +39,10 @@ function animatedMove(before: AnimaDocument, after: AnimaDocument, id: string): 
 
 function look(doc: AnimaDocument, id: string): string {
   const nodes = chain(doc, id).map((n) => doc.nodes[n]!);
-  const effects = nodes.slice(1).flatMap((n) => (n.blur || n.shadow || (n.type === "group" && n.clip) ? [[n.blur, n.shadow, n.type === "group" && n.clip]] : []));
-  return JSON.stringify([nodes.every((n) => n.visible), +nodes.reduce((o, n) => o * n.opacity, 1).toFixed(6), effects]);
+  const effects = nodes.slice(1).flatMap((n) => (n.blur || n.shadow ? [[n.blur, n.shadow]] : []));
+  // Masks by id, not by look: two masks that coincide at rest can move apart later.
+  const masks = nodes.slice(1).flatMap((g, i) => (g.type === "group" && g.clip && g.children.length > 1 ? [`${g.children[0]}${g.children[0] === nodes[i]!.id ? " (self)" : ""}`] : []));
+  return JSON.stringify([nodes.every((n) => n.visible), +nodes.reduce((o, n) => o * n.opacity, 1).toFixed(6), effects, masks]);
 }
 
 function restacked(overlaps: Set<string>, after: AnimaDocument): string | undefined {
@@ -72,8 +74,10 @@ export function sceneProblem(base: Baseline, after: AnimaDocument): { problem?: 
   if (restack) return { problem: restack };
   const moved = leaves.filter((id) => !near(worldMatrix(before, id), worldMatrix(after, id)));
   if (moved.length) return { problem: `world transform changed for ${moved.join(", ")}` };
+  const unmasked = clipMaskProblem(before, after);
+  if (unmasked) return { problem: unmasked };
   const restyled = leaves.filter((id) => look(before, id) !== look(after, id));
-  if (restyled.length) return { problem: `effective visibility, opacity or group effects changed for ${restyled.join(", ")}` };
+  if (restyled.length) return { problem: `effective visibility, opacity, group effects or clip masks changed for ${restyled.join(", ")}` };
   const reparented = Object.keys(before.nodes).filter((id) => after.nodes[id] && after.nodes[id]!.parent !== before.nodes[id]!.parent);
   const animated = reparented.map((id) => animatedMove(before, after, id)).find(Boolean);
   if (animated) return { problem: animated };
@@ -83,8 +87,6 @@ export function sceneProblem(base: Baseline, after: AnimaDocument): { problem?: 
     const strip = (n: object) => JSON.stringify({ ...n, children: undefined });
     if (!now || strip(camera) !== strip(now)) return { problem: `camera ${camera.id} would change; it is never regrouped, renamed, pivoted or deleted` };
   }
-  const unmasked = clipMaskProblem(before, after);
-  if (unmasked) return { problem: unmasked };
   const render = pixelDiff(base.render, rasterize(after), PIXEL_THRESHOLD);
   if (render.differing > PIXEL_BUDGET) return { problem: `render changed: ${render.differing} px differ by more than ${PIXEL_THRESHOLD}`, render };
   return { render };
