@@ -22,25 +22,35 @@ const onArtboard = (doc: AnimaDocument, id: string) => {
 };
 // trimContours draws nothing for a window this narrow.
 const trimmedAway = (n: AnimaNode) => "trimStart" in n && Math.abs(n.trimEnd - n.trimStart) <= 1e-9;
-const paints = (n: AnimaNode) => n.type === "image" || nodePaints(n).some((p) => paintShows(p.paint));
+const blankText = (n: AnimaNode) => n.type === "text" && !n.text.trim();
+const paints = (n: AnimaNode) => n.type === "image" || (!blankText(n) && nodePaints(n).some((p) => paintShows(p.paint)));
 
 function ancestors(doc: AnimaDocument, id: string): string[] {
   const parent = doc.nodes[id]?.parent;
   return parent ? [parent, ...ancestors(doc, parent)] : [];
 }
 
-function clippedAway(frame: AnimaDocument, id: string, b: Bounds): boolean {
-  return ancestors(frame, id).some((a) => {
-    const g = frame.nodes[a]!;
-    if (g.type !== "group" || !g.clip || g.children.length < 2) return false;
-    const mask = frame.nodes[g.children[0]!];
-    if (!mask || mask.type === "group") return false;
-    const m = nodeBounds(frame, mask.id);
-    return !m || !overlaps(m, b);
-  });
+function intersect(a: Bounds, b: Bounds): Bounds | null {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const width = Math.min(a.x + a.width, b.x + b.width) - x;
+  const height = Math.min(a.y + a.height, b.y + b.height) - y;
+  return width >= 0 && height >= 0 ? { x, y, width, height } : null;
 }
 
-/** Leaves drawing a visible paint inside the artboard (and inside every ancestor clip mask's box) at any sample time. */
+/** The node's box cut by the artboard and every ancestor clip mask's box; null when nothing is left. */
+function visibleBox(frame: AnimaDocument, id: string, b: Bounds): Bounds | null {
+  return ancestors(frame, id).reduce<Bounds | null>((box, a) => {
+    const g = frame.nodes[a]!;
+    if (!box || g.type !== "group" || !g.clip || g.children.length < 2) return box;
+    const mask = frame.nodes[g.children[0]!];
+    if (!mask || mask.type === "group") return box;
+    const m = nodeBounds(frame, mask.id);
+    return m && intersect(box, m);
+  }, intersect(b, artboard(frame)));
+}
+
+/** Leaves drawing a visible paint whose box, cut by the artboard and every ancestor clip mask's box, is not empty at some sample time. */
 function shownIds(doc: AnimaDocument): Set<string> {
   const shown = new Set<string>();
   for (const t of sceneSampleTimes(doc)) {
@@ -49,7 +59,7 @@ function shownIds(doc: AnimaDocument): Set<string> {
       if (n.type === "group" || trimmedAway(n) || !paints(n)) continue;
       const contour = nodeBounds(frame, n.id);
       const b = contour && paintedBounds(frame, n, contour);
-      if (b && overlaps(b, artboard(frame)) && !clippedAway(frame, n.id, b)) shown.add(n.id);
+      if (b && visibleBox(frame, n.id, b)) shown.add(n.id);
     }
   }
   return shown;
