@@ -2,7 +2,7 @@
 
 Run on 2026-12-06 against the [Stage 4 exit gate](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-done)
 and the [plan's acceptance list](PLAN.md#evidence-and-acceptance): direct reconstructions at `376b6f8`, recognition
-replays and motion checks at `c12f13f`. The harness and its checks are described in the [README](README.md#direct-reconstruction).
+replays at `c12f13f`, motion checks with the checks of `2db63ed`. The harness and its checks are described in the [README](README.md#direct-reconstruction).
 
 ## Environment
 

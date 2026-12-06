@@ -287,9 +287,9 @@ npx tsx experiments/stage4/accept.ts --doc out/<direct-run>/direct.anima
   stranded inside the region (an outline left behind, an exposed cut) is visible only in `moves.png`.
 - **Motion**: `MOTION`, three prompts in order through `runStep` (defaults as above plus a preview of the current
   frame): tail wag, walk, slower wag. Each must apply and keep every existing id and part name; the wag must key a
-  tail rotation; the walk must rotate every leg; the revision may change only tail tracks (at least one), no node,
-  clip or document setting, and must lengthen the wag's full cycle (the next key repeating key 0's value in the same
-  direction). Per step: trace, document, 9-frame contact sheet, scene diff.
+  tail rotation and the walk a rotation on every leg, each spanning at least 5°; the revision may change only tail
+  tracks (at least one), no node, clip or document setting, and must lengthen the wag's full cycle (the next key
+  repeating key 0's value in the same direction, else the last key). Per step: trace, document, 9-frame contact sheet, scene diff.
 - **Afterwards**: undo and redo through every applied step against the per-step documents; save and reopen
   (document and renders at five times); the headless CLI's PNG and SVG at mid-shot against the editor render
   (`export-compare.png`). The CLI PNG uses the editor's renderer, so it matches by construction (0 %); only the SVG,
