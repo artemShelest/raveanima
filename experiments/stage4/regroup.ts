@@ -1,14 +1,8 @@
-import { applyPlan, diffScenes, PlanError, resolveRefs, type Plan } from "@raveanima/agent";
-import { apply, clone, createEditor, invert, nodeBounds, worldMatrix, type AnimaDocument, type Editor } from "@raveanima/core";
+import { assertSafeStep, PIVOT_MARGIN_MIN, PIVOT_MARGIN_RATIO, resolveRefs, type Plan } from "@raveanima/agent";
+import { apply, cameraGroup, clone, createEditor, invert, nodeBounds, worldMatrix, type AnimaDocument, type Editor } from "@raveanima/core";
 import { z } from "zod";
-import { leafOrder, pixelDiff, rasterize, type LeafInfo, type PixelDiff, type Raster } from "./sheet.js";
-
-// Antialiasing noise from re-derived local transforms stays far below this; a restack or a moved part does not.
-const PIXEL_THRESHOLD = 8;
-const PIXEL_BUDGET = 0;
-const MATRIX_EPS = 1e-6;
-const PIVOT_MARGIN_RATIO = 0.1;
-const PIVOT_MARGIN_MIN = 8;
+import { assertVectorOnly, baseline, hasTracks, sceneProblem, step, type Baseline } from "./gate.js";
+import type { LeafInfo } from "./sheet.js";
 
 const FLAG_KINDS = ["fused", "missing", "occluded", "split", "other"] as const;
 
@@ -59,7 +53,7 @@ export const MAPPING_FORMAT = {
 
 export interface Rejection {
   part: string;
-  what: "part" | "pivot";
+  what: "part" | "pivot" | "delete";
   reason: string;
 }
 
@@ -79,10 +73,6 @@ export interface Translation {
 
 type Step = Plan["steps"][number];
 
-const RECOGNITION_COMMANDS = ["node.update", "node.group", "node.reparent", "node.setPivot"] as const;
-
-export const step = (command: (typeof RECOGNITION_COMMANDS)[number], params: Record<string, unknown>, ref?: string): Step => ({ command, ref, params });
-
 const slug = (name: string, used: Set<string>) => {
   const base = `p_${name.replace(/[^\w-]+/g, "_")}`.slice(0, 40);
   let ref = base;
@@ -96,7 +86,6 @@ function leavesUnder(doc: AnimaDocument, id: string): string[] {
   return n.type === "group" ? n.children.flatMap((c) => leavesUnder(doc, c)) : [id];
 }
 
-// Children before parents; a part whose parent is unknown or forms a cycle is rejected.
 function postOrder(parts: Part[], rejections: Rejection[]): Part[] {
   const byName = new Map(parts.map((p) => [p.name, p]));
   const depth = (p: Part, seen: Set<string>): number => {
@@ -116,7 +105,15 @@ function postOrder(parts: Part[], rejections: Rejection[]): Part[] {
   return ok.sort((a, b) => b.depth - a.depth).map((o) => o.part);
 }
 
-// Drops unknown labels, repeated labels and repeated part names before anything touches the document.
+function unsafeName(name: string): string | undefined {
+  try {
+    assertSafeStep(step("node.update", { id: "n0", props: { name } }));
+    return undefined;
+  } catch (err) {
+    return `unsafe part name "${name}": ${(err as Error).message}`;
+  }
+}
+
 function checkMapping(mapping: Mapping, leaves: LeafInfo[], rejections: Rejection[]): Part[] {
   const known = new Set(leaves.map((l) => l.label));
   const owner = new Map<number, string>();
@@ -126,7 +123,7 @@ function checkMapping(mapping: Mapping, leaves: LeafInfo[], rejections: Rejectio
     const unknown = part.members.filter((m) => !known.has(m));
     const taken = part.members.filter((m) => owner.has(m));
     const twice = part.members.filter((m, i) => part.members.indexOf(m) !== i);
-    const reason = names.has(part.name)
+    const reason = unsafeName(part.name) ?? (names.has(part.name)
       ? `part name "${part.name}" is used twice`
       : unknown.length
         ? `labels ${unknown.join(", ")} do not exist`
@@ -134,7 +131,7 @@ function checkMapping(mapping: Mapping, leaves: LeafInfo[], rejections: Rejectio
           ? `labels ${taken.map((m) => `${m} (already in "${owner.get(m)}")`).join(", ")} are used twice`
           : twice.length
             ? `labels ${twice.join(", ")} repeat inside the part`
-            : undefined;
+            : undefined);
     if (reason) {
       rejections.push({ part: part.name, what: "part", reason });
       continue;
@@ -149,8 +146,7 @@ function checkMapping(mapping: Mapping, leaves: LeafInfo[], rejections: Rejectio
 interface Trial {
   ed: Editor;
   refs: Map<string, string>;
-  baseline: Raster;
-  overlaps: Set<string>;
+  base: Baseline;
 }
 
 function run(trial: Trial, step: Step): void {
@@ -158,20 +154,13 @@ function run(trial: Trial, step: Step): void {
   if (step.ref && out?.id) trial.refs.set(step.ref, out.id);
 }
 
-function restacked(overlaps: Set<string>, after: AnimaDocument): string | undefined {
-  const at = new Map(leafOrder(after).map((id, i) => [id, i]));
-  const swapped = [...overlaps].map((k) => k.split(" ")).filter(([a, b]) => at.get(a!)! > at.get(b!)!);
-  const listed = swapped.slice(0, 4).map(([a, b]) => `${a} would move in front of ${b}`);
-  const more = swapped.length > listed.length ? ` and ${swapped.length - listed.length} more` : "";
-  return swapped.length ? `restacks overlapping nodes: ${listed.join(", ")}${more}` : undefined;
-}
-
 // A unit climbs to its highest ancestor group that holds only this part's leaves, so a part that already
 // exists as an imported group is reused rather than wrapped again.
 function units(doc: AnimaDocument, ids: string[], partLeaves: Set<string>, partNodes: Set<string>): string[] {
+  const camera = cameraGroup(doc)?.id;
   const lift = (id: string): string => {
     const parent = doc.nodes[id]!.parent;
-    if (!parent || partNodes.has(id)) return id;
+    if (!parent || parent === camera || partNodes.has(id)) return id;
     return leavesUnder(doc, parent).every((l) => partLeaves.has(l)) ? lift(parent) : id;
   };
   const out = [...new Set(ids.map(lift))];
@@ -187,7 +176,7 @@ function units(doc: AnimaDocument, ids: string[], partLeaves: Set<string>, partN
 }
 
 function partSteps(doc: AnimaDocument, name: string, ref: string, us: string[], partNodes: Set<string>): { steps: Step[]; node: string; how: PartResult["how"] } {
-  const host = us.filter((u) => doc.nodes[u]!.type === "group" && !partNodes.has(u));
+  const host = us.filter((u) => doc.nodes[u]!.type === "group" && !partNodes.has(u) && u !== cameraGroup(doc)?.id);
   if (us.length === 1) return { steps: doc.nodes[us[0]!]!.name === name ? [] : [step("node.update", { id: us[0]!, props: { name } })], node: us[0]!, how: "renamed" };
   if (host.length === 1) {
     const g = host[0]!;
@@ -203,6 +192,7 @@ function partSteps(doc: AnimaDocument, name: string, ref: string, us: string[], 
 function pivotStep(doc: AnimaDocument, id: string, token: string, world: { x: number; y: number }): { step: Step; local: { x: number; y: number } } | string {
   const b = nodeBounds(doc, id);
   if (!b) return "part has no bounds";
+  if (hasTracks(doc, id, (p) => /^transform\.(rotation|scaleX|scaleY)$/.test(p))) return "the part has rotation or scale tracks, so a new pivot would change their arc; pivot left unchanged";
   const margin = Math.max(PIVOT_MARGIN_MIN, PIVOT_MARGIN_RATIO * Math.max(b.width, b.height));
   const r = Math.round;
   if (world.x < b.x - margin || world.x > b.x + b.width + margin || world.y < b.y - margin || world.y > b.y + b.height + margin)
@@ -219,26 +209,26 @@ function tokenize(value: unknown, tokens: ReadonlyMap<string, string>): unknown 
   return value;
 }
 
-function stackingProblem(trial: Trial): string | undefined {
-  const order = restacked(trial.overlaps, trial.ed.doc);
-  if (order) return `${order} (the members interleave with them in draw order)`;
-  const d = pixelDiff(trial.baseline, rasterize(trial.ed.doc), PIXEL_THRESHOLD);
-  return d.differing > PIXEL_BUDGET ? `render changes (${d.differing} px differ by more than ${PIXEL_THRESHOLD})` : undefined;
-}
-
 interface Pending {
   leaves: string[];
   children: { node: string; leaves: string[] }[];
 }
 
-// Each part is tried on a scratch copy and kept only if overlapping leaves keep their front/back order and the
-// render stays unchanged; a rejected part hands its members up to its parent part. Ids are deterministic, so the
-// plan replays identically.
+// Each part is tried on a scratch copy against the same checks as the final apply (gate.ts); a rejected part hands
+// its members up to its parent part. Ids are deterministic, so the plan replays identically.
 export function translate(doc: AnimaDocument, mapping: Mapping, leaves: LeafInfo[], overlaps: Set<string>): Translation {
+  assertVectorOnly(doc);
   const rejections: Rejection[] = [];
   const parts = postOrder(checkMapping(mapping, leaves, rejections), rejections);
   const idOf = new Map(leaves.map((l) => [l.label, l.id]));
-  const trial: Trial = { ed: createEditor(clone(doc)), refs: new Map(), baseline: rasterize(doc), overlaps };
+  const trial: Trial = { ed: createEditor(clone(doc)), refs: new Map(), base: baseline(doc, overlaps) };
+  const attempt = <T>(fn: () => T): T =>
+    trial.ed.atomic(() => {
+      const out = fn();
+      const { problem } = sceneProblem(trial.base, trial.ed.doc);
+      if (problem) throw new Error(problem);
+      return out;
+    });
   const tokens = new Map<string, string>();
   const usedRefs = new Set<string>();
   const pending = new Map<string, Pending>();
@@ -271,10 +261,8 @@ export function translate(doc: AnimaDocument, mapping: Mapping, leaves: LeafInfo
     const partPlan = made.steps.map((s) => tokenize(s, tokens) as Step);
     let node: string;
     try {
-      node = trial.ed.atomic(() => {
+      node = attempt(() => {
         partPlan.forEach((s) => run(trial, s));
-        const problem = stackingProblem(trial);
-        if (problem) throw new Error(problem);
         return made.how === "grouped" ? trial.refs.get(ref)! : made.node;
       });
     } catch (err) {
@@ -297,86 +285,33 @@ export function translate(doc: AnimaDocument, mapping: Mapping, leaves: LeafInfo
       parts_.push(result);
       continue;
     }
-    run(trial, pivot.step);
+    try {
+      attempt(() => run(trial, pivot.step));
+    } catch (err) {
+      rejections.push({ part: part.name, what: "pivot", reason: (err as Error).message });
+      parts_.push(result);
+      continue;
+    }
     steps.push(pivot.step);
     parts_.push({ ...result, pivot: { world: part.pivot, local: pivot.local } });
+  }
+  for (const id of emptiedGroups(doc, trial.ed.doc)) {
+    const del = step("node.delete", { ids: [id] });
+    try {
+      attempt(() => run(trial, del));
+      steps.push(del);
+    } catch (err) {
+      rejections.push({ part: doc.nodes[id]!.name, what: "delete", reason: (err as Error).message });
+    }
   }
   return { plan: { steps }, parts: parts_, rejections };
 }
 
-export interface Validation {
-  ok: boolean;
-  error?: string;
-  render: PixelDiff;
-  unchangedOnReject?: boolean;
-  undo?: { steps: number; undoRestores: boolean; redoRestores: boolean };
-  // Imported groups whose nodes all moved into parts; left in place because only the four commands are allowed.
-  emptiedGroups?: string[];
-}
-
-const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) <= MATRIX_EPS * Math.max(1, Math.abs(v)));
-
-const ALLOWED_REFERENCED = /^(name|parent|transform\.\w+)$/;
-const ALLOWED_TRACK_PROPS = new Set(["transform.x", "transform.y", "transform.originX", "transform.originY"]);
-
-function stringsIn(value: unknown, out = new Set<string>()): Set<string> {
-  if (typeof value === "string") out.add(value);
-  else if (Array.isArray(value)) value.forEach((v) => stringsIn(v, out));
-  else if (value && typeof value === "object") Object.values(value).forEach((v) => stringsIn(v, out));
-  return out;
-}
-
-function unrelatedChanges(before: AnimaDocument, after: AnimaDocument, plan: Plan): string[] {
-  const touched = stringsIn(plan.steps.map((s) => s.params));
-  const pivoted = stringsIn(plan.steps.filter((s) => s.command === "node.setPivot").map((s) => s.params.id));
-  const d = diffScenes(before, after);
-  const problems: string[] = [];
-  d.doc.filter((p) => p !== "seq" && p !== "root").forEach((p) => problems.push(`document ${p} changed`));
-  d.nodes.removed.forEach((n) => problems.push(`${n.id} was deleted`));
-  d.nodes.added.filter((n) => after.nodes[n.id]!.type !== "group").forEach((n) => problems.push(`${n.id} was added and is not a group`));
-  for (const c of d.nodes.changed) {
-    const bad = c.props.filter((p) => !(touched.has(c.id) && ALLOWED_REFERENCED.test(p)) && !(p === "children" && before.nodes[c.id]!.type === "group"));
-    if (bad.length) problems.push(`${c.id} "${c.name}" changed ${bad.join(", ")}`);
-  }
-  if (d.animations.added.length + d.animations.removed.length + d.animations.changed.length) problems.push("animations changed");
-  for (const key of [...d.tracks.added, ...d.tracks.removed, ...d.tracks.changed]) {
-    const [, id, prop] = key.split(":");
-    if (!pivoted.has(id!) || !ALLOWED_TRACK_PROPS.has(prop!)) problems.push(`track ${key} changed`);
-  }
-  return problems;
-}
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-// Stacking of overlapping leaves, world transforms, the render and unrelated nodes are checked inside the atomic apply, so any
-// failure rolls the whole plan back. An accepted plan must be exactly one undo step.
-export function applyRecognition(ed: Editor, plan: Plan, overlaps: Set<string>): Validation {
-  const foreign = plan.steps.find((s) => !(RECOGNITION_COMMANDS as readonly string[]).includes(s.command));
-  if (foreign) throw new Error(`recognition plans use only ${RECOGNITION_COMMANDS.join(", ")}; got ${foreign.command}`);
-  const beforeRender = rasterize(ed.doc);
-  const beforeDoc = clone(ed.doc);
-  const beforeHistory = ed.history();
-  const order = leafOrder(ed.doc);
-  let render: PixelDiff = { differing: 0, maxChannel: 0 };
-  const accept = (before: AnimaDocument) => {
-    const after = ed.doc;
-    const restack = restacked(overlaps, after);
-    if (restack) throw new PlanError("check", restack);
-    const moved = order.filter((id) => !near(worldMatrix(before, id), worldMatrix(after, id)));
-    if (moved.length) throw new PlanError("check", `world transform changed for ${moved.join(", ")}`);
-    render = pixelDiff(beforeRender, rasterize(after), PIXEL_THRESHOLD);
-    if (render.differing > PIXEL_BUDGET) throw new PlanError("check", `render changed: ${render.differing} px differ by more than ${PIXEL_THRESHOLD}`);
-    const problems = unrelatedChanges(before, after, plan);
-    if (problems.length) throw new PlanError("check", `unrelated changes: ${problems.join("; ")}`);
+// The topmost of a nested run only, since node.delete takes the descendants with it.
+function emptiedGroups(before: AnimaDocument, after: AnimaDocument): string[] {
+  const empty = (id: string) => {
+    const b = before.nodes[id];
+    return b?.type === "group" && b.children.length > 0 && !!after.nodes[id] && !leavesUnder(after, id).length && !hasTracks(before, id) && id !== cameraGroup(before)?.id;
   };
-  const { error } = applyPlan(ed, plan, `recognize-${Math.random().toString(36).slice(2)}`, accept);
-  if (error) return { ok: false, error: `${error.stage}: ${error.message}`, render, unchangedOnReject: same(ed.doc, beforeDoc) && same(ed.history(), beforeHistory) };
-  const afterDoc = clone(ed.doc);
-  const emptiedGroups = Object.values(beforeDoc.nodes).filter((n) => n.type === "group" && n.children.length && !(afterDoc.nodes[n.id] as typeof n).children.length).map((n) => `${n.id} "${n.name}"`);
-  const steps = ed.history().undo.length - beforeHistory.undo.length;
-  ed.undo();
-  const undoRestores = same(ed.doc, beforeDoc);
-  ed.redo();
-  return { ok: true, render, undo: { steps, undoRestores, redoRestores: same(ed.doc, afterDoc) }, emptiedGroups };
+  return Object.keys(after.nodes).filter((id) => empty(id) && !(after.nodes[id]!.parent && empty(after.nodes[id]!.parent!)));
 }
-

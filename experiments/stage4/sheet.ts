@@ -133,8 +133,6 @@ function codedDocument(doc: AnimaDocument, leaves: string[], colors: string[]): 
   return out;
 }
 
-// Label per pixel (-1 for antialiased edges and background), then the point of each label's visible area
-// farthest from any other label (two-pass chamfer distance), where its number is least ambiguous.
 function anchors(raster: Raster, colors: string[]): { at: { x: number; y: number; dist: number }[]; visible: number[] } {
   const { width: w, height: h, data } = raster;
   const index = new Map(colors.map((c, i) => [parseInt(c.slice(1), 16), i]));

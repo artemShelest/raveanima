@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
@@ -9,7 +9,8 @@ import { OllamaClient, type ChatMessage, type ChatResult } from "@raveanima/agen
 import { clone, createEditor, type AnimaDocument } from "@raveanima/core";
 import { readDocument, writeDocument } from "../../packages/headless/src/io.js";
 import { renderContactSheet } from "../../packages/headless/src/render.js";
-import { applyRecognition, Mapping, MAPPING_FORMAT, step, translate } from "./regroup.js";
+import { applyRecognition, assertVectorOnly, step } from "./gate.js";
+import { Mapping, MAPPING_FORMAT, translate } from "./regroup.js";
 import { overlappingPairs, pixelDiff, rasterize, recognitionSheet, type RecognitionSheet } from "./sheet.js";
 import { animateSmoke } from "./smoke.js";
 
@@ -106,6 +107,7 @@ function userMessage(doc: AnimaDocument, sheet: RecognitionSheet, images: ImageI
 
 async function modelDigest(client: OllamaClient, model: string): Promise<string | undefined> {
   const res = await fetch(`${client.base}/api/tags`, { redirect: "error" });
+  if (!res.ok) throw new Error(`Ollama /api/tags failed with HTTP ${res.status}`);
   const tags = z.object({ models: z.array(z.object({ name: z.string(), digest: z.string() })) }).parse(await res.json());
   return tags.models.find((m) => m.name === model)?.digest;
 }
@@ -124,7 +126,6 @@ function parseMapping(raw: string): { mapping?: Mapping; error?: string } {
   }
 }
 
-// Reopening from disk must give the same document and the same pixels.
 function reopen(path: string, doc: AnimaDocument, times: number[]): { equalDocument: boolean; equalRenders: boolean } {
   writeDocument(path, doc);
   const back = readDocument(path);
@@ -148,15 +149,28 @@ async function ask(args: Args, metrics: Record<string, unknown>, user: string, i
   const { content, thinking, ...timing } = reply;
   metrics.response = { ...timing, chars: content.length, thinkingChars: thinking?.length };
   if (thinking) metrics.thinking = thinking;
+  if ((timing.promptTokens ?? 0) >= options.num_ctx) throw new Error(`prompt used ${timing.promptTokens} tokens, at --num-ctx ${options.num_ctx}: Ollama truncated it; raise --num-ctx`);
   return content;
+}
+
+// Grouping a node with the last one lifts it over every later node; one that overlaps it must then restack.
+function drill(doc: AnimaDocument, order: string[], overlaps: Set<string>): { plan: string; error?: string; unchangedOnReject?: boolean } | { skipped: string } {
+  const last = order.at(-1)!;
+  const pair = [...overlaps].map((k) => k.split(" ")).find(([, b]) => b !== last);
+  if (!pair) return { skipped: "no overlapping pair below the last node" };
+  const plan = `group ${pair[0]} with ${last}, lifting it over ${pair[1]}`;
+  const v = applyRecognition(createEditor(clone(doc)), { steps: [step("node.group", { ids: [pair[0]!, last], name: "drill" })] }, overlaps);
+  if (v.ok || !v.unchangedOnReject) throw new Error(`drill (${plan}) was ${v.ok ? "accepted" : "rejected without restoring the document"}`);
+  return { plan, error: v.error, unchangedOnReject: v.unchangedOnReject };
 }
 
 async function main(): Promise<void> {
   const args = parseCli(process.argv.slice(2));
   const doc = readDocument(args.doc);
-  if (Object.values(doc.nodes).some((n) => n.type === "image" || n.type === "text")) throw new Error("recognition handles shape and group nodes only; this document has image or text nodes");
+  assertVectorOnly(doc);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const out = resolve(args.out ?? join(HERE, "out", `recognize-${args.model.replace(/[^\w.-]+/g, "-")}-${basename(dirname(resolve(args.doc)))}-${stamp}`));
+  if (existsSync(out) && readdirSync(out).length) throw new Error(`--out ${out} is not empty`);
   mkdirSync(out, { recursive: true });
   const file = (name: string) => join(out, name);
   const metrics: Record<string, unknown> = { doc: args.doc, reference: args.reference, model: args.model, commit: gitCommit(), startedAt: new Date().toISOString() };
@@ -188,12 +202,10 @@ async function main(): Promise<void> {
   metrics.flags = parsed.mapping.flags;
   writeFileSync(file("mapping.json"), `${JSON.stringify(parsed.mapping, null, 2)}\n`);
 
-  const ed = createEditor(clone(doc));
   const overlaps = overlappingPairs(doc);
   metrics.overlappingPairs = overlaps.size;
-  const order = sheet.leaves.map((l) => l.id);
-  const drill = applyRecognition(ed, { steps: [step("node.group", { ids: [order[0]!, order.at(-1)!], name: "drill" })] }, overlaps);
-  metrics.drill = { plan: "group the first and last node in draw order", rejected: !drill.ok, error: drill.error, unchangedOnReject: drill.unchangedOnReject };
+  metrics.drill = drill(doc, sheet.leaves.map((l) => l.id), overlaps);
+  const ed = createEditor(clone(doc));
 
   const translation = translate(doc, parsed.mapping, sheet.leaves, overlaps);
   writeFileSync(file("plan.json"), `${JSON.stringify(translation.plan, null, 2)}\n`);

@@ -33,7 +33,6 @@ function sweep(doc: AnimaDocument, id: string, times: number[]): Bounds[] {
   return times.flatMap((t) => nodeBounds(evaluate(doc, t), id) ?? []).map((b) => ({ x: b.x - REGION_PAD, y: b.y - REGION_PAD, width: b.width + 2 * REGION_PAD, height: b.height + 2 * REGION_PAD }));
 }
 
-// Pixels that change while only this part moves, split into inside and outside the region it sweeps.
 function measure(doc: AnimaDocument, check: MotionCheck, times: number[]): MotionCheck {
   if (!check.node) return check;
   const inWindow = times.filter((t) => t >= check.window[0] && t <= check.window[1]);
@@ -56,7 +55,10 @@ export function animateSmoke(recognized: AnimaDocument, parts: PartResult[]): Sm
   const tail = named(parts, /tail/i);
   const head = named(parts, /head/i);
   ed.execute("anim.new", { name: "smoke", loop: "none", duration: DURATION });
-  if (tail) for (const [time, value] of TAIL_KEYS) ed.execute("keyframe.set", { nodeId: tail.node, prop: "transform.rotation", time, value });
+  if (tail) {
+    const rest = ed.doc.nodes[tail.node]!.transform.rotation;
+    for (const [time, wag] of TAIL_KEYS) ed.execute("keyframe.set", { nodeId: tail.node, prop: "transform.rotation", time, value: rest + wag });
+  }
   if (head) {
     const y = ed.doc.nodes[head.node]!.transform.y;
     HEAD_TIMES.forEach((time, i) => ed.execute("keyframe.set", { nodeId: head.node, prop: "transform.y", time, value: i === 1 ? y + HEAD_LIFT : y }));
