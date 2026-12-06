@@ -92,14 +92,17 @@ function views(frame: AnimaDocument): AnimaDocument[] {
   return camera ? [frame, withoutCamera(frame, camera)] : [frame];
 }
 
+/** The leaf's painted box cut by the artboard and its clip masks' boxes, or null when it draws nothing there. */
+export function shownBox(frame: AnimaDocument, n: Leaf): Bounds | null {
+  if (emptyLeafCause(frame, n)) return null;
+  const contour = nodeBounds(frame, n.id);
+  return contour && visibleBox(frame, n.id, paintedBounds(frame, n, contour));
+}
+
 function shownIds(frames: AnimaDocument[]): Set<string> {
   const shown = new Set<string>();
   for (const frame of frames.flatMap(views))
-    for (const { node: n } of drawnNodes(frame)) {
-      if (n.type === "group" || emptyLeafCause(frame, n)) continue;
-      const contour = nodeBounds(frame, n.id);
-      if (contour && visibleBox(frame, n.id, paintedBounds(frame, n, contour))) shown.add(n.id);
-    }
+    for (const { node: n } of drawnNodes(frame)) if (n.type !== "group" && shownBox(frame, n)) shown.add(n.id);
   return shown;
 }
 

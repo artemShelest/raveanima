@@ -1,13 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { sceneSampleTimes } from "@raveanima/agent";
+import { sceneSampleTimes, shownBox } from "@raveanima/agent";
 import { drawnNodes, evaluateFrame, type AnimaDocument } from "@raveanima/core";
 import { readDocument } from "../../packages/headless/src/io.js";
-import { shownBox, subtree } from "./leaves.js";
 
 // Usage: npx tsx experiments/ink-style/framing.ts <out dir>. Per case: at how many scene-check sample times the
 // subject (initial) and each node the follow-up added (with its descendants) show in the artboard, camera applied
-// (no camera exemption), each drawn leaf under them judged by the leaf rule of leaves.ts. A document without an
+// (no camera exemption), each drawn leaf judged by shownBox (packages/agent/src/ink-gaps.ts). A document without an
 // active animation has one sample, so the denominator shows it.
 
 function inFrame(doc: AnimaDocument, ids: ReadonlySet<string>): string {
@@ -17,6 +16,17 @@ function inFrame(doc: AnimaDocument, ids: ReadonlySet<string>): string {
     return drawnNodes(f).some(({ node: n }) => ids.has(n.id) && n.type !== "group" && !!shownBox(f, n));
   });
   return `${shown.length}/${times.length}`;
+}
+
+function subtree(doc: AnimaDocument, id: string): Set<string> {
+  const out = new Set<string>();
+  const visit = (n: string) => {
+    out.add(n);
+    const node = doc.nodes[n];
+    if (node?.type === "group") node.children.forEach(visit);
+  };
+  visit(id);
+  return out;
 }
 
 function cameraKeys(doc: AnimaDocument): string {
