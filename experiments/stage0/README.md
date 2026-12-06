@@ -81,7 +81,7 @@ name, the plan's ref), role, paint, frame and the paints allowed for that role, 
 The same check rejects a plan that adds nodes of which none draws a visible fill or stroke inside the artboard
 (`inkGaps`, `ink-gaps.ts`): `empty` when nothing in the scene is visible, `unseen` otherwise (an empty group, a detail
 added to an off-frame part). Visibility is sampled at the scene check times only, t = 0 and the active clip's
-quarters, so a node visible only between them counts as unseen; a node's box includes half its stroke width; a trim window of zero length and text of only whitespace draw nothing, and a node shows only where its box
+quarters, so a node visible only between them counts as unseen; a node's box includes half its stroke width; a trim window of zero length, text of only whitespace and a zero world scale draw nothing, and a node shows only where its box
 is inside the artboard and every ancestor clip mask's box at once (boxes only, so a node inside the box but
 outside the mask's shape still counts as visible). A plan that adds no node (moves, edits, deletes) is never a gap.
 Whether the drawing has ink strokes, shading or accents is the model's choice and not required. The repair names,

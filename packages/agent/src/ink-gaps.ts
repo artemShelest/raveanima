@@ -25,6 +25,12 @@ const trimmedAway = (n: AnimaNode) => "trimStart" in n && Math.abs(n.trimEnd - n
 const blankText = (n: AnimaNode) => n.type === "text" && !n.text.trim();
 const paints = (n: AnimaNode) => n.type === "image" || (!blankText(n) && nodePaints(n).some((p) => paintShows(p.paint)));
 
+// A singular world transform (a zero scale here or on an ancestor) draws nothing.
+const collapsed = (frame: AnimaDocument, id: string) => {
+  const m = worldMatrix(frame, id);
+  return Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-12;
+};
+
 function ancestors(doc: AnimaDocument, id: string): string[] {
   const parent = doc.nodes[id]?.parent;
   return parent ? [parent, ...ancestors(doc, parent)] : [];
@@ -56,7 +62,7 @@ function shownIds(doc: AnimaDocument): Set<string> {
   for (const t of sceneSampleTimes(doc)) {
     const frame = evaluateFrame(doc, t);
     for (const { node: n } of drawnNodes(frame)) {
-      if (n.type === "group" || trimmedAway(n) || !paints(n)) continue;
+      if (n.type === "group" || trimmedAway(n) || !paints(n) || collapsed(frame, n.id)) continue;
       const contour = nodeBounds(frame, n.id);
       const b = contour && paintedBounds(frame, n, contour);
       if (b && visibleBox(frame, n.id, b)) shown.add(n.id);
