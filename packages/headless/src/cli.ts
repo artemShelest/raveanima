@@ -1,11 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { checkVectorRuntime, OllamaClient, USVG_DEFAULT_MODEL } from "@raveanima/agent";
 import { ANIMA_VERSION, ATTRIBUTION, GUIDE, PRODUCT_NAME, createDocument, createEditor } from "@raveanima/core";
 import { z } from "zod";
 import { BridgeBackend, DEFAULT_BRIDGE_PORT, DEFAULT_TOKEN_FILE, LocalBackend } from "./backend.js";
 import { exportTo, readDocument, writeDocument } from "./io.js";
 import { runStdio } from "./mcp.js";
 import { renderContactSheet } from "./render.js";
+import { encodePng, vectorizeImage } from "./vectorize.js";
 
 const HELP = `${PRODUCT_NAME} ${ANIMA_VERSION}: 2D vector design and animation, for humans and AI agents
 
@@ -18,9 +20,14 @@ Usage ("anima" is an alias of "raveanima"):
                                                           out: .json (Lottie) .html (interactive) .svg .png .mp4 .webm .mov .gif .anima
   raveanima sheet <file.anima> <out.png> [--frames 8] [--keys]
                                                           contact sheet (--keys: sample around keyframes)
+  raveanima vectorize <file.anima> <image> --ollama <url> [--model name] [--name text] [--width px] [--x px] [--y px]
+                      [--dump-input out.png]
+                                                          PNG/JPEG/WebP to vector paths via opt-in Unlimited-SVG,
+                                                          see docs/UNLIMITED_SVG.md (--check: runtime self-test only)
   raveanima commands [--filter text] [--json]
   raveanima guide                                         primer for agents
   raveanima mcp [--live] [--port ${DEFAULT_BRIDGE_PORT}] [--token-file path] [--root dir]...
+                [--vectorize-ollama url [--vectorize-model name]]
                                                           MCP server on stdio (headless, or --live to drive the open window)
   raveanima --version
 
@@ -66,6 +73,15 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       port: { type: "string" },
       "token-file": { type: "string" },
       root: { type: "string", multiple: true },
+      ollama: { type: "string" },
+      model: { type: "string" },
+      check: { type: "boolean" },
+      "dump-input": { type: "string" },
+      name: { type: "string" },
+      x: { type: "string" },
+      y: { type: "string" },
+      "vectorize-ollama": { type: "string" },
+      "vectorize-model": { type: "string" },
     },
   });
   const num = (v: string | undefined) => (v === undefined ? undefined : Number(v));
@@ -115,6 +131,29 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       writeFileSync(out, await renderContactSheet(readDocument(file), { frames: num(o.frames), mode: o.keys ? "keys" : "even" }));
       return print({ path: out });
     }
+    case "vectorize": {
+      if (!o.ollama) fail("vectorize: --ollama <url> is required, the Unlimited-SVG runtime (e.g. http://127.0.0.1:11435). See docs/UNLIMITED_SVG.md");
+      const client = new OllamaClient(o.ollama);
+      const model = o.model ?? USVG_DEFAULT_MODEL;
+      if (o.check) {
+        const status = await checkVectorRuntime(client, model, { encodePng });
+        if (status.status !== "ok") process.exitCode = 1;
+        return print(status);
+      }
+      const [file, image] = rest;
+      if (!file || !image) fail("vectorize: usage raveanima vectorize <file.anima> <image> --ollama <url>");
+      const backend = new LocalBackend(createEditor(readDocument(file)));
+      const dump = o["dump-input"];
+      const result = await vectorizeImage(backend, client, model, image, {
+        name: o.name,
+        width: num(o.width),
+        x: num(o.x),
+        y: num(o.y),
+        onInput: dump ? (png) => writeFileSync(dump, png) : undefined,
+      });
+      writeDocument(file, backend.editor.doc);
+      return print(result);
+    }
     case "commands": {
       const list = createEditor().commands(o.filter);
       if (o.json) return print(list.map((c) => ({ id: c.id, title: c.title, description: c.description, mutates: c.mutates, params: z.toJSONSchema(c.params, { io: "input", unrepresentable: "any" }) })));
@@ -124,7 +163,10 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       return print(GUIDE);
     case "mcp": {
       const backend = o.live ? new BridgeBackend(`http://127.0.0.1:${o.port ?? DEFAULT_BRIDGE_PORT}`, o["token-file"] ?? DEFAULT_TOKEN_FILE) : new LocalBackend();
-      await runStdio({ backend, roots: o.root });
+      const url = o["vectorize-ollama"];
+      if (o["vectorize-model"] && !url) fail("mcp: --vectorize-model needs --vectorize-ollama <url>");
+      const vectorize = url ? { client: new OllamaClient(url), model: o["vectorize-model"] ?? USVG_DEFAULT_MODEL } : undefined;
+      await runStdio({ backend, roots: o.root, vectorize });
       return;
     }
     default:

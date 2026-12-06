@@ -62,8 +62,10 @@ npx raveanima commands                          # every command with its descrip
 npx raveanima --help
 ```
 
-Commands: `new | inspect | run | batch | export | sheet | commands | guide | mcp`. The CLI bundle is committed at
-`packages/headless/dist/anima.js`, so it works right after `npm install`; `npm run build` regenerates it.
+Commands: `new | inspect | run | batch | export | sheet | vectorize | commands | guide | mcp`. The CLI bundle is
+committed at `packages/headless/dist/anima.js`, so it works right after `npm install`; `npm run build` regenerates it.
+`vectorize` (opt-in, needs a patched local Ollama) turns a reference image into editable paths: see
+[docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md#cli-and-mcp).
 
 ## Agents (MCP)
 
@@ -76,7 +78,8 @@ claude mcp add raveanima-headless -- node /path/to/raveanima/packages/headless/d
 ```
 
 MCP tools: `anima_guide`, `command_list`, `command_run`, `command_batch`, `doc_inspect`, `doc_open`, `doc_import`,
-`export`, `render_preview`, `render_contact_sheet`.
+`export`, `render_preview`, `render_contact_sheet`; with `--vectorize-ollama <url>` also `reference_vectorize` and
+`reference_vectorize_check` ([docs/UNLIMITED_SVG.md](docs/UNLIMITED_SVG.md#cli-and-mcp)).
 
 The live bridge listens on `127.0.0.1:47900` only, needs the bearer token the app writes to
 `~/.config/anima/bridge.token` (mode 600) on launch, and refuses any request that carries a browser `Origin`.

@@ -411,11 +411,11 @@ var require_codegen = __commonJS({
         const rhs = this.rhs === void 0 ? "" : ` = ${this.rhs}`;
         return `${varKind} ${this.name}${rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (!names[this.name.str])
           return;
         if (this.rhs)
-          this.rhs = optimizeExpr(this.rhs, names, constants);
+          this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -432,10 +432,10 @@ var require_codegen = __commonJS({
       render({ _n }) {
         return `${this.lhs} = ${this.rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (this.lhs instanceof code_1.Name && !names[this.lhs.str] && !this.sideEffects)
           return;
-        this.rhs = optimizeExpr(this.rhs, names, constants);
+        this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -496,8 +496,8 @@ var require_codegen = __commonJS({
       optimizeNodes() {
         return `${this.code}` ? this : void 0;
       }
-      optimizeNames(names, constants) {
-        this.code = optimizeExpr(this.code, names, constants);
+      optimizeNames(names, constants2) {
+        this.code = optimizeExpr(this.code, names, constants2);
         return this;
       }
       get names() {
@@ -526,12 +526,12 @@ var require_codegen = __commonJS({
         }
         return nodes.length > 0 ? this : void 0;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
           const n = nodes[i];
-          if (n.optimizeNames(names, constants))
+          if (n.optimizeNames(names, constants2))
             continue;
           subtractNames(names, n.names);
           nodes.splice(i, 1);
@@ -584,12 +584,12 @@ var require_codegen = __commonJS({
           return void 0;
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a3;
-        this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants);
-        if (!(super.optimizeNames(names, constants) || this.else))
+        this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+        if (!(super.optimizeNames(names, constants2) || this.else))
           return;
-        this.condition = optimizeExpr(this.condition, names, constants);
+        this.condition = optimizeExpr(this.condition, names, constants2);
         return this;
       }
       get names() {
@@ -612,10 +612,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.iteration})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iteration = optimizeExpr(this.iteration, names, constants);
+        this.iteration = optimizeExpr(this.iteration, names, constants2);
         return this;
       }
       get names() {
@@ -651,10 +651,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.varKind} ${this.name} ${this.loop} ${this.iterable})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iterable = optimizeExpr(this.iterable, names, constants);
+        this.iterable = optimizeExpr(this.iterable, names, constants2);
         return this;
       }
       get names() {
@@ -696,11 +696,11 @@ var require_codegen = __commonJS({
         (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNodes();
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a3, _b;
-        super.optimizeNames(names, constants);
-        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants);
-        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants);
+        super.optimizeNames(names, constants2);
+        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants2);
         return this;
       }
       get names() {
@@ -1001,7 +1001,7 @@ var require_codegen = __commonJS({
     function addExprNames(names, from) {
       return from instanceof code_1._CodeOrName ? addNames(names, from.names) : names;
     }
-    function optimizeExpr(expr, names, constants) {
+    function optimizeExpr(expr, names, constants2) {
       if (expr instanceof code_1.Name)
         return replaceName(expr);
       if (!canOptimize(expr))
@@ -1016,14 +1016,14 @@ var require_codegen = __commonJS({
         return items;
       }, []));
       function replaceName(n) {
-        const c = constants[n.str];
+        const c = constants2[n.str];
         if (c === void 0 || names[n.str] !== 1)
           return n;
         delete names[n.str];
         return c;
       }
       function canOptimize(e) {
-        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants[c.str] !== void 0);
+        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants2[c.str] !== void 0);
       }
     }
     function subtractNames(names, from) {
@@ -3838,7 +3838,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri, options);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse3(serialize(uri, options), options);
+        parse3(serialize2(uri, options), options);
       }
       return uri;
     }
@@ -3873,13 +3873,13 @@ var require_fast_uri = __commonJS({
         throw new Error(resolved.error);
       }
       schemelessOptions.skipEscape = true;
-      return serialize(resolved, schemelessOptions);
+      return serialize2(resolved, schemelessOptions);
     }
     function resolveComponent(base, relative, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse3(serialize(base, options), options);
-        relative = parse3(serialize(relative, options), options);
+        base = parse3(serialize2(base, options), options);
+        relative = parse3(serialize2(relative, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative.scheme) {
@@ -3933,7 +3933,7 @@ var require_fast_uri = __commonJS({
       const normalizedB = normalizeComparableURI(uriB, options);
       return normalizedA !== void 0 && normalizedB !== void 0 && normalizedA === normalizedB;
     }
-    function serialize(cmpts, opts) {
+    function serialize2(cmpts, opts) {
       const component = {
         host: cmpts.host,
         scheme: cmpts.scheme,
@@ -4187,7 +4187,7 @@ var require_fast_uri = __commonJS({
     function normalizeStringWithStatus(uri, opts) {
       const { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme } = parseWithStatus(uri, opts);
       return {
-        normalized: malformedAuthorityOrPort || malformedPercentEncoding || malformedSchemeSpecific || malformedHost || malformedScheme ? uri : serialize(parsed, opts),
+        normalized: malformedAuthorityOrPort || malformedPercentEncoding || malformedSchemeSpecific || malformedHost || malformedScheme ? uri : serialize2(parsed, opts),
         malformedAuthorityOrPort,
         malformedPercentEncoding,
         malformedSchemeSpecific,
@@ -4201,7 +4201,7 @@ var require_fast_uri = __commonJS({
       }
       let value;
       try {
-        value = typeof uri === "string" ? uri : serialize(uri, opts);
+        value = typeof uri === "string" ? uri : serialize2(uri, opts);
       } catch {
         return void 0;
       }
@@ -4214,7 +4214,7 @@ var require_fast_uri = __commonJS({
       resolve: resolve3,
       resolveComponent,
       equal,
-      serialize,
+      serialize: serialize2,
       parse: parse3
     };
     module.exports = fastUri;
@@ -7201,7 +7201,7 @@ var require_dist = __commonJS({
 });
 
 // src/cli.ts
-import { existsSync as existsSync2, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "node:fs";
+import { existsSync as existsSync2, readFileSync as readFileSync5, writeFileSync as writeFileSync2 } from "node:fs";
 import { parseArgs } from "node:util";
 
 // ../core/src/color.ts
@@ -8353,9 +8353,9 @@ function drawLayer(ctx, opts, alpha, blur, draw) {
   const size = ctx.canvas;
   const make = opts.layer ?? offscreen;
   if (!m || !size || !make) return false;
-  const pad = blurReach(blur > 0 ? blur : inheritedBlur(ctx));
-  const pw = size.width + 2 * pad;
-  const ph = size.height + 2 * pad;
+  const pad2 = blurReach(blur > 0 ? blur : inheritedBlur(ctx));
+  const pw = size.width + 2 * pad2;
+  const ph = size.height + 2 * pad2;
   const k = Math.min(1, Math.sqrt(Math.max(LAYER_PIXELS, size.width * size.height) / (pw * ph)));
   const width = Math.max(1, Math.floor(pw * k));
   const height = Math.max(1, Math.floor(ph * k));
@@ -8365,13 +8365,13 @@ function drawLayer(ctx, opts, alpha, blur, draw) {
   const layer = canvas.getContext("2d");
   layer.setTransform(1, 0, 0, 1, 0, 0);
   layer.clearRect(0, 0, width, height);
-  layer.setTransform(k * m.a, k * m.b, k * m.c, k * m.d, k * (m.e + pad), k * (m.f + pad));
+  layer.setTransform(k * m.a, k * m.b, k * m.c, k * m.d, k * (m.e + pad2), k * (m.f + pad2));
   draw(layer);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = alpha;
   if (blur > 0 && "filter" in ctx) ctx.filter = `blur(${blur}px)`;
-  ctx.drawImage(canvas, -pad, -pad, width / k, height / k);
+  ctx.drawImage(canvas, -pad2, -pad2, width / k, height / k);
   ctx.restore();
   return true;
 }
@@ -8459,17 +8459,17 @@ function exportSvg(doc, time3 = 0, animation) {
     const attrs = `transform="matrix(${m})" opacity="${n.opacity}" data-name="${esc(n.name)}"${filterFor(n)}`;
     if (n.type === "group") {
       let kids = n.children;
-      let clip2 = "";
+      let clip3 = "";
       if (n.clip && kids.length > 1) {
         const mask = d.nodes[kids[0]];
         if (mask && mask.type !== "group") {
           const mm = localMatrix(mask.transform).map((v) => +v.toFixed(5)).join(" ");
           defs.push(`<clipPath id="${n.id}-clip"><path transform="matrix(${mm})" d="${nodeContours(mask).map((c) => contourToSvgPath(c.points, c.closed)).join("")}"/></clipPath>`);
-          clip2 = ` clip-path="url(#${n.id}-clip)"`;
+          clip3 = ` clip-path="url(#${n.id}-clip)"`;
         }
         kids = kids.slice(1);
       }
-      return `<g ${attrs}><g${clip2}>${kids.map(emit).join("")}</g></g>`;
+      return `<g ${attrs}><g${clip3}>${kids.map(emit).join("")}</g></g>`;
     }
     if (n.type === "image") {
       const img = `<image ${attrs} x="${-n.width / 2}" y="${-n.height / 2}" width="${n.width}" height="${n.height}" href="${esc(n.src)}" preserveAspectRatio="none"/>`;
@@ -30571,6 +30571,9 @@ function shapeContours(st, el, tag) {
   }
   return [];
 }
+function elementContours(el, tag, vw, vh, warn) {
+  return shapeContours({ ids: /* @__PURE__ */ new Map(), rules: [], warn, vw, vh, useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map(), stops: /* @__PURE__ */ new Map(), classes: /* @__PURE__ */ new Map(), values: valueCaches(), work: { used: 0, max: Infinity } }, el, tag);
+}
 function pathNode(st, name, opacity, style, local, m) {
   spend(st, local.reduce((n, c) => n + c.points.length, 0));
   if (!local.length) return null;
@@ -31122,6 +31125,204 @@ var SVG_VET_LIMITS = {
   maxImportWork: 2e6,
   maxExpandedBytes: 16 * 1024 * 1024
 };
+var MAX_ERRORS = 20;
+var IDENTITY3 = [1, 0, 0, 1, 0, 0];
+var SVG_NS = /* @__PURE__ */ new Set(["http://www.w3.org/2000/svg", "http://www.w3.org/1999/xhtml"]);
+var ACTIVE = /* @__PURE__ */ new Set(["script", "foreignobject", "iframe", "embed", "object", "handler", "listener", "animate", "animatemotion", "animatetransform", "animatecolor", "set"]);
+var RASTER = /* @__PURE__ */ new Set(["image", "feimage"]);
+var UNSUPPORTED = /* @__PURE__ */ new Set(["pattern", "marker"]);
+var NO_NUMBERS = /* @__PURE__ */ new Set(["id", "class"]);
+var LONG_ATTRS = /* @__PURE__ */ new Set(["d", "points", "style"]);
+var SHAPES = /* @__PURE__ */ new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
+var NUM_G2 = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g;
+var URL_START = /url\(/gi;
+var LOCAL_URL = /url\(\s*(['"]?)#[^'"()\\\s]*\1\s*\)/iy;
+var CSS_BANNED = /@import|@font-face|@namespace|image-set\(/i;
+var DASH_CSS = /stroke-dasharray\s*:\s*([^;}]*)/gi;
+var Abort = class extends Error {
+};
+var hasLongValue = (decls, lim) => Object.values(decls).some((v) => v.length > lim.maxAttrLength);
+function hasDigitRun(s, max) {
+  for (let i = 0, run = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    run = c >= 48 && c <= 57 ? run + 1 : 0;
+    if (run > max) return true;
+  }
+  return false;
+}
+var lowerLocal = (name) => name.slice(name.lastIndexOf(":") + 1).toLowerCase();
+function vetSvg(src, limits = {}) {
+  const lim = { ...SVG_VET_LIMITS, ...limits };
+  const stats = { bytes: new TextEncoder().encode(src).length, elements: 0, depth: 0, paths: 0, points: 0 };
+  const errors = /* @__PURE__ */ new Set();
+  const err = (m) => errors.add(m);
+  const done = () => {
+    const all = [...errors];
+    return { ok: all.length === 0, errors: all.length > MAX_ERRORS ? [...all.slice(0, MAX_ERRORS), `... and ${all.length - MAX_ERRORS} more`] : all, stats };
+  };
+  if (stats.bytes > lim.maxBytes) err(`size: ${stats.bytes} bytes exceeds ${lim.maxBytes}`);
+  else if (/<!DOCTYPE|<!ENTITY/i.test(src)) err("dtd: DOCTYPE/ENTITY declarations are not allowed");
+  else if (/<\?xml-stylesheet/i.test(src)) err("external: <?xml-stylesheet?> is not allowed");
+  else if (hasDigitRun(src, lim.maxDigitRun)) err(`number: a run of more than ${lim.maxDigitRun} digits`);
+  if (errors.size) return done();
+  try {
+    vetTree(src, lim, stats, err, errors);
+  } catch (e) {
+    err(`internal: vetting failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return done();
+}
+function vetTree(src, lim, stats, err, errors) {
+  const doc = parseXml(src, (m) => err(`xml: ${m}`));
+  const roots = doc.children;
+  if (roots.length !== 1 || lowerLocal(roots[0].tag) !== "svg") err(`xml: expected one <svg> root element, found ${roots.map((r) => `<${r.tag}>`).join(", ") || "none"}`);
+  if (doc.text.trim()) err("xml: text outside the root element");
+  const [, , vw, vh] = roots.length ? rootViewport(roots[0], () => {
+  }).viewBox : [0, 0, 300, 150];
+  const ids = /* @__PURE__ */ new Map();
+  const cssRules = [];
+  const info = /* @__PURE__ */ new Map();
+  const stack = roots.map((el) => ({ el, ns: {} }));
+  while (stack.length) {
+    const { el, ns: parentNs } = stack.pop();
+    const tag = lowerLocal(el.tag);
+    const at = el.attrs.id ? `<${el.tag} id="${el.attrs.id.slice(0, 40)}">` : `<${el.tag}> (element ${info.size + 1})`;
+    const decl = Object.entries(el.attrs).filter(([k]) => k.startsWith("xmlns:"));
+    const ns = decl.length ? { ...parentNs, ...Object.fromEntries(decl.map(([k, v]) => [k.slice(6), v])) } : parentNs;
+    const prefix = el.tag.includes(":") ? el.tag.slice(0, el.tag.indexOf(":")) : "";
+    if (prefix && prefix !== "svg" && SVG_NS.has(ns[prefix] ?? "")) err(`namespace: ${at} binds prefix "${prefix}" to the SVG/XHTML namespace`);
+    if (el.text.trim() && el.children.length) err(`xml: ${at} mixes text and element content`);
+    if (el.attrs.id && !ids.has(el.attrs.id)) ids.set(el.attrs.id, el);
+    if (ACTIVE.has(tag)) err(`active: ${at} is not allowed`);
+    if (RASTER.has(tag)) err(`raster: ${at} embeds a raster image`);
+    if (UNSUPPORTED.has(tag) || tag === "svg" && el.parent !== doc) err(`unsupported: ${at} is not allowed`);
+    if (tag === "style") {
+      checkCss(el.text, at, lim, err, true);
+      parseCss(el.text, cssRules, (m2) => m2 === CSS_TOO_DEEP && err(`css: ${at}: ${m2}`));
+    }
+    if (/gradient$/.test(tag) && el.children.filter((c) => lowerLocal(c.tag) === "stop").length > lim.maxGradientStops) err(`elements: ${at} has more than ${lim.maxGradientStops} stops`);
+    for (const [name, value] of Object.entries(el.attrs)) {
+      if (value.length > lim.maxAttrLength && !LONG_ATTRS.has(lowerLocal(name))) err(`size: ${at} ${name} is longer than ${lim.maxAttrLength} characters`);
+      if (lowerLocal(name) === "style" && hasLongValue(parseDecls(value), lim)) err(`size: ${at} style has a declaration value longer than ${lim.maxAttrLength} characters`);
+      checkAttr(name, value, at, lim, err);
+    }
+    let m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
+    if (tag === "use") m = mul(m ?? IDENTITY3, [1, 0, 0, 1, parseLength(el.attrs.x, vw) ?? 0, parseLength(el.attrs.y, vh) ?? 0]);
+    const bytes = Object.entries(el.attrs).reduce((n, [k, v]) => n + k.length + v.length, el.text.length);
+    info.set(el, { at, tag, m, bytes, shape: shapeOf(el, tag, vw, vh, (t) => err(`path: ${at}: ${t}`)) });
+    for (let i = el.children.length - 1; i >= 0; i--) stack.push({ el: el.children[i], ns });
+  }
+  if (cssRules.some((r) => hasLongValue(r.decls, lim))) err(`size: a CSS declaration value is longer than ${lim.maxAttrLength} characters`);
+  const selectors = cssRules.reduce((n, r) => n + r.parts.length, 0);
+  if (selectors > lim.maxCssSelectors) err(`css: ${selectors} compound selectors exceed ${lim.maxCssSelectors}`);
+  const simple = (c) => (c.tag ? 1 : 0) + (c.id ? 1 : 0) + c.classes.length;
+  if (cssRules.some((r) => r.parts.some((c) => simple(c) > lim.maxSimpleSelectors))) err(`css: a compound selector has more than ${lim.maxSimpleSelectors} simple selectors`);
+  try {
+    for (const r of roots) walkRendered(r, info, ids, lim, stats, err);
+  } catch (e) {
+    if (!(e instanceof Abort)) throw e;
+    err(e.message);
+  }
+  if (!errors.size) checkImported(src, lim, err);
+}
+function checkImported(src, lim, err) {
+  let res;
+  try {
+    res = parseSvg(src, { maxWork: lim.maxImportWork });
+  } catch (e) {
+    err(e instanceof SvgWorkLimitError ? `work: ${e.message}` : `import: the importer failed: ${e instanceof Error ? e.message : String(e)}`);
+    return;
+  }
+  const [vx, vy, vw] = res.viewBox;
+  const k = res.width / vw;
+  const ok = (v) => Math.abs(v) <= lim.maxAbsCoord;
+  const pt3 = (x, y) => ok((x - vx) * k) && ok((y - vy) * k);
+  const paintOk = (p) => p.type === "linear" ? pt3(p.from.x, p.from.y) && pt3(p.to.x, p.to.y) : p.type === "radial" ? pt3(p.center.x, p.center.y) && ok(p.radius * k) : true;
+  const visit2 = (n) => {
+    if (n.kind === "group") return n.children.forEach(visit2);
+    const inside = n.contours.every((c) => c.points.every((p) => pt3(p.x, p.y) && pt3(p.x + p.inX, p.y + p.inY) && pt3(p.x + p.outX, p.y + p.outY))) && paintOk(n.fill) && (!n.stroke || ok(n.stroke.width * k) && paintOk(n.stroke.paint));
+    if (!inside) err(`number: imported "${n.name.slice(0, 40)}" has a coordinate, stroke width or gradient outside \xB1${lim.maxAbsCoord}`);
+  };
+  if (!(ok(res.width) && ok(res.height))) err(`number: viewport ${res.width} x ${res.height} is outside \xB1${lim.maxAbsCoord}`);
+  res.nodes.forEach(visit2);
+}
+function shapeOf(el, tag, vw, vh, warn) {
+  if (!SHAPES.has(tag)) return null;
+  const anchors = elementContours(el, tag, vw, vh, warn).flatMap((c) => c.points);
+  const handles = anchors.flatMap((p) => [{ x: p.x + p.inX, y: p.y + p.inY }, { x: p.x + p.outX, y: p.y + p.outY }]);
+  return { count: anchors.length, pts: [...anchors, ...handles] };
+}
+function walkRendered(root, info, ids, lim, stats, err) {
+  const using = /* @__PURE__ */ new Set();
+  let bytes = 0;
+  const visit2 = (el, depth, parent) => {
+    if (++stats.elements > lim.maxElements) throw new Abort(`elements: more than ${lim.maxElements}, counting <use> expansion`);
+    if (depth > lim.maxDepth) throw new Abort(`depth: nesting deeper than ${lim.maxDepth}, counting <use> expansion`);
+    stats.depth = Math.max(stats.depth, depth);
+    const { at, tag, m: own2, shape: shape3, bytes: size } = info.get(el);
+    if ((bytes += size) > lim.maxExpandedBytes) throw new Abort(`size: more than ${lim.maxExpandedBytes} attribute bytes, counting <use> expansion`);
+    const m = own2 ? mul(parent, own2) : parent;
+    if (m !== parent) checkMatrix(m, at, lim, err);
+    if (shape3) {
+      if (++stats.paths > lim.maxPaths) throw new Abort(`paths: more than ${lim.maxPaths}, counting <use> expansion`);
+      stats.points += shape3.count;
+      if (stats.points > lim.maxPoints) throw new Abort(`points: more than ${lim.maxPoints}, counting <use> expansion`);
+      const outside = (p) => !(Math.abs(m[0] * p.x + m[2] * p.y + m[4]) <= lim.maxAbsCoord && Math.abs(m[1] * p.x + m[3] * p.y + m[5]) <= lim.maxAbsCoord);
+      if (shape3.pts.some(outside)) err(`number: ${at} reaches a point outside \xB1${lim.maxAbsCoord}`);
+    }
+    for (const c of el.children) visit2(c, depth + 1, m);
+    const href = (el.attrs.href ?? el.attrs["xlink:href"] ?? "").trim();
+    const ref = tag === "use" && href.startsWith("#") ? ids.get(href.slice(1)) : void 0;
+    if (!ref) return;
+    if (using.has(ref)) throw new Abort(`use: circular reference through ${info.get(ref).at}`);
+    using.add(ref);
+    visit2(ref, depth + 1, m);
+    using.delete(ref);
+  };
+  visit2(root, 1, IDENTITY3);
+}
+function checkAttr(name, value, at, lim, err) {
+  const local = lowerLocal(name);
+  const where = `${at} ${name}`;
+  if (local.startsWith("on")) err(`active: ${at} has event handler ${name}`);
+  if (/^\s*javascript:/i.test(value)) err(`active: ${where} is a javascript: URL`);
+  else if ((local === "href" || local === "src") && !value.trim().startsWith("#")) err(`external: ${where}="${value.slice(0, 60)}" is not a local #fragment`);
+  if (local === "stroke-dasharray") checkDash(value, where, lim, err);
+  if ((local === "transform" || local === "gradienttransform") && (value.match(/(?<![a-z])[a-z]+\s*\(/gi)?.length ?? 0) > lim.maxTransformOps) {
+    err(`transform: ${where} has more than ${lim.maxTransformOps} operations`);
+  }
+  checkCss(value, where, lim, err, !NO_NUMBERS.has(local));
+}
+function checkCss(s, where, lim, err, numbers) {
+  if (s.includes("\\")) err(`css: ${where} contains a backslash escape`);
+  const banned = CSS_BANNED.exec(s);
+  if (banned) err(`external: ${where} uses CSS ${banned[0]}`);
+  if (/\)\s*url\(/i.test(stripCssComments(s))) err(`css: ${where} chains url() fallbacks`);
+  for (const m of s.matchAll(URL_START)) {
+    LOCAL_URL.lastIndex = m.index;
+    if (!LOCAL_URL.test(s)) err(`external: ${where} ${s.slice(m.index, m.index + 60)} is not url(#fragment)`);
+  }
+  for (const m of s.matchAll(DASH_CSS)) checkDash(m[1], where, lim, err);
+  if (!numbers) return;
+  const t = s.replace(/#[\w-]+|(?<!\d)\.[A-Za-z_][\w-]*/g, "");
+  if (/\b(nan|inf|infinity)\b/i.test(t)) err(`number: ${where} contains a non-finite value`);
+  for (const m of t.matchAll(NUM_G2)) {
+    if (!(Math.abs(Number(m[0])) <= lim.maxAbsCoord)) {
+      err(`number: ${where} value ${m[0]} is outside \xB1${lim.maxAbsCoord}`);
+      break;
+    }
+  }
+}
+function checkDash(value, where, lim, err) {
+  if ((value.match(NUM_G2) ?? []).map(Number).some((n) => n !== 0 && !(Math.abs(n) >= lim.minDash))) err(`number: ${where} has a dash shorter than ${lim.minDash}`);
+}
+function checkMatrix(m, at, lim, err) {
+  const scale = Math.max(Math.abs(m[0]), Math.abs(m[1]), Math.abs(m[2]), Math.abs(m[3]));
+  const area = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+  if (!(scale <= lim.maxScale && area >= 1 / lim.maxScale && Math.abs(m[4]) <= lim.maxAbsCoord && Math.abs(m[5]) <= lim.maxAbsCoord)) {
+    err(`transform: ${at} accumulated transform exceeds scale ${lim.maxScale} or offset \xB1${lim.maxAbsCoord}`);
+  }
+}
 
 // ../core/src/svg-sanitize.ts
 var Size = external_exports.object({ width: external_exports.number().positive(), height: external_exports.number().positive() });
@@ -31133,6 +31334,52 @@ var Prep = external_exports.object({
   padY: external_exports.number().nonnegative(),
   alphaFlatten: external_exports.string().nullable()
 });
+function cropViewBox(vb, prep) {
+  const kx = vb[2] / prep.processed.width;
+  const ky = vb[3] / prep.processed.height;
+  return [vb[0] + prep.padX * kx, vb[1] + prep.padY * ky, prep.fitted.width * kx, prep.fitted.height * ky];
+}
+var DROP_ELEMENTS = /* @__PURE__ */ new Set(["metadata", "title", "desc"]);
+var ROOT_REPLACED = /* @__PURE__ */ new Set(["width", "height", "viewBox", "version", "x", "y", "preserveAspectRatio", "xmlns"]);
+var esc3 = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+var keepAttr = (k) => !k.includes(":") || /^(xlink|xml):/.test(k) || k === "xmlns:xlink";
+var keepEl = (el) => !localName(el.tag).includes(":") && !DROP_ELEMENTS.has(localName(el.tag));
+function serialize(el, attrs) {
+  const a = attrs.filter(([k]) => keepAttr(k)).map(([k, v]) => ` ${k}="${esc3(v)}"`).join("");
+  const body = (el.text.trim() ? esc3(el.text) : "") + el.children.filter(keepEl).map((c) => serialize(c, Object.entries(c.attrs))).join("");
+  const tag = localName(el.tag);
+  return body ? `<${tag}${a}>${body}</${tag}>` : `<${tag}${a}/>`;
+}
+function rootViewBox(root) {
+  const v = (root.attrs.viewBox ?? "").trim().split(/[\s,]+/).map(Number);
+  if (v.length === 4 && v.every(Number.isFinite) && v[2] > 0 && v[3] > 0) return v;
+  const w = Number(root.attrs.width);
+  const h = Number(root.attrs.height);
+  if (w > 0 && h > 0) return [0, 0, w, h];
+  throw new Error("SVG root needs a viewBox or unitless width/height");
+}
+function sanitizeSvg(src, prep) {
+  const vet = vetSvg(src);
+  if (!vet.ok) throw new Error(`SVG rejected: ${vet.errors.join("; ")}`);
+  const root = parseXml(src, () => {
+  }).children[0];
+  const viewBox = cropViewBox(rootViewBox(root), prep);
+  const attrs = [
+    ["xmlns", "http://www.w3.org/2000/svg"],
+    ...Object.entries(root.attrs).filter(([k]) => !ROOT_REPLACED.has(k)),
+    ["viewBox", viewBox.map((n) => +n.toFixed(4)).join(" ")],
+    ["width", String(prep.source.width)],
+    ["height", String(prep.source.height)]
+  ];
+  return { svg: `${serialize(root, attrs)}
+`, viewBox };
+}
+function extractSvg(text2) {
+  const open2 = /<svg(?![\p{L}\p{N}_])/u.exec(text2);
+  if (!open2) return null;
+  const close = text2.indexOf("</svg>", open2.index + 4);
+  return close < 0 ? null : text2.slice(open2.index, close + "</svg>".length);
+}
 
 // ../core/src/statemachine.ts
 function findStateMachine(doc, ref) {
@@ -31603,16 +31850,16 @@ var styleCommands = [
 ];
 
 // ../core/src/embed.ts
-var esc3 = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+var esc4 = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 function embedHtml(doc, playerJs, opts = {}) {
   const json2 = JSON.stringify(doc).replace(/</g, "\\u003c");
-  const sm = opts.stateMachine ? ` state-machine="${esc3(opts.stateMachine)}"` : "";
+  const sm = opts.stateMachine ? ` state-machine="${esc4(opts.stateMachine)}"` : "";
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc3(opts.title ?? doc.name)}</title>
+<title>${esc4(opts.title ?? doc.name)}</title>
 <meta name="generator" content="RaveAnima, developed by Dias Zhumagaliyev: https://dias.now">
 <style>html,body{margin:0;height:100%;background:${doc.background}}body{display:grid;place-items:center}anima-player{width:min(100vw,calc(100vh * ${doc.width} / ${doc.height}));}</style>
 </head>
@@ -31684,6 +31931,424 @@ function createEditor(doc) {
   return new Editor([...coreCommands, ...editCommands, ...smCommands, ...cameraCommands, ...styleCommands], doc);
 }
 
+// ../agent/src/context.ts
+var ALLOWED_COMMANDS = [
+  "node.add",
+  "node.update",
+  "node.updateMany",
+  "node.delete",
+  "node.group",
+  "node.reparent",
+  "node.setPivot",
+  "anim.new",
+  "anim.update",
+  "keyframe.set",
+  "keyframe.delete",
+  "keyframe.setEase",
+  "keyframe.move",
+  "track.delete",
+  "track.repeat",
+  "anim.preset",
+  "camera.setup",
+  "style.set"
+];
+
+// ../agent/src/ollama.ts
+var REQUEST_TIMEOUT_MS = 15 * 6e4;
+var LOOPBACK_HOSTS = /* @__PURE__ */ new Set(["127.0.0.1", "localhost", "[::1]"]);
+var PROJECTOR_LOAD_FAILED = /Failed to load CLIP model|unknown projector type/;
+var Timings = {
+  done_reason: external_exports.string().optional(),
+  prompt_eval_count: external_exports.number().optional(),
+  eval_count: external_exports.number().optional(),
+  load_duration: external_exports.number().optional(),
+  prompt_eval_duration: external_exports.number().optional(),
+  eval_duration: external_exports.number().optional()
+};
+var ChatResponse = external_exports.object({ message: external_exports.object({ content: external_exports.string(), thinking: external_exports.string().optional() }), ...Timings });
+var GenerateResponse = external_exports.object({ response: external_exports.string(), ...Timings });
+var nsToMs = (ns) => ns === void 0 ? void 0 : Math.round(ns / 1e6);
+var timings = (res, started) => ({
+  latencyMs: Math.round(performance.now() - started),
+  loadMs: nsToMs(res.load_duration),
+  promptEvalMs: nsToMs(res.prompt_eval_duration),
+  evalMs: nsToMs(res.eval_duration),
+  promptTokens: res.prompt_eval_count,
+  evalTokens: res.eval_count,
+  doneReason: res.done_reason
+});
+var ShowResponse = external_exports.object({ capabilities: external_exports.array(external_exports.string()).default([]) });
+var VersionResponse = external_exports.object({ version: external_exports.string() });
+var TagsResponse = external_exports.object({ models: external_exports.array(external_exports.object({ name: external_exports.string(), digest: external_exports.string() })) });
+var ProjectorLoadError = class extends Error {
+};
+var OllamaClient = class {
+  base;
+  constructor(base) {
+    const url2 = new URL(base);
+    if (!LOOPBACK_HOSTS.has(url2.hostname)) throw new Error(`Ollama must be at a loopback URL (127.0.0.1, localhost or [::1]); got ${base}. Inference stays local.`);
+    this.base = url2.origin;
+  }
+  async version(signal) {
+    return VersionResponse.parse(await this.request("/api/version", void 0, signal)).version;
+  }
+  async models() {
+    return (await this.tags()).map((m) => m.name);
+  }
+  async tags(signal) {
+    return TagsResponse.parse(await this.request("/api/tags", void 0, signal)).models.map(({ name, digest }) => ({ name, digest }));
+  }
+  async capabilities(model) {
+    return ShowResponse.parse(await this.request("/api/show", { model })).capabilities;
+  }
+  async chat(req, signal) {
+    const started = performance.now();
+    const res = ChatResponse.parse(await this.request("/api/chat", { ...req, stream: false }, signal));
+    return { content: res.message.content, thinking: res.message.thinking || void 0, ...timings(res, started) };
+  }
+  async generate(req, signal) {
+    const started = performance.now();
+    const res = GenerateResponse.parse(await this.request("/api/generate", { ...req, stream: false }, signal));
+    return { response: res.response, ...timings(res, started) };
+  }
+  async request(path, body, signal) {
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const { signal: combined, dispose } = eitherSignal(timeout, signal);
+    let res;
+    let text2;
+    try {
+      res = await fetch(this.base + path, {
+        method: body ? "POST" : "GET",
+        headers: body ? { "content-type": "application/json" } : void 0,
+        body: body && JSON.stringify(body),
+        signal: combined,
+        redirect: "error"
+      });
+      text2 = await res.text();
+    } catch (err) {
+      if (signal?.aborted) throw signal.reason;
+      if (timeout.aborted) throw new Error(`Ollama ${path} did not answer within ${REQUEST_TIMEOUT_MS / 6e4} min.`);
+      throw new Error(`Ollama is not reachable at ${this.base} (${causeOf(err)}). Start it with "ollama serve".`);
+    } finally {
+      dispose();
+    }
+    if (res.status === 404 && path === "/api/show") {
+      const model = body.model;
+      throw new Error(`Model "${model}" is not installed in Ollama at ${this.base}. Run "ollama list" to see installed models or "ollama pull ${model}".`);
+    }
+    if (res.status === 500 && PROJECTOR_LOAD_FAILED.test(text2)) {
+      throw new ProjectorLoadError(`Ollama at ${this.base} could not load this model's vision projector: ${text2.slice(0, 200)}`);
+    }
+    if (!res.ok) throw new Error(`Ollama ${path} failed with HTTP ${res.status}: ${text2.slice(0, 500)}`);
+    return JSON.parse(text2);
+  }
+};
+function eitherSignal(a, b) {
+  if (!b) return { signal: a, dispose: () => {
+  } };
+  const ctrl = new AbortController();
+  const abort = () => ctrl.abort();
+  for (const s of [a, b]) {
+    if (s.aborted) ctrl.abort();
+    else s.addEventListener("abort", abort, { once: true });
+  }
+  return { signal: ctrl.signal, dispose: () => [a, b].forEach((s) => s.removeEventListener("abort", abort)) };
+}
+function causeOf(err) {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause instanceof Error ? `: ${err.cause.message}` : "";
+  return err.message + cause;
+}
+
+// ../agent/src/plan.ts
+var REF = /^[A-Za-z_][\w-]*$/;
+var PlanStep = external_exports.strictObject({
+  command: external_exports.enum(ALLOWED_COMMANDS),
+  ref: external_exports.union([external_exports.literal(""), external_exports.string().regex(REF, 'ref must be "" or a plain name like tail or cat_head')]).optional().transform((r) => r || void 0),
+  params: external_exports.record(external_exports.string(), external_exports.unknown())
+});
+var Plan = external_exports.strictObject({ steps: external_exports.array(PlanStep).min(1) });
+
+// ../agent/src/usvg-prep.ts
+var USVG_SIZE = 2048;
+var USVG_PAD = 127;
+var USVG_MAX_SIDE = 8192;
+var USVG_MAX_PIXELS = 32e6;
+var ALPHA_BACKGROUND = "#ffffff";
+var PRECISION_BITS = 32 - 8 - 2;
+var BICUBIC_SUPPORT = 2;
+function roundHalfEven(v) {
+  const f = Math.floor(v);
+  const d = v - f;
+  if (d !== 0.5) return d < 0.5 ? f : f + 1;
+  return f % 2 === 0 ? f : f + 1;
+}
+function flattenAlpha(img) {
+  const src = img.data;
+  const out = new Uint8ClampedArray(src.length);
+  let alpha = false;
+  for (let i = 0; i < src.length; i += 4) {
+    const a = src[i + 3];
+    if (a !== 255) alpha = true;
+    for (let c = 0; c < 3; c++) {
+      const t = 255 * (255 - a) + src[i + c] * a + 128;
+      out[i + c] = (t >> 8) + t >> 8;
+    }
+    out[i + 3] = 255;
+  }
+  return { image: { width: img.width, height: img.height, data: out }, alpha };
+}
+function containSize(width, height, size = USVG_SIZE) {
+  const ratio = width / height;
+  if (ratio > 1) return { width: size, height: roundHalfEven(height / width * size) };
+  if (ratio < 1) return { width: roundHalfEven(width / height * size), height: size };
+  return { width: size, height: size };
+}
+function bicubic(x) {
+  if (x < 0) x = -x;
+  if (x < 1) return (1.5 * x - 2.5) * x * x + 1;
+  if (x < 2) return (((x - 5) * x + 8) * x - 4) * -0.5;
+  return 0;
+}
+function coeffs(inSize, outSize) {
+  const scale = inSize / outSize;
+  const filterscale = Math.max(scale, 1);
+  const support = BICUBIC_SUPPORT * filterscale;
+  const ksize = Math.ceil(support) * 2 + 1;
+  const invFilterscale = 1 / filterscale;
+  const bounds2 = new Int32Array(outSize * 2);
+  const kk = new Int32Array(outSize * ksize);
+  const w = new Float64Array(ksize);
+  for (let xx = 0; xx < outSize; xx++) {
+    const center = (xx + 0.5) * scale;
+    const xmin = Math.max(Math.trunc(center - support + 0.5), 0);
+    const xmax = Math.min(Math.trunc(center + support + 0.5), inSize) - xmin;
+    let ww = 0;
+    for (let x = 0; x < xmax; x++) {
+      w[x] = bicubic((x + xmin - center + 0.5) * invFilterscale);
+      ww += w[x];
+    }
+    for (let x = 0; x < xmax; x++) {
+      const v = (ww !== 0 ? w[x] / ww : w[x]) * (1 << PRECISION_BITS);
+      kk[xx * ksize + x] = Math.trunc(v < 0 ? v - 0.5 : v + 0.5);
+    }
+    bounds2[xx * 2] = xmin;
+    bounds2[xx * 2 + 1] = xmax;
+  }
+  return { ksize, bounds: bounds2, kk };
+}
+var clip8 = (ss) => Math.min(Math.max(ss >> PRECISION_BITS, 0), 255);
+function horizontal(img, outW, rowOffset, rows, c) {
+  const out = new Uint8ClampedArray(outW * rows * 4);
+  const src = img.data;
+  for (let yy = 0; yy < rows; yy++) {
+    const inRow = (yy + rowOffset) * img.width * 4;
+    for (let xx = 0; xx < outW; xx++) {
+      const xmin = c.bounds[xx * 2];
+      const xmax = c.bounds[xx * 2 + 1];
+      const k = xx * c.ksize;
+      let s0 = 1 << PRECISION_BITS - 1, s1 = s0, s2 = s0;
+      for (let x = 0; x < xmax; x++) {
+        const p = inRow + (x + xmin) * 4;
+        const w = c.kk[k + x];
+        s0 += src[p] * w;
+        s1 += src[p + 1] * w;
+        s2 += src[p + 2] * w;
+      }
+      const o = (yy * outW + xx) * 4;
+      out[o] = clip8(s0);
+      out[o + 1] = clip8(s1);
+      out[o + 2] = clip8(s2);
+      out[o + 3] = 255;
+    }
+  }
+  return { width: outW, height: rows, data: out };
+}
+function vertical(img, outH, c) {
+  const width = img.width;
+  const out = new Uint8ClampedArray(width * outH * 4);
+  const src = img.data;
+  for (let yy = 0; yy < outH; yy++) {
+    const ymin = c.bounds[yy * 2];
+    const ymax = c.bounds[yy * 2 + 1];
+    const k = yy * c.ksize;
+    for (let xx = 0; xx < width; xx++) {
+      let s0 = 1 << PRECISION_BITS - 1, s1 = s0, s2 = s0;
+      for (let y = 0; y < ymax; y++) {
+        const p = ((y + ymin) * width + xx) * 4;
+        const w = c.kk[k + y];
+        s0 += src[p] * w;
+        s1 += src[p + 1] * w;
+        s2 += src[p + 2] * w;
+      }
+      const o = (yy * width + xx) * 4;
+      out[o] = clip8(s0);
+      out[o + 1] = clip8(s1);
+      out[o + 2] = clip8(s2);
+      out[o + 3] = 255;
+    }
+  }
+  return { width, height: outH, data: out };
+}
+function resizeBicubic(img, width, height) {
+  const needH = width !== img.width;
+  const needV = height !== img.height;
+  if (!needH && !needV) return { width, height, data: img.data.slice() };
+  const dy = img.height - height;
+  if (dy > 0 && dy > (img.width - width) * 2) {
+    const v = needV ? vertical(img, height, coeffs(img.height, height)) : img;
+    return needH ? horizontal(v, width, 0, height, coeffs(img.width, width)) : v;
+  }
+  if (!needV) return horizontal(img, width, 0, height, coeffs(img.width, width));
+  const vc = coeffs(img.height, height);
+  const first = vc.bounds[0];
+  const last = vc.bounds[height * 2 - 2] + vc.bounds[height * 2 - 1];
+  const bounds2 = vc.bounds.map((b, i) => i % 2 === 0 ? b - first : b);
+  const h = needH ? horizontal(img, width, first, last - first, coeffs(img.width, width)) : img;
+  return vertical(h, height, { ...vc, bounds: needH ? bounds2 : vc.bounds });
+}
+function pad(fitted, x, y) {
+  const data = new Uint8ClampedArray(USVG_SIZE * USVG_SIZE * 4).fill(USVG_PAD);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  const rowBytes = fitted.width * 4;
+  for (let row = 0; row < fitted.height; row++) {
+    const from = row * rowBytes;
+    data.set(fitted.data.subarray(from, from + rowBytes), ((row + y) * USVG_SIZE + x) * 4);
+  }
+  return { width: USVG_SIZE, height: USVG_SIZE, data };
+}
+function checkInput2(img) {
+  const { width, height } = img;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+    throw new Error(`Unlimited-SVG input size must be positive integers, got ${width}x${height}`);
+  }
+  if (width > USVG_MAX_SIDE || height > USVG_MAX_SIDE || width * height > USVG_MAX_PIXELS) {
+    throw new Error(
+      `Unlimited-SVG input ${width}x${height} is too large: at most ${USVG_MAX_SIDE} px per side and ${USVG_MAX_PIXELS / 1e6} MP`
+    );
+  }
+  if (img.data.length !== width * height * 4) {
+    throw new Error(`Unlimited-SVG input data has ${img.data.length} bytes, expected ${width * height * 4} (RGBA)`);
+  }
+}
+function prepareUnlimitedSvg(img) {
+  checkInput2(img);
+  const flat = flattenAlpha(img);
+  const size = containSize(img.width, img.height);
+  if (size.width < 1 || size.height < 1) {
+    throw new Error(`Unlimited-SVG input ${img.width}x${img.height} is too narrow to fit ${USVG_SIZE} px`);
+  }
+  const fitted = resizeBicubic(flat.image, size.width, size.height);
+  const padX = roundHalfEven((USVG_SIZE - size.width) * 0.5);
+  const padY = roundHalfEven((USVG_SIZE - size.height) * 0.5);
+  const prep = {
+    source: { width: img.width, height: img.height },
+    processed: { width: USVG_SIZE, height: USVG_SIZE },
+    fitted: size,
+    padX,
+    padY,
+    alphaFlatten: flat.alpha ? ALPHA_BACKGROUND : null
+  };
+  return { image: pad(fitted, padX, padY), prep };
+}
+
+// ../agent/src/vectorize.ts
+var USVG_DEFAULT_MODEL = "hf.co/Pragmaticl/Unlimited-SVG-GGUF:Q8_0";
+var USVG_MODELS = Object.freeze({
+  [USVG_DEFAULT_MODEL]: Object.freeze({ digest: "0a23981b32bedc7f47497bd835c8d6a5f0c6cc3d3a56d030aa2aa14783631a05", promptTokens: 1060 })
+});
+var USVG_PROMPT = " SVG:";
+var USVG_OPTIONS = { temperature: 0, num_ctx: 32768, num_predict: 3e4, seed: 0 };
+var DOCS = "See docs/UNLIMITED_SVG.md.";
+var FALLBACK = "Nothing was imported; use direct reconstruction instead.";
+var MAX_DETAIL = 400;
+var clip2 = (s) => s.length > MAX_DETAIL ? `${s.slice(0, MAX_DETAIL)}...` : s;
+var messageOf = (err) => clip2(err instanceof Error ? err.message : String(err));
+function toBase64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(s);
+}
+function probeImage() {
+  const data = new Uint8ClampedArray(USVG_SIZE * USVG_SIZE * 4).fill(USVG_PAD);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  return { width: USVG_SIZE, height: USVG_SIZE, data };
+}
+async function generate(client, model, image, num_predict, { encodePng: encodePng2, signal }) {
+  const png = toBase64(await encodePng2(image));
+  try {
+    return await client.generate({ model, prompt: USVG_PROMPT, images: [png], options: { ...USVG_OPTIONS, num_predict } }, signal);
+  } catch (err) {
+    if (err instanceof ProjectorLoadError) throw new ProjectorLoadError(`${messageOf(err)} Unlimited-SVG needs the patched runtime. ${DOCS}`);
+    throw err;
+  }
+}
+function tokenStatus(got, want) {
+  if (got === want) return "ok";
+  return got !== void 0 && got > want ? "tiled" : "mismatch";
+}
+var tokenMessage = (got, want) => `The runtime fed the model ${got ?? "an unknown number of"} prompt tokens, not the single 2048 view's ${want}: it tiles the image or preprocesses it differently, so geometry would be wrong. Serve the patched runtime. ${DOCS}`;
+async function modelCheck(client, model, signal) {
+  const expected = Object.hasOwn(USVG_MODELS, model) ? USVG_MODELS[model] : void 0;
+  if (!expected) return { status: "unknown-model", message: `"${clip2(model)}" is not a verified Unlimited-SVG model; verified: ${Object.keys(USVG_MODELS).join(", ")}. ${DOCS}` };
+  const tag = (await client.tags(signal)).find((t) => t.name === model);
+  if (!tag) return { status: "missing", message: `"${model}" is not installed in this Ollama. Pull it into the patched runtime's store. ${DOCS}`, expected };
+  if (tag.digest !== expected.digest) {
+    const digest = clip2(tag.digest);
+    return { status: "wrong-digest", digest, expected, message: `"${model}" has digest ${digest}, not the verified ${expected.digest}. ${DOCS}` };
+  }
+  return { status: "ok", digest: tag.digest, expected, message: "" };
+}
+async function checkVectorRuntime(client, model, opts) {
+  let version2;
+  let check2;
+  try {
+    version2 = await client.version(opts.signal);
+    check2 = await modelCheck(client, model, opts.signal);
+  } catch (err) {
+    if (opts.signal?.aborted) throw err;
+    return { status: "unreachable", message: messageOf(err) };
+  }
+  const { expected, ...found } = check2;
+  if (found.status !== "ok" || !expected) return { ...found, version: version2 };
+  let res;
+  try {
+    res = await generate(client, model, probeImage(), 1, opts);
+  } catch (err) {
+    if (opts.signal?.aborted) throw err;
+    return { ...found, version: version2, status: err instanceof ProjectorLoadError ? "unsupported" : "failed", message: messageOf(err) };
+  }
+  const status = tokenStatus(res.promptTokens, expected.promptTokens);
+  const message = status === "ok" ? `Single 2048 view (${res.promptTokens} prompt tokens).` : tokenMessage(res.promptTokens, expected.promptTokens);
+  return { ...found, version: version2, status, message, promptTokens: res.promptTokens, expectedTokens: expected.promptTokens };
+}
+function vetted(svg, what) {
+  const vet = vetSvg(svg);
+  if (!vet.ok) throw new Error(`The model's ${what} was rejected: ${clip2(vet.errors.join("; "))}.`);
+  return vet.stats;
+}
+async function vectorize(client, model, rgba, opts) {
+  const { expected, ...check2 } = await modelCheck(client, model, opts.signal);
+  if (check2.status !== "ok" || !expected) throw new Error(check2.message);
+  const { image, prep } = prepareUnlimitedSvg(rgba);
+  const { response, ...stats } = await generate(client, model, image, USVG_OPTIONS.num_predict, opts);
+  if (stats.doneReason === "length") throw new Error(`The model's SVG was cut off at ${USVG_OPTIONS.num_predict} tokens.`);
+  if (stats.promptTokens !== expected.promptTokens) throw new Error(tokenMessage(stats.promptTokens, expected.promptTokens));
+  const raw = extractSvg(response);
+  if (!raw) throw new Error("The model's reply has no complete <svg> element.");
+  vetted(raw, "SVG");
+  const { svg, viewBox } = sanitizeSvg(raw, prep);
+  return { svg, viewBox, prep, stats: { ...stats, vet: vetted(svg, "sanitized SVG") } };
+}
+async function vectorizeReference(client, model, rgba, opts) {
+  try {
+    return await vectorize(client, model, rgba, opts);
+  } catch (err) {
+    if (opts.signal?.aborted) throw err;
+    throw new Error(`${messageOf(err)} ${FALLBACK}`, { cause: err });
+  }
+}
+
 // src/backend.ts
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -31751,7 +32416,7 @@ var BridgeBackend = class {
 };
 
 // src/io.ts
-import { mkdirSync, readFileSync as readFileSync2, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync as readFileSync2, renameSync, writeFileSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
 
 // src/render.ts
@@ -31812,16 +32477,16 @@ async function renderContactSheet(doc, opts = {}) {
   const ch = Math.round(doc.height * s);
   const cols = Math.ceil(Math.sqrt(n));
   const rows = Math.ceil(n / cols);
-  const pad = 12;
+  const pad2 = 12;
   const label = 22;
-  const canvas = createCanvas(cols * (cw + pad) + pad, rows * (ch + pad + label) + pad);
+  const canvas = createCanvas(cols * (cw + pad2) + pad2, rows * (ch + pad2 + label) + pad2);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#f6f6f4";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < n; i++) {
     const t = times[i];
-    const x = pad + i % cols * (cw + pad);
-    const y = pad + Math.floor(i / cols) * (ch + pad + label);
+    const x = pad2 + i % cols * (cw + pad2);
+    const y = pad2 + Math.floor(i / cols) * (ch + pad2 + label);
     ctx.save();
     ctx.beginPath();
     ctx.rect(x, y + label, cw, ch);
@@ -31892,7 +32557,9 @@ function readDocument(path) {
 }
 function writeDocument(path, doc) {
   mkdirSync(dirname(resolve(path)), { recursive: true });
-  writeFileSync(path, JSON.stringify(doc, null, 2) + "\n");
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(doc, null, 2) + "\n");
+  renameSync(tmp, path);
 }
 function formatFromPath(path) {
   const ext = extname(path).slice(1).toLowerCase();
@@ -31929,10 +32596,10 @@ async function exportTo(doc, path, opts = {}) {
 }
 
 // src/mcp.ts
-import { readFileSync as readFileSync3 } from "node:fs";
+import { readFileSync as readFileSync4 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { basename, resolve as resolve2, sep } from "node:path";
-import { loadImage as loadImage2 } from "@napi-rs/canvas";
+import { basename as basename2, resolve as resolve2, sep } from "node:path";
+import { loadImage as loadImage3 } from "@napi-rs/canvas";
 
 // ../../node_modules/zod/v3/helpers/util.js
 var util;
@@ -41607,11 +42274,135 @@ var StdioServerTransport = class {
   }
 };
 
+// src/vectorize.ts
+import { closeSync, constants, fstatSync, openSync, readFileSync as readFileSync3 } from "node:fs";
+import { basename } from "node:path";
+import { createCanvas as createCanvas2, ImageData, loadImage as loadImage2 } from "@napi-rs/canvas";
+var USVG_MAX_BYTES = 32 * 1024 * 1024;
+var REFERENCE_MAX_BYTES = 2 * 1024 * 1024;
+var REFERENCE_MIN_SIDE = 256;
+var tagAt = (b, at, tag) => [...tag].every((ch, i) => b[at + i] === ch.charCodeAt(0));
+function jpegSize(b, v) {
+  let i = 2;
+  while (i + 9 <= b.length && b[i] === 255) {
+    const m = b[i + 1];
+    if (m === 255) i++;
+    else if (m >= 192 && m <= 207 && m !== 196 && m !== 200 && m !== 204) return { height: v.getUint16(i + 5), width: v.getUint16(i + 7) };
+    else if (m === 1 || m >= 208 && m <= 216) i += 2;
+    else if (m === 217 || m === 218) break;
+    else i += 2 + v.getUint16(i + 2);
+  }
+  throw new Error("The JPEG has no readable frame header.");
+}
+function webpSize(b, v) {
+  if (tagAt(b, 12, "VP8 ") && b[23] === 157 && b[24] === 1 && b[25] === 42) return { width: v.getUint16(26, true) & 16383, height: v.getUint16(28, true) & 16383 };
+  if (tagAt(b, 12, "VP8L") && b[20] === 47) {
+    const bits = v.getUint32(21, true);
+    return { width: (bits & 16383) + 1, height: (bits >>> 14 & 16383) + 1 };
+  }
+  if (tagAt(b, 12, "VP8X")) return { width: 1 + (b[24] | b[25] << 8 | b[26] << 16), height: 1 + (b[27] | b[28] << 8 | b[29] << 16) };
+  throw new Error("The WebP has no readable frame header.");
+}
+function imageHeader(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length >= 24 && tagAt(b, 0, "\x89PNG\r\n\n") && tagAt(b, 12, "IHDR")) return { format: "png", width: v.getUint32(16), height: v.getUint32(20) };
+  if (b.length >= 30 && tagAt(b, 0, "RIFF") && tagAt(b, 8, "WEBP")) return { format: "webp", ...webpSize(b, v) };
+  if (b.length >= 4 && b[0] === 255 && b[1] === 216) return { format: "jpeg", ...jpegSize(b, v) };
+  throw new Error("Unlimited-SVG takes a PNG, JPEG or WebP image.");
+}
+function checkSize(width, height) {
+  if (width < 1 || height < 1) throw new Error(`The image header gives no size (${width}x${height}).`);
+  if (width > USVG_MAX_SIDE || height > USVG_MAX_SIDE || width * height > USVG_MAX_PIXELS) {
+    throw new Error(`The image is ${width}x${height}; Unlimited-SVG takes at most ${USVG_MAX_SIDE} px per side and ${USVG_MAX_PIXELS / 1e6} MP.`);
+  }
+}
+function checkImageHeader(b) {
+  const { format, width, height } = imageHeader(b);
+  checkSize(width, height);
+  return format;
+}
+function readImageFile(path) {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) throw new Error(`${path} is not a file.`);
+    if (st.size > USVG_MAX_BYTES) throw new Error(`${path} is ${st.size} bytes; Unlimited-SVG takes at most ${USVG_MAX_BYTES / 2 ** 20} MiB.`);
+    return readFileSync3(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+async function decodeImage(bytes) {
+  checkImageHeader(bytes);
+  const img = await loadImage2(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  checkSize(img.width, img.height);
+  const ctx = createCanvas2(img.width, img.height).getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  return { width: img.width, height: img.height, data: ctx.getImageData(0, 0, img.width, img.height).data };
+}
+async function encodePng(img) {
+  const canvas = createCanvas2(img.width, img.height);
+  canvas.getContext("2d").putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+  return canvas.encode("png");
+}
+async function referenceJpeg(input2, prep) {
+  const full = createCanvas2(input2.width, input2.height);
+  full.getContext("2d").putImageData(new ImageData(input2.data, input2.width, input2.height), 0, 0);
+  const { width: fw, height: fh } = prep.fitted;
+  for (let k = 1; ; k /= 2) {
+    const c = createCanvas2(Math.max(1, Math.round(fw * k)), Math.max(1, Math.round(fh * k)));
+    c.getContext("2d").drawImage(full, prep.padX, prep.padY, fw, fh, 0, 0, c.width, c.height);
+    const jpeg = await c.encode("jpeg", 90);
+    if (jpeg.length <= REFERENCE_MAX_BYTES || Math.max(c.width, c.height) <= REFERENCE_MIN_SIDE) return jpeg;
+  }
+}
+function placeViewBox(artboard, viewBox, p) {
+  const [, , vw, vh] = viewBox;
+  const width = p.width ?? vw * Math.min(artboard.width / vw, artboard.height / vh);
+  const height = vh * width / vw;
+  return { x: p.x ?? (artboard.width - width) / 2, y: p.y ?? (artboard.height - height) / 2, width, height };
+}
+function checkPlacement({ width, x, y }) {
+  if (width !== void 0 && !(width > 0 && Number.isFinite(width))) throw new Error(`width must be a positive number, got ${width}.`);
+  for (const [k, n] of Object.entries({ x, y })) if (n !== void 0 && !Number.isFinite(n)) throw new Error(`${k} must be a number, got ${n}.`);
+}
+async function vectorizeImage(backend, client, model, path, opts = {}) {
+  checkPlacement(opts);
+  const bytes = readImageFile(path);
+  checkImageHeader(bytes);
+  const check2 = await checkVectorRuntime(client, model, { encodePng, signal: opts.signal });
+  if (check2.status !== "ok") throw new Error(`${check2.message} Nothing was imported.`);
+  const rgba = await decodeImage(bytes);
+  let input2;
+  const encodeInput = async (img) => {
+    input2 = img;
+    const png = await encodePng(img);
+    opts.onInput?.(png);
+    return png;
+  };
+  const res = await vectorizeReference(client, model, rgba, { encodePng: encodeInput, signal: opts.signal });
+  const box = placeViewBox(await backend.document(), res.viewBox, opts);
+  const name = opts.name ?? basename(path).replace(/\.[^.]*$/, "");
+  const src = `data:image/jpeg;base64,${(await referenceJpeg(input2, res.prep)).toString("base64")}`;
+  const [ref, svg] = await backend.batch([
+    {
+      command: "node.add",
+      params: {
+        type: "image",
+        select: false,
+        props: { name: `${name} reference`, visible: false, src, width: box.width, height: box.height, transform: { x: box.x + box.width / 2, y: box.y + box.height / 2 } }
+      }
+    },
+    { command: "import.svg", params: { svg: res.svg, name, width: box.width, x: box.x, y: box.y } }
+  ]);
+  return { id: svg.id, referenceId: ref.id, box, nodes: svg.nodes, warnings: svg.warnings, stats: res.stats };
+}
+
 // src/mcp.ts
 var text = (v) => ({
   content: [{ type: "text", text: typeof v === "string" ? v : JSON.stringify(v, null, 1) }]
 });
-function buildServer({ backend, roots = [homedir3()] }) {
+function buildServer({ backend, roots = [homedir3()], vectorize: vectorize2 }) {
   const server = new McpServer({ name: "anima", version: ANIMA_VERSION });
   const registry2 = createEditor();
   const safePath = (p) => {
@@ -41619,9 +42410,9 @@ function buildServer({ backend, roots = [homedir3()] }) {
     if (!roots.some((r) => abs === resolve2(r) || abs.startsWith(resolve2(r) + sep))) throw new Error(`Path ${abs} is outside the allowed roots: ${roots.join(", ")}`);
     return abs;
   };
-  const guard = (fn) => async (a) => {
+  const guard = (fn) => async (a, extra) => {
     try {
-      return await fn(a);
+      return await fn(a, extra);
     } catch (e) {
       return { content: [{ type: "text", text: `Error: ${e.message}` }], isError: true };
     }
@@ -41690,18 +42481,18 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
     guard(async ({ path, width, x, y }) => {
       const abs = safePath(path);
       if (abs.toLowerCase().endsWith(".svg")) {
-        const svg = readFileSync3(abs, "utf8");
-        return text(await backend.execute("import.svg", { svg, width, x, y, name: basename(abs).replace(/\.svg$/i, "") }));
+        const svg = readFileSync4(abs, "utf8");
+        return text(await backend.execute("import.svg", { svg, width, x, y, name: basename2(abs).replace(/\.svg$/i, "") }));
       }
       const mime = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" }[abs.split(".").pop().toLowerCase()];
       if (!mime) throw new Error("Use .svg, .png, .jpg, .webp or .gif");
-      const data = readFileSync3(abs);
-      const img = await loadImage2(data);
+      const data = readFileSync4(abs);
+      const img = await loadImage3(data);
       const doc = await backend.document();
       const w = width ?? Math.min(img.width, doc.width * 0.8);
       const h = img.height / img.width * w;
       const src = `data:${mime};base64,${data.toString("base64")}`;
-      return text(await backend.execute("node.add", { type: "image", props: { name: basename(abs), src, width: Math.round(w), height: Math.round(h), transform: { x: x ?? doc.width / 2, y: y ?? doc.height / 2 } } }));
+      return text(await backend.execute("node.add", { type: "image", props: { name: basename2(abs), src, width: Math.round(w), height: Math.round(h), transform: { x: x ?? doc.width / 2, y: y ?? doc.height / 2 } } }));
     })
   );
   server.registerTool(
@@ -41747,6 +42538,22 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       return { content: [{ type: "image", data: png.toString("base64"), mimeType: "image/png" }] };
     })
   );
+  if (vectorize2) {
+    server.registerTool(
+      "reference_vectorize",
+      {
+        title: "Vectorize a reference image",
+        description: "Opt-in Unlimited-SVG on the local patched Ollama: turn a .png/.jpg/.webp (absolute path) into editable paths in a new group; takes minutes. Fits the artboard, centred, unless width (px) and top-left x,y are given. The image is kept as a hidden reference node below the group; one undo step. An unverified runtime or a rejected SVG imports nothing.",
+        inputSchema: { path: external_exports.string(), width: external_exports.number().positive().optional(), x: external_exports.number().optional(), y: external_exports.number().optional(), name: external_exports.string().optional() }
+      },
+      guard(async ({ path, ...opts }, { signal }) => text(await vectorizeImage(backend, vectorize2.client, vectorize2.model, safePath(path), { ...opts, signal })))
+    );
+    server.registerTool(
+      "reference_vectorize_check",
+      { title: "Check the vectorize runtime", description: "Self-test of the Unlimited-SVG runtime and model; status ok means reference_vectorize can run.", inputSchema: {} },
+      guard(async (_, { signal }) => text(await checkVectorRuntime(vectorize2.client, vectorize2.model, { encodePng, signal })))
+    );
+  }
   return server;
 }
 async function runStdio(opts) {
@@ -41766,9 +42573,14 @@ Usage ("anima" is an alias of "raveanima"):
                                                           out: .json (Lottie) .html (interactive) .svg .png .mp4 .webm .mov .gif .anima
   raveanima sheet <file.anima> <out.png> [--frames 8] [--keys]
                                                           contact sheet (--keys: sample around keyframes)
+  raveanima vectorize <file.anima> <image> --ollama <url> [--model name] [--name text] [--width px] [--x px] [--y px]
+                      [--dump-input out.png]
+                                                          PNG/JPEG/WebP to vector paths via opt-in Unlimited-SVG,
+                                                          see docs/UNLIMITED_SVG.md (--check: runtime self-test only)
   raveanima commands [--filter text] [--json]
   raveanima guide                                         primer for agents
   raveanima mcp [--live] [--port ${DEFAULT_BRIDGE_PORT}] [--token-file path] [--root dir]...
+                [--vectorize-ollama url [--vectorize-model name]]
                                                           MCP server on stdio (headless, or --live to drive the open window)
   raveanima --version
 
@@ -41810,7 +42622,16 @@ async function main(argv = process.argv.slice(2)) {
       live: { type: "boolean" },
       port: { type: "string" },
       "token-file": { type: "string" },
-      root: { type: "string", multiple: true }
+      root: { type: "string", multiple: true },
+      ollama: { type: "string" },
+      model: { type: "string" },
+      check: { type: "boolean" },
+      "dump-input": { type: "string" },
+      name: { type: "string" },
+      x: { type: "string" },
+      y: { type: "string" },
+      "vectorize-ollama": { type: "string" },
+      "vectorize-model": { type: "string" }
     }
   });
   const num = (v) => v === void 0 ? void 0 : Number(v);
@@ -41841,7 +42662,7 @@ ${ATTRIBUTION}`);
     case "batch": {
       const [file2, src] = rest;
       if (!file2 || !src) fail("batch: usage raveanima batch <file.anima> <steps.json | ->");
-      const raw = src === "-" ? readFileSync4(0, "utf8") : readFileSync4(src, "utf8");
+      const raw = src === "-" ? readFileSync5(0, "utf8") : readFileSync5(src, "utf8");
       const steps = external_exports.array(external_exports.object({ command: external_exports.string(), params: external_exports.unknown().optional() })).parse(parseJson(raw, "steps"));
       const ed = createEditor(readDocument(file2));
       const results = ed.batch(steps);
@@ -41859,6 +42680,29 @@ ${ATTRIBUTION}`);
       writeFileSync2(out, await renderContactSheet(readDocument(file2), { frames: num(o.frames), mode: o.keys ? "keys" : "even" }));
       return print({ path: out });
     }
+    case "vectorize": {
+      if (!o.ollama) fail("vectorize: --ollama <url> is required, the Unlimited-SVG runtime (e.g. http://127.0.0.1:11435). See docs/UNLIMITED_SVG.md");
+      const client = new OllamaClient(o.ollama);
+      const model = o.model ?? USVG_DEFAULT_MODEL;
+      if (o.check) {
+        const status = await checkVectorRuntime(client, model, { encodePng });
+        if (status.status !== "ok") process.exitCode = 1;
+        return print(status);
+      }
+      const [file2, image] = rest;
+      if (!file2 || !image) fail("vectorize: usage raveanima vectorize <file.anima> <image> --ollama <url>");
+      const backend = new LocalBackend(createEditor(readDocument(file2)));
+      const dump = o["dump-input"];
+      const result = await vectorizeImage(backend, client, model, image, {
+        name: o.name,
+        width: num(o.width),
+        x: num(o.x),
+        y: num(o.y),
+        onInput: dump ? (png) => writeFileSync2(dump, png) : void 0
+      });
+      writeDocument(file2, backend.editor.doc);
+      return print(result);
+    }
     case "commands": {
       const list = createEditor().commands(o.filter);
       if (o.json) return print(list.map((c) => ({ id: c.id, title: c.title, description: c.description, mutates: c.mutates, params: external_exports.toJSONSchema(c.params, { io: "input", unrepresentable: "any" }) })));
@@ -41868,7 +42712,10 @@ ${ATTRIBUTION}`);
       return print(GUIDE);
     case "mcp": {
       const backend = o.live ? new BridgeBackend(`http://127.0.0.1:${o.port ?? DEFAULT_BRIDGE_PORT}`, o["token-file"] ?? DEFAULT_TOKEN_FILE) : new LocalBackend();
-      await runStdio({ backend, roots: o.root });
+      const url2 = o["vectorize-ollama"];
+      if (o["vectorize-model"] && !url2) fail("mcp: --vectorize-model needs --vectorize-ollama <url>");
+      const vectorize2 = url2 ? { client: new OllamaClient(url2), model: o["vectorize-model"] ?? USVG_DEFAULT_MODEL } : void 0;
+      await runStdio({ backend, roots: o.root, vectorize: vectorize2 });
       return;
     }
     default:

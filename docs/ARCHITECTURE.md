@@ -24,7 +24,9 @@ so every surface drives the same document through the same validated commands.
 ## `packages/headless`
 
 `render.ts` (PNG via `@napi-rs/canvas`, contact sheets, ffmpeg video), `cli.ts`, `mcp.ts`, `backend.ts` (`LocalBackend`
-runs in-process, `BridgeBackend` drives the desktop window).
+runs in-process, `BridgeBackend` drives the desktop window). `vectorize.ts` reads, header-checks and decodes a
+reference image for the agent package's `vectorizeReference` and places the result through either backend
+([Unlimited-SVG](UNLIMITED_SVG.md#cli-and-mcp)).
 `node build.mjs` bundles to `dist/anima.js`, which is committed so MCP setups can run it without a build.
 
 ## `packages/agent` (browser-safe, no Node APIs)
@@ -40,8 +42,9 @@ scene check it is never kept on the last attempt. New nodes are allowed anywhere
 `usvg-prep.ts`: `prepareUnlimitedSvg` turns decoded RGBA into the [Unlimited-SVG](UNLIMITED_SVG.md) model input
 (2048 x 2048, grey padded) and its `Prep`, byte-identical to `prepare` in
 [`unlimited_svg.py`](../experiments/stage4/unlimited_svg.py) under Pillow 13.0.0 (a port of `ImageOps.contain` /
-`pad` and Pillow's bicubic `Resample.c`), so the product needs no Python. Equality assumes straight-alpha RGBA (a premultiplying decoder changes
-semi-transparent pixels); `alphaFlatten` is set only when some pixel is not opaque. It enforces the input size limits.
+`pad` and Pillow's bicubic `Resample.c`), so the product needs no Python. Input is straight-alpha RGBA; a
+premultiplying decoder (Skia) changes semi-transparent colours, but not their flattening on white, which is all the
+model sees. `alphaFlatten` is set only when some pixel is not opaque. It enforces the input size limits.
 
 `vectorize.ts`: `vectorizeReference` runs the [Unlimited-SVG behaviour](UNLIMITED_SVG.md#planned-behaviour) from RGBA
 to a vetted, cropped and sanitized SVG and never touches an editor; `checkVectorRuntime` is the self-test. The caller
