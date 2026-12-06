@@ -191,9 +191,10 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
    `2 other clips not exported: Alert, Hoot (Lottie holds one clip)` and `state machine "Owl" not exported`.
    dotLottie can carry both (follow-ups 1 and 2).
 2. **Lottie has no loop field; players loop.** `exportLottie` writes a `pingpong` clip as the clip then its mirror,
-   `op` doubled: eases reversed, and a reversed hold takes its new value 0.01 frame after its segment starts, since a
-   Lottie hold switches at its key. A track keyed past the clip's end is sampled per frame instead: exact on whole
-   frames, linear between them. A `none` clip is warned: players loop it unless told to play once. Each clip set to
+   `op` doubled: eases reversed, and a reversed hold takes its new value 0.01 frame after its segment starts, or at
+   the next whole frame if sooner, since a Lottie hold switches at its key. A track keyed past the clip's end, or
+   with a reversed hold too close to a whole frame for the exporter's 0.001-frame rounding, is sampled per frame
+   instead: exact on whole frames, linear between them. A `none` clip is warned: players loop it unless told to play once. Each clip set to
    pingpong, forward-half mean → mirrored-half mean (mirrored worst), against RaveAnima's render; the mirrored
    frames include three subframes (M, [`pingpong.ts`](pingpong.ts); 0 schema errors on every baked file):
 

@@ -411,20 +411,34 @@ function pingpong(anim: Animation, fps: number): Animation {
   const op = Math.round(2 * d * fps);
   const perFrame = (keys: Keyframe[]): Keyframe[] =>
     Array.from({ length: op + 1 }, (_, f) => ({ time: f / fps, value: sampleTrack(keys, f / fps <= d ? f / fps : 2 * d - f / fps), ease: "linear" as const }));
-  const keys = (k: Keyframe[]) => (k.length < 2 ? k : k.some((x) => x.time > d + 1e-9) ? perFrame(k) : mirrored(k, d, HOLD_LAG / fps));
+  const keys = (k: Keyframe[]) => (k.length < 2 ? k : ((k.some((x) => x.time > d + 1e-9) ? null : mirrored(k, d, fps)) ?? perFrame(k)));
   return { ...anim, duration: 2 * d, tracks: anim.tracks.map((t) => ({ ...t, keys: keys(t.keys) })) };
 }
 
 // A Lottie hold switches at its key, but a reversed hold must switch right after the segment starts: its new value
-// gets a key HOLD_LAG frames in, so every whole frame matches.
+// gets a key HOLD_LAG frames in, or at the next whole frame if sooner, so every whole frame matches. null when the
+// two keys would round (r3) to one time: the track is then sampled per frame.
 const HOLD_LAG = 0.01;
 
-function mirrored(keys: Keyframe[], d: number, lag: number): Keyframe[] {
-  const back = keys.slice(1).reverse().flatMap((b, i): Keyframe[] => {
-    const a = keys[keys.length - 2 - i]!;
+function holdSwitch(frame: number): number | null {
+  const at = Math.abs(frame - Math.round(frame)) < 1e-6 ? Math.round(frame) : frame;
+  const next = Math.min(at + HOLD_LAG, Math.floor(at) + 1);
+  return r3(next) > r3(at) ? next : null;
+}
+
+function mirrored(keys: Keyframe[], d: number, fps: number): Keyframe[] | null {
+  const back: Keyframe[] = [];
+  for (let i = keys.length - 1; i > 0; i--) {
+    const [a, b] = [keys[i - 1]!, keys[i]!];
     const at = 2 * d - b.time;
-    return a.ease === "hold" ? [{ time: at, value: b.value, ease: "hold" }, { time: at + lag, value: a.value, ease: "hold" }] : [{ time: at, value: b.value, ease: reverseEase(a.ease) }];
-  });
+    if (a.ease !== "hold") {
+      back.push({ time: at, value: b.value, ease: reverseEase(a.ease) });
+      continue;
+    }
+    const to = holdSwitch(at * fps);
+    if (to === null) return null;
+    back.push({ time: at, value: b.value, ease: "hold" }, { time: to / fps, value: a.value, ease: "hold" });
+  }
   const ahead = keys.at(-1)!.time >= d - 1e-9 ? keys.slice(0, -1) : keys;
   const all = [...ahead, ...back, { time: 2 * d - keys[0]!.time, value: keys[0]!.value, ease: "hold" as const }];
   // A hold repeating the held value adds nothing; dropping it keeps cadence-baked tracks from doubling their keys.

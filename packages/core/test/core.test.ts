@@ -284,6 +284,9 @@ describe("export", () => {
     ed.execute("anim.new", { name: "Cut", loop: "pingpong" });
     for (const [time, value] of [[0, 0], [0.5, 100], [2, 200]]) ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time, value, ease: "hold" });
     ed.execute("anim.update", { duration: 1.01 });
+    ed.execute("anim.new", { name: "Near", duration: 1.0083, loop: "pingpong" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time: 0, value: 0, ease: "hold" });
+    ed.execute("keyframe.set", { nodeId: id, prop: "transform.rotation", time: 0.5, value: 90 });
     type Key = { t: number; s: number[]; h?: number; o?: { x: number[] }; i?: { x: number[] } };
     const lottie = (anim: string) => {
       const l = exportLottie(ed.doc, anim) as { op: number; layers: { shapes: { it: { ty: string; p: { k: Key[] }; r: { k: Key[] } }[] }[] }[] };
@@ -298,6 +301,8 @@ describe("export", () => {
     expect(cut.op).toBe(121);
     expect(cut.tr.r.k.find((k) => k.t === 92)!.s[0]).toBe(0);
     expect(Math.max(...cut.tr.r.k.map((k) => k.t))).toBeLessThanOrEqual(cut.op);
+    // The reflected hold boundary falls at frame 90.996: frame 91 must already show the value before it.
+    expect(lottie("Near").tr.r.k.filter((k) => k.t <= 91).at(-1)!.s[0]).toBe(0);
   });
 
   it("writes SVG", () => {
