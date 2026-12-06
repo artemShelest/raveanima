@@ -116,13 +116,17 @@ const alphaOf = (c: string) => (isColor(c) ? parseColor(c).a : 1);
 const shows = (p: Paint) => colorsOf(p).some((c) => alphaOf(c) > 0);
 const isClosed = (n: AnimaNode) => n.type !== "path" || n.closed || n.subpaths.some((s) => s.closed);
 
-/** Every animation at time 0, its key times and the midpoints between them, as drawn (cadence holds applied). */
+/**
+ * Every animation as drawn (cadence holds applied) at each frame of doc.fps up to its end, and at its key times and
+ * the midpoints between them, which a smooth player can show between frames.
+ */
 export function sampleFrames(doc: AnimaDocument): { label: string; doc: AnimaDocument }[] {
   if (!doc.animations.length) return [{ label: "t=0", doc: evaluateFrame(doc, 0) }];
   return doc.animations.flatMap((a) => {
     const keys = [...new Set([0, ...a.tracks.flatMap((t) => t.keys.map((k) => k.time))])].sort((x, y) => x - y);
-    const times = keys.flatMap((k, i) => (i ? [(keys[i - 1]! + k) / 2, k] : [k]));
-    return times.map((t) => ({ label: `${a.id}@${+t.toFixed(3)}`, doc: evaluateFrame(doc, t, a.id) }));
+    const frames = doc.fps > 0 ? Array.from({ length: Math.floor(a.duration * doc.fps) + 1 }, (_, i) => i / doc.fps) : [];
+    const times = [...new Set([...frames, a.duration, ...keys.flatMap((k, i) => (i ? [(keys[i - 1]! + k) / 2, k] : [k]))].map((t) => +t.toFixed(6)))];
+    return times.sort((x, y) => x - y).map((t) => ({ label: `${a.id}@${+t.toFixed(3)}`, doc: evaluateFrame(doc, t, a.id) }));
   });
 }
 

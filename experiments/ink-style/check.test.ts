@@ -47,6 +47,18 @@ describe("checkDocument", () => {
       ["offPalette"],
     ],
     [
+      "an off-palette key drawn only after a cadence hold",
+      "strokes",
+      (ed) => {
+        const id = rect(ed, null);
+        ed.execute("style.set", { cadence: 3 });
+        ed.execute("anim.new", { loop: "none", duration: 1 });
+        ed.execute("keyframe.set", { nodeId: id, prop: "stroke.paint.color", time: 0, value: "#202020" });
+        ed.execute("keyframe.set", { nodeId: id, prop: "stroke.paint.color", time: 0.1, value: "#ff0000" });
+      },
+      ["offPalette"],
+    ],
+    [
       "ink tone rendering exact ink as black",
       "strokes",
       (ed) => {
@@ -57,7 +69,7 @@ describe("checkDocument", () => {
     ],
     ["a hidden off-palette node", "strokes", (ed) => [rect(ed, null), rect(ed, "#ff0000", null, { visible: false })], []],
   ])("%s", (_, mode, build, kinds) => {
-    const ed = createEditor(createDocument({ width: 200, height: 200, background: "#ffffff" }));
+    const ed = createEditor(createDocument({ width: 200, height: 200, background: "#ffffff", fps: 24 }));
     build(ed);
     const check = checkDocument(ed.doc, mode, "exact");
     expect([...new Set(check.issues.map((i) => i.kind))].sort()).toEqual([...kinds].sort());

@@ -42,8 +42,8 @@ current checker and has none yet (selection: the case's subject, not the selecti
 
 [`check.ts`](check.ts) `checkDocument` scores what is drawn, not raw document fields:
 
-- Frames: every animation at time 0, at each key time and at each midpoint between keys, evaluated as drawn
-  (`sampleFrames`). Animated colours, whole-paint keys, stroke widths keyed from 0 and gradient stops are scored
+- Frames: every animation at each frame of the document fps up to its end, plus each key time and each midpoint
+  between keys, evaluated as drawn with cadence holds (`sampleFrames`). Animated colours, whole-paint keys, stroke widths keyed from 0 and gradient stops are scored
   as evaluated. All animations are scored, not only the active one.
 - Drawn nodes only: hidden nodes, nodes at effective opacity 0, clip masks and alpha-0 colours are skipped
   (`drawn`). Fills count only on closed shapes, as every renderer and export draws them; a fill on an open path is
