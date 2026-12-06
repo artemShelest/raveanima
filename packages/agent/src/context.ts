@@ -23,6 +23,13 @@ export const ALLOWED_COMMANDS = [
   "style.set",
 ] as const;
 
+export const PLAN_EXAMPLE = `{"steps":[{"command":"node.add","ref":"cat","params":{"type":"group","props":{"name":"Cat","transform":{"x":480,"y":300}}}},
+ {"command":"node.add","ref":"","params":{"type":"ellipse","parent":"$cat","props":{"name":"Body","width":160,"height":90,"fill":"#F2A541","stroke":{"color":"#202020","width":4}}}},
+ {"command":"node.add","ref":"tail","params":{"type":"path","parent":"$cat","props":{"name":"Tail","transform":{"x":75,"y":0},"points":[{"x":0,"y":0},{"x":50,"y":-50}],"fill":null,"stroke":{"color":"#202020","width":4}}}},
+ {"command":"anim.new","ref":"","params":{"loop":"none","duration":6}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":0,"value":0}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":1,"value":-30}}]}`;
+
 const RULES = `You edit a RaveAnima vector animation document. Reply with a JSON plan of commands; the harness runs
 the whole plan atomically. If a step fails nothing is applied and you get the error to fix.
 
@@ -65,11 +72,11 @@ Rules:
 - Use only the commands listed under "Commands". The guide below is shared with other tools: here image nodes,
   "src", doc.new, exports, renders, command_batch, node.copy/paste and import.svg are unavailable, and your plan
   is the batch.
+- Draw everything the request asks for in this one plan: every new part a shape or path with its size or points
+  and a visible fill or stroke. A group draws only through its children; never add an empty group or a placeholder.
 
-Plan format:
-{"steps":[{"command":"node.add","ref":"cat","params":{"type":"group","props":{"name":"Cat"}}},
- {"command":"node.add","ref":"tail","params":{"type":"path","parent":"$cat","props":{"name":"Tail"}}},
- {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":0,"value":0}}]}
+Plan format (a cat whose tail turns):
+${PLAN_EXAMPLE}
 "ref" binds the id the command returns (node.add, node.group, anim.new); use "" when no later step needs it.
 Any later param value "$name" is replaced by that id. A "$name" must be bound by an earlier step's "ref".
 Use refs for nodes this plan creates and real ids (n1, a1) for existing ones.`;

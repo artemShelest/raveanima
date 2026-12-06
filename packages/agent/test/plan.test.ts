@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyPlan, parsePlan, PlanError } from "../src/index.js";
+import { clone, createDocument, createEditor } from "@raveanima/core";
+import { applyPlan, inkGaps, parsePlan, PLAN_EXAMPLE, PlanError, sceneIssues } from "../src/index.js";
 import { newEditor, rect, snapshot } from "./scene.js";
 
 const plan = (...steps: object[]) => JSON.stringify({ steps });
@@ -44,5 +45,13 @@ describe("applyPlan", () => {
       const { error } = applyPlan(ed, parsePlan(raw), "k");
       if (error) throw error;
     }).toThrow(message);
+  });
+
+  it("applies the system prompt's example as a drawing in frame", () => {
+    const ed = createEditor(createDocument({ name: "t", width: 960, height: 540, background: "#fff", fps: 24 }));
+    const before = clone(ed.doc);
+    expect(applyPlan(ed, parsePlan(PLAN_EXAMPLE), "k").error).toBeUndefined();
+    expect(inkGaps(before, ed.doc)).toEqual([]);
+    expect(sceneIssues(before, ed.doc)).toEqual([]);
   });
 });

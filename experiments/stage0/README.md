@@ -31,15 +31,10 @@ npx tsx experiments/stage0/run.ts --model gemma4:31b-it-q4_K_M --vision --steps 
 
 ## Plan format
 
-Requested with Ollama structured outputs (`format` is a JSON schema):
-
-```json
-{ "steps": [
-  { "command": "node.add", "ref": "cat", "params": { "type": "group", "props": { "name": "Cat" } } },
-  { "command": "node.add", "ref": "tail", "params": { "type": "path", "parent": "$cat", "props": { "name": "Tail" } } },
-  { "command": "keyframe.set", "ref": "", "params": { "nodeId": "$tail", "prop": "transform.rotation", "time": 0 } }
-] }
-```
+Requested with Ollama structured outputs (`format` is a JSON schema): `{"steps":[{"command","ref","params"}]}`. The
+system prompt shows one complete example, `PLAN_EXAMPLE` in `packages/agent/src/context.ts`: a group with drawn,
+painted children, an animation and keys. A test applies it to a blank 960x540 scene and requires it to draw in frame
+without an ink gap or scene issue, so the canonical example never teaches an empty or failing plan.
 
 `ref` binds the `id` a command returns; `""` binds nothing. A string param `"$name"`, at any depth, is replaced by
 the bound id. An unbound ref, a reused ref, or a command outside the allowlist rejects the plan.
