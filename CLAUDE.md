@@ -1,18 +1,17 @@
 # RaveAnima
 
-Desktop 2D vector design/animation editor AI agents can drive. Clean-room Rive alternative, MIT.
+Desktop 2D vector design and animation editor that AI agents can drive. Clean-room alternative to Rive, MIT.
 
 ## Docs
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): packages, modules, command registry, bridge.
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md): agent-first API, UI style, `anima` internal names, attribution.
 - [docs/PRODUCT_VISION.md](docs/PRODUCT_VISION.md): AI vector cartoon direction, staged experiments.
-- [experiments/stage0/README.md](experiments/stage0/README.md): Ollama harness, baseline.
-- [experiments/svg-specialists/README.md](experiments/svg-specialists/README.md): SVG-specialist probe (negative).
-- [experiments/stage4/README.md](experiments/stage4/README.md): SVG vetting, tracing, recognition, direct
-  reconstruction, motion acceptance.
+- Harnesses: [Stage 0](experiments/stage0/README.md) Ollama baseline, [SVG specialists](experiments/svg-specialists/README.md)
+  probe (negative), [Stage 4](experiments/stage4/README.md) vetting, tracing, recognition, reconstruction, motion.
 - Gate runs: [Stage 4](experiments/stage4/ACCEPTANCE.md) references, [Stage 3](experiments/stage3/ACCEPTANCE.md)
-  styles, [Stage 2](experiments/stage2/ACCEPTANCE.md) camera, [Stage 1](experiments/stage1/ACCEPTANCE.md) prompts.
+  styles, [Stage 2](experiments/stage2/ACCEPTANCE.md) camera group, [Stage 1](experiments/stage1/ACCEPTANCE.md)
+  exit gate, scoped prompts.
 - [README.md](README.md): setup, CLI, MCP, web player. [brand/README.md](brand/README.md): brand assets.
 - [RESEARCH.md](RESEARCH.md): research log. [replica/recon.md](replica/recon.md): Rive recon, feature matrix.
 
@@ -27,7 +26,7 @@ Desktop 2D vector design/animation editor AI agents can drive. Clean-room Rive a
 ## Non-negotiables
 
 - **Comments: default to none.** A new comment must justify itself; the reader is a competent developer and the code
-  states the logic, so never restate it. Same bar for JSDoc. What earns one: a non-obvious *why* the code
+  already states the logic, so never restate it. Same bar for JSDoc. What earns one: a non-obvious *why* the code
   cannot carry: a workaround and its cause, a trap, an invariant or unit a caller cannot infer, a `path:line` pointer
   to the doc holding the rationale. Design rationale lives in `docs/`, not in the source. Trim, don't expand, verbose
   comments in code you touch; a verbose neighbour is no licence to add another.
@@ -38,4 +37,4 @@ Desktop 2D vector design/animation editor AI agents can drive. Clean-room Rive a
   tests and the *same* asserted cases: every input/expectation row survives, and the suite is green before and
   after. This bar governs *adding* a test; it is never licence to delete, skip or disable one to get a green run.
 - **Docs: one fact, one home.** Cross-reference instead of restating. No implementation-history narrative: git
-  holds what changed and when. Docs describe current state and the durable *why*.
+  history holds what changed and when. Docs describe current state and the durable *why*.
