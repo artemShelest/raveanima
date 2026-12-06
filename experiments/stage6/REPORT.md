@@ -99,7 +99,7 @@ score:
   like gradient banding (I, from the difference images, not isolated); none is visible at 1x.
 - **State machine.** In the embed, real pointer events on the owl gave Idle, then Alert on hover, Hoot on click and
   Idle again after leaving (M, `results/players.json`). For the comparisons above the harness switches the machine
-  off and sets the player's internal time, since it has no public seek.
+  off and seeks the paused player.
 
 ![RaveAnima, the three Lottie players, the SMIL flipbook and the embed at frame 46 of cat-ink-twos-boil](players-ink.jpg)
 
@@ -206,9 +206,7 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
    | cat-walk-threes | 0.003 / 0.003 | 0.003 / 0.003 | 25.6 / 28.5 | 31.8 / 54.9 |
    | owl Idle | 0.215 / 0.220 | 0.215 / 0.220 | 1.45 / 5.05 | 296 / 377 |
 
-3. **`<anima-player>` has no public seek.** Tests and hosts set its `time` field; a `currentTime` or `frame` setter
-   would also let pages keep it in step with something else.
-4. **`createEditor(doc)` edits the object it is given** rather than a copy; callers that reuse the document must pass
+3. **`createEditor(doc)` edits the object it is given** rather than a copy; callers that reuse the document must pass
    a clone.
 
 ## Follow-up work, ranked
@@ -223,9 +221,8 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
    before promising it.
 3. Optional boil baking for Lottie: per-shape hold path keys with a boil cycle of a few drawings and coarser cuts, to
    keep the file in the hundreds of KB. Build it and measure it in the players; the numbers above are estimates.
-4. A public seek on `<anima-player>` (finding 3).
-5. Text to paths for Lottie (already warned), if text appears in real cartoons.
-6. Not planned: a structural SMIL exporter, a `.riv` writer, a new format.
+4. Text to paths for Lottie (already warned), if text appears in real cartoons.
+5. Not planned: a structural SMIL exporter, a `.riv` writer, a new format.
 
 ## Not verified
 
