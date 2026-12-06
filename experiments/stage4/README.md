@@ -1,9 +1,10 @@
-# Stage 4: geometry extraction harness
+# Stage 4: reference-to-vector harness
 
-First slice of the [Stage 4 plan](PLAN.md): reference image -> SVG -> vetted SVG -> `import.svg`, with every
-artifact kept so fidelity loss can be attributed to the tracer/model or to the importer. Pipelines: deterministic
-`vtracer`, and the `unlimited-svg` model under two runtimes. Python tooling lives in local venvs here, not in any
-package, as in the [SVG-specialist probe](../svg-specialists/README.md).
+Harness for the [Stage 4 plan](PLAN.md): geometry extraction (reference image -> SVG -> vetted SVG -> `import.svg`,
+with every artifact kept so fidelity loss can be attributed to the tracer/model or to the importer; deterministic
+`vtracer`, and the `unlimited-svg` model under two runtimes), semantic recognition, direct reconstruction and
+motion acceptance. Python tooling lives in local venvs here, not in any package, as in the
+[SVG-specialist probe](../svg-specialists/README.md).
 
 ## Setup
 
@@ -145,9 +146,9 @@ brackets: background (1), tail (1), far-legs (2), body (1), ears (3), head (1), 
   RAM. Loads above are from the page cache; a first load from disk measured 27.5 s cold under Ollama (13.6 s load)
   and 11.7 s under Transformers.
 
-Per the [runtime gate](PLAN.md#runtime-gate), product integration of Unlimited-SVG needs an owner decision: the
-working runtime is not Ollama, and the Ollama runtime gives wrong geometry, most likely because it does not
-reproduce the model's preprocessing.
+The working runtime is not Ollama, and the Ollama runtime gives wrong geometry, most likely because it does not
+reproduce the model's preprocessing. The decision this needed under the [runtime gate](PLAN.md#runtime-gate) is
+recorded in [Stage 4's status](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-done).
 
 ## Semantic recognition
 
@@ -248,3 +249,50 @@ undo and redo restore exactly, and both saved documents reloaded identical in do
   `ears`, `mouth` and `near-legs` for gemma4, `mouth` for qwen3.8).
 - Replaying a saved reply with `--mapping` reproduces its plan; the B group deletions come from such replays of the
   recorded replies.
+
+## Direct reconstruction
+
+Pipeline 1 of the [plan](PLAN.md#first-slice-compare-geometry-extraction): the vision model rebuilds the reference
+as native nodes through the `@raveanima/agent` plan loop (`runStep`, scene checks on, 3 attempts), with no SVG.
+
+```sh
+npx tsx experiments/stage4/direct.ts --prompt text
+npx tsx experiments/stage4/direct.ts --prompt none --model qwen3.8:27b --think --num-ctx 24576 --num-predict 16384
+```
+
+The artboard is the reference's size with its top-left pixel as background. The loop's preview image is the
+reference PNG itself, and the request is `PROMPTS[--prompt]` in [`direct.ts`](direct.ts): `text` asks for named,
+grouped parts with pivots at the joints; `none`, the no-prompt case, sends only `Recreate the attached reference
+image.` Both go after the agent's usual system prompt and scene JSON. Defaults: `gemma4:31b-it-q4_K_M`,
+temperature 0, seed 42, `num_ctx` 16384, `num_predict` 8192. Output: `trace.json` (every attempt, rejected plans
+included), `direct.anima`, `render.png`, `compare.png` and `metrics.json` (latency, attempts, hierarchy with pivots,
+fidelity as in the geometry harness).
+
+## Motion acceptance
+
+[`accept.ts`](accept.ts) runs the [acceptance](PLAN.md#evidence-and-acceptance) checks on one document and exits
+non-zero if any fails (`verdict` in `metrics.json` lists each item):
+
+```sh
+npx tsx experiments/stage4/accept.ts --doc out/<recognize-run>/recognized.anima
+npx tsx experiments/stage4/accept.ts --doc out/<direct-run>/direct.anima
+```
+
+- **Parts** by name, as whole words after splitting `camelCase`, `snake_case` and hyphens: every outermost drawn
+  node named `tail` (all of them form the tail), the first `head`, every `leg`/`paw`; shortest name, then id, first.
+  Missing tail, head or legs fail.
+- **Move one** (the minimum gate): the first tail node, the head and the first leg are each rotated 20° in the rest
+  pose with `node.update` on a copy. Only that node may change; no pixel outside its padded before/after bounds may
+  move, some pixel inside must; the copy must reopen identical (`moved-<id>.anima`, `moves.png`). Geometry
+  stranded inside the region (an outline left behind, an exposed cut) is visible only in `moves.png`.
+- **Motion**: `MOTION`, three prompts in order through `runStep` (defaults as above plus a preview of the current
+  frame): tail wag, walk, slower wag. Each must apply and keep every existing id and part name; the wag must key a
+  tail rotation and the walk a rotation on every leg, each spanning at least 5°; the revision may change only tail
+  tracks (at least one), no node, clip or document setting, and must lengthen the wag's full cycle (the next key
+  repeating key 0's value in the same direction, else the last key). Per step: trace, document, 9-frame contact sheet, scene diff.
+- **Afterwards**: undo and redo through every applied step against the per-step documents; save and reopen
+  (document and renders at five times); the headless CLI's PNG and SVG at mid-shot against the editor render
+  (`export-compare.png`). The CLI PNG uses the editor's renderer, so it matches by construction (0 %); only the SVG,
+  rasterised by resvg, is an independent check (at most 0.1 % of pixels may differ).
+
+It needs `npm run build -w @raveanima/headless`. Results: [ACCEPTANCE.md](ACCEPTANCE.md).

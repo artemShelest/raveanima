@@ -3,17 +3,16 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { createCanvas, loadImage, type Image } from "@napi-rs/canvas";
+import { loadImage, type Image } from "@napi-rs/canvas";
 import { z } from "zod";
 import { createEditor, vetSvg, type GroupNode, type SvgVetResult } from "@raveanima/core";
 import { writeDocument } from "../../packages/headless/src/io.js";
 import { renderPng } from "../../packages/headless/src/render.js";
+import { BACKGROUND, compareSheet, diff, DIFF_THRESHOLD, pixels } from "./fidelity.js";
 import { identityPrep, Prep, sanitizeSvg } from "./sanitize.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const PYTHON = join(HERE, ".venv/bin/python");
-const BACKGROUND = "#ffffff";
-const DIFF_THRESHOLD = 32;
 
 const USAGE = `Usage: npx tsx experiments/stage4/geometry.ts [--pipeline vtracer|unlimited-svg] [--fixture fixtures/cat.png] [--out dir]
   [--vtracer '{"filter_speckle":8}'] [--runtime transformers|ollama] [--usvg-python path] [--usvg-model snapshot-dir]`;
@@ -99,43 +98,6 @@ function gitCommit(): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-function pixels(img: Image, w: number, h: number): Uint8ClampedArray {
-  const ctx = createCanvas(w, h).getContext("2d");
-  ctx.fillStyle = BACKGROUND;
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(img, 0, 0, w, h);
-  return ctx.getImageData(0, 0, w, h).data;
-}
-
-function diff(a: Uint8ClampedArray, b: Uint8ClampedArray): { meanAbsDiff: number; pctDiffering: number } {
-  let sum = 0;
-  let differing = 0;
-  for (let i = 0; i < a.length; i += 4) {
-    const d = [0, 1, 2].map((c) => Math.abs(a[i + c]! - b[i + c]!));
-    sum += d[0]! + d[1]! + d[2]!;
-    if (Math.max(...d) > DIFF_THRESHOLD) differing++;
-  }
-  const n = a.length / 4;
-  return { meanAbsDiff: +(sum / (3 * n)).toFixed(3), pctDiffering: +((100 * differing) / n).toFixed(3) };
-}
-
-function compareSheet(panels: [string, Image][], w: number, h: number): Buffer {
-  const pad = 16;
-  const label = 32;
-  const canvas = createCanvas(panels.length * (w + pad) + pad, h + label + pad);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#e8e8e8";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  panels.forEach(([text, img], i) => {
-    const x = pad + i * (w + pad);
-    ctx.drawImage(img, x, label, w, h);
-    ctx.fillStyle = "#222";
-    ctx.font = "20px sans-serif";
-    ctx.fillText(text, x, 24);
-  });
-  return canvas.toBuffer("image/png");
 }
 
 async function main(): Promise<void> {
