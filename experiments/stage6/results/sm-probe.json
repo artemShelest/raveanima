@@ -1,0 +1,928 @@
+{
+  "chrome": "157.0.8103.78",
+  "validation": {
+    "owl": "valid",
+    "autostart": "valid",
+    "tween": "valid",
+    "layers": "valid",
+    "layers-move": "valid",
+    "guards": "valid"
+  },
+  "owl": {
+    "steps": {
+      "initial": {
+        "running": true,
+        "state": "Idle",
+        "animation": "a443",
+        "loop": true,
+        "mode": "forward",
+        "playing": true,
+        "frame": 4.8,
+        "hover": false
+      },
+      "listeners": [
+        "Click",
+        "OnComplete",
+        "PointerEnter",
+        "PointerExit",
+        "PointerMove"
+      ],
+      "owlBoxSky": {
+        "running": true,
+        "state": "Alert",
+        "animation": "a444",
+        "loop": false,
+        "mode": "forward",
+        "playing": false,
+        "frame": 29,
+        "hover": true
+      },
+      "hover": {
+        "running": true,
+        "state": "Alert",
+        "animation": "a444",
+        "loop": false,
+        "mode": "forward",
+        "playing": false,
+        "frame": 29,
+        "hover": true
+      },
+      "click": {
+        "running": true,
+        "state": "Hoot",
+        "animation": "a445",
+        "loop": false,
+        "mode": "forward",
+        "playing": true,
+        "frame": 13,
+        "hover": true
+      },
+      "afterHoot": {
+        "running": true,
+        "state": "Alert",
+        "animation": "a444",
+        "loop": false,
+        "mode": "forward",
+        "playing": false,
+        "frame": 29,
+        "hover": true
+      },
+      "leave": {
+        "running": true,
+        "state": "Idle",
+        "animation": "a443",
+        "loop": true,
+        "mode": "forward",
+        "playing": true,
+        "frame": 25,
+        "hover": false
+      },
+      "idleLater": {
+        "running": true,
+        "state": "Idle",
+        "animation": "a443",
+        "loop": true,
+        "mode": "forward",
+        "playing": true,
+        "frame": 86,
+        "hover": false
+      }
+    },
+    "log": [
+      {
+        "t": 75,
+        "type": "stateMachineTransition",
+        "fromState": "",
+        "toState": "Idle"
+      },
+      {
+        "t": 75,
+        "type": "stateMachineStateEntered",
+        "state": "Idle"
+      },
+      {
+        "t": 75,
+        "type": "stateMachineStart"
+      },
+      {
+        "t": 362,
+        "type": "stateMachineBooleanInputValueChange",
+        "inputName": "hover",
+        "newValue": true,
+        "oldValue": false
+      },
+      {
+        "t": 362,
+        "type": "stateMachineTransition",
+        "fromState": "Idle",
+        "toState": "Alert"
+      },
+      {
+        "t": 362,
+        "type": "stateMachineStateEntered",
+        "state": "Alert"
+      },
+      {
+        "t": 1549,
+        "type": "stateMachineInputFired",
+        "inputName": "hoot"
+      },
+      {
+        "t": 1549,
+        "type": "stateMachineTransition",
+        "fromState": "Alert",
+        "toState": "Hoot"
+      },
+      {
+        "t": 1549,
+        "type": "stateMachineStateEntered",
+        "state": "Hoot"
+      },
+      {
+        "t": 2444,
+        "type": "stateMachineBooleanInputValueChange",
+        "inputName": "Hoot done",
+        "newValue": true,
+        "oldValue": false
+      },
+      {
+        "t": 2444,
+        "type": "stateMachineTransition",
+        "fromState": "Hoot",
+        "toState": "Alert"
+      },
+      {
+        "t": 2444,
+        "type": "stateMachineStateEntered",
+        "state": "Alert"
+      },
+      {
+        "t": 3077,
+        "type": "stateMachineBooleanInputValueChange",
+        "inputName": "hover",
+        "newValue": false,
+        "oldValue": true
+      },
+      {
+        "t": 3077,
+        "type": "stateMachineTransition",
+        "fromState": "Alert",
+        "toState": "Idle"
+      },
+      {
+        "t": 3077,
+        "type": "stateMachineStateEntered",
+        "state": "Idle"
+      }
+    ],
+    "errors": []
+  },
+  "autostart": {
+    "steps": {
+      "initial": {
+        "running": false,
+        "state": null,
+        "animation": "a443",
+        "loop": true,
+        "mode": "forward",
+        "playing": true,
+        "frame": 5,
+        "hover": null
+      },
+      "hover": {
+        "running": false,
+        "state": null,
+        "animation": "a443",
+        "loop": true,
+        "mode": "forward",
+        "playing": true,
+        "frame": 46,
+        "hover": null
+      }
+    },
+    "log": [],
+    "errors": []
+  },
+  "tween": {
+    "samples": [
+      {
+        "ms": 386,
+        "running": true,
+        "state": "Alert",
+        "animation": "a444",
+        "loop": false,
+        "mode": "forward",
+        "playing": true,
+        "frame": 5,
+        "hover": true,
+        "meanDiff": {
+          "idleSameFrame": 2.5123616826703246,
+          "alertSameFrame": 0.4614561042524005,
+          "alertStart": 2.644900091449474
+        }
+      },
+      {
+        "ms": 596,
+        "running": true,
+        "state": "Alert",
+        "animation": "a444",
+        "loop": false,
+        "mode": "forward",
+        "playing": true,
+        "frame": 26,
+        "hover": true,
+        "meanDiff": {
+          "idleSameFrame": 4.845153635116598,
+          "alertSameFrame": 0,
+          "alertStart": 4.2431225422953815
+        }
+      },
+      {
+        "ms": 745,
+        "running": true,
+        "state": "Alert",
+        "animation": "a444",
+        "loop": false,
+        "mode": "forward",
+        "playing": false,
+        "frame": 29,
+        "hover": true,
+        "meanDiff": {
+          "idleSameFrame": 4.991810699588477,
+          "alertSameFrame": 0,
+          "alertStart": 4.2431225422953815
+        }
+      },
+      {
+        "ms": 1169,
+        "running": true,
+        "state": "Alert",
+        "animation": "a444",
+        "loop": false,
+        "mode": "forward",
+        "playing": false,
+        "frame": 29,
+        "hover": true,
+        "meanDiff": {
+          "idleSameFrame": 4.991810699588477,
+          "alertSameFrame": 0,
+          "alertStart": 4.2431225422953815
+        }
+      },
+      {
+        "ms": 2467,
+        "running": true,
+        "state": "Alert",
+        "animation": "a444",
+        "loop": false,
+        "mode": "forward",
+        "playing": false,
+        "frame": 29,
+        "hover": true,
+        "meanDiff": {
+          "idleSameFrame": 4.991810699588477,
+          "alertSameFrame": 0,
+          "alertStart": 4.2431225422953815
+        }
+      }
+    ],
+    "log": [
+      {
+        "t": 65,
+        "type": "stateMachineTransition",
+        "fromState": "",
+        "toState": "Idle"
+      },
+      {
+        "t": 65,
+        "type": "stateMachineStateEntered",
+        "state": "Idle"
+      },
+      {
+        "t": 65,
+        "type": "stateMachineStart"
+      },
+      {
+        "t": 509,
+        "type": "stateMachineBooleanInputValueChange",
+        "inputName": "hover",
+        "newValue": true,
+        "oldValue": false
+      },
+      {
+        "t": 509,
+        "type": "stateMachineTransition",
+        "fromState": "Idle",
+        "toState": "Alert"
+      },
+      {
+        "t": 509,
+        "type": "stateMachineStateEntered",
+        "state": "Alert"
+      }
+    ],
+    "errors": []
+  },
+  "layers": {
+    "listeners": [
+      "PointerDown"
+    ],
+    "hits": {
+      "head": [
+        "Owl",
+        "Sky",
+        "Background"
+      ],
+      "body": [
+        "Owl",
+        "Sky",
+        "Background"
+      ],
+      "owlBoxSky": [
+        "Owl",
+        "Sky",
+        "Background"
+      ],
+      "moon": [
+        "Moon",
+        "Sky",
+        "Background"
+      ],
+      "pine1": [
+        "Pine",
+        "Sky",
+        "Background"
+      ],
+      "pine2": [
+        "Sky",
+        "Background"
+      ],
+      "sky": [
+        "Sky",
+        "Background"
+      ]
+    },
+    "log": [
+      {
+        "t": 64,
+        "type": "stateMachineTransition",
+        "fromState": "",
+        "toState": "Idle"
+      },
+      {
+        "t": 64,
+        "type": "stateMachineStateEntered",
+        "state": "Idle"
+      },
+      {
+        "t": 65,
+        "type": "stateMachineStart"
+      },
+      {
+        "t": 186,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Owl",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 186,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 186,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 343,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Owl",
+        "newValue": 2,
+        "oldValue": 1
+      },
+      {
+        "t": 343,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 2,
+        "oldValue": 1
+      },
+      {
+        "t": 343,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 2,
+        "oldValue": 1
+      },
+      {
+        "t": 493,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Owl",
+        "newValue": 3,
+        "oldValue": 2
+      },
+      {
+        "t": 493,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 3,
+        "oldValue": 2
+      },
+      {
+        "t": 493,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 3,
+        "oldValue": 2
+      },
+      {
+        "t": 643,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Moon",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 643,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 4,
+        "oldValue": 3
+      },
+      {
+        "t": 643,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 4,
+        "oldValue": 3
+      },
+      {
+        "t": 777,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Pine",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 777,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 5,
+        "oldValue": 4
+      },
+      {
+        "t": 777,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 5,
+        "oldValue": 4
+      },
+      {
+        "t": 926,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 6,
+        "oldValue": 5
+      },
+      {
+        "t": 926,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 6,
+        "oldValue": 5
+      },
+      {
+        "t": 1076,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 7,
+        "oldValue": 6
+      },
+      {
+        "t": 1076,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 7,
+        "oldValue": 6
+      }
+    ],
+    "errors": []
+  },
+  "layersWithPointerMove": {
+    "listeners": [
+      "PointerDown",
+      "PointerMove"
+    ],
+    "hits": {
+      "head": [
+        "Owl",
+        "Sky",
+        "Background"
+      ],
+      "body": [
+        "Owl",
+        "Sky",
+        "Background"
+      ],
+      "owlBoxSky": [
+        "Owl",
+        "Sky",
+        "Background"
+      ],
+      "moon": [
+        "Moon",
+        "Sky",
+        "Background"
+      ],
+      "pine1": [
+        "Pine",
+        "Sky",
+        "Background"
+      ],
+      "pine2": [
+        "Sky",
+        "Background"
+      ],
+      "sky": [
+        "Sky",
+        "Background"
+      ]
+    },
+    "log": [
+      {
+        "t": 65,
+        "type": "stateMachineTransition",
+        "fromState": "",
+        "toState": "Idle"
+      },
+      {
+        "t": 65,
+        "type": "stateMachineStateEntered",
+        "state": "Idle"
+      },
+      {
+        "t": 66,
+        "type": "stateMachineStart"
+      },
+      {
+        "t": 187,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Owl",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 187,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 187,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 358,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Owl",
+        "newValue": 2,
+        "oldValue": 1
+      },
+      {
+        "t": 358,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 2,
+        "oldValue": 1
+      },
+      {
+        "t": 358,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 2,
+        "oldValue": 1
+      },
+      {
+        "t": 492,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Owl",
+        "newValue": 3,
+        "oldValue": 2
+      },
+      {
+        "t": 492,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 3,
+        "oldValue": 2
+      },
+      {
+        "t": 492,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 3,
+        "oldValue": 2
+      },
+      {
+        "t": 625,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Moon",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 625,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 4,
+        "oldValue": 3
+      },
+      {
+        "t": 625,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 4,
+        "oldValue": 3
+      },
+      {
+        "t": 758,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Pine",
+        "newValue": 1,
+        "oldValue": 0
+      },
+      {
+        "t": 758,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 5,
+        "oldValue": 4
+      },
+      {
+        "t": 758,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 5,
+        "oldValue": 4
+      },
+      {
+        "t": 892,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 6,
+        "oldValue": 5
+      },
+      {
+        "t": 892,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 6,
+        "oldValue": 5
+      },
+      {
+        "t": 1025,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Sky",
+        "newValue": 7,
+        "oldValue": 6
+      },
+      {
+        "t": 1025,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "Background",
+        "newValue": 7,
+        "oldValue": 6
+      }
+    ],
+    "errors": []
+  },
+  "guards": {
+    "steps": [
+      {
+        "label": "initial",
+        "state": "A",
+        "animation": "a443",
+        "loop": true,
+        "mode": "forward",
+        "frames": [
+          29,
+          48
+        ],
+        "n": 0,
+        "b": true,
+        "speed": 1
+      },
+      {
+        "label": "n = 2",
+        "state": "A",
+        "animation": "a443",
+        "loop": true,
+        "mode": "forward",
+        "frames": [
+          74,
+          93
+        ],
+        "n": 2,
+        "b": true,
+        "speed": 1
+      },
+      {
+        "label": "n = 3",
+        "state": "B",
+        "animation": "a444",
+        "loop": true,
+        "mode": "bounce",
+        "frames": [
+          26,
+          15
+        ],
+        "n": 3,
+        "b": true,
+        "speed": 1
+      },
+      {
+        "label": "fire e",
+        "state": "C",
+        "animation": "a445",
+        "loop": true,
+        "mode": "reverse",
+        "frames": [
+          1,
+          17
+        ],
+        "n": 3,
+        "b": true,
+        "speed": 2
+      },
+      {
+        "label": "b = true",
+        "state": "C",
+        "animation": "a445",
+        "loop": true,
+        "mode": "reverse",
+        "frames": [
+          21,
+          39
+        ],
+        "n": 3,
+        "b": true,
+        "speed": 2
+      },
+      {
+        "label": "b = false",
+        "state": "B",
+        "animation": "a444",
+        "loop": true,
+        "mode": "bounce",
+        "frames": [
+          27,
+          13
+        ],
+        "n": 3,
+        "b": false,
+        "speed": 1
+      },
+      {
+        "label": "click anywhere: Toggle b, SetNumeric n 0",
+        "state": "A",
+        "animation": "a443",
+        "loop": true,
+        "mode": "forward",
+        "frames": [
+          26,
+          45
+        ],
+        "n": 0,
+        "b": true,
+        "speed": 1
+      }
+    ],
+    "log": [
+      {
+        "t": 67,
+        "type": "stateMachineTransition",
+        "fromState": "",
+        "toState": "A"
+      },
+      {
+        "t": 67,
+        "type": "stateMachineStateEntered",
+        "state": "A"
+      },
+      {
+        "t": 67,
+        "type": "stateMachineStart"
+      },
+      {
+        "t": 876,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "n",
+        "newValue": 2,
+        "oldValue": 0
+      },
+      {
+        "t": 1627,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "n",
+        "newValue": 3,
+        "oldValue": 2
+      },
+      {
+        "t": 1627,
+        "type": "stateMachineTransition",
+        "fromState": "A",
+        "toState": "B"
+      },
+      {
+        "t": 1627,
+        "type": "stateMachineStateEntered",
+        "state": "B"
+      },
+      {
+        "t": 2374,
+        "type": "stateMachineInputFired",
+        "inputName": "e"
+      },
+      {
+        "t": 2374,
+        "type": "stateMachineTransition",
+        "fromState": "B",
+        "toState": "C"
+      },
+      {
+        "t": 2374,
+        "type": "stateMachineStateEntered",
+        "state": "C"
+      },
+      {
+        "t": 3879,
+        "type": "stateMachineBooleanInputValueChange",
+        "inputName": "b",
+        "newValue": false,
+        "oldValue": true
+      },
+      {
+        "t": 3879,
+        "type": "stateMachineTransition",
+        "fromState": "C",
+        "toState": "A"
+      },
+      {
+        "t": 3879,
+        "type": "stateMachineStateEntered",
+        "state": "A"
+      },
+      {
+        "t": 3879,
+        "type": "stateMachineTransition",
+        "fromState": "A",
+        "toState": "B"
+      },
+      {
+        "t": 3879,
+        "type": "stateMachineStateEntered",
+        "state": "B"
+      },
+      {
+        "t": 4662,
+        "type": "stateMachineNumericInputValueChange",
+        "inputName": "n",
+        "newValue": 0,
+        "oldValue": 3
+      },
+      {
+        "t": 4662,
+        "type": "stateMachineTransition",
+        "fromState": "B",
+        "toState": "A"
+      },
+      {
+        "t": 4662,
+        "type": "stateMachineStateEntered",
+        "state": "A"
+      },
+      {
+        "t": 4662,
+        "type": "stateMachineBooleanInputValueChange",
+        "inputName": "b",
+        "newValue": true,
+        "oldValue": false
+      }
+    ],
+    "errors": []
+  },
+  "embed": {
+    "owlBoxSky": "Idle",
+    "body": "Alert"
+  }
+}

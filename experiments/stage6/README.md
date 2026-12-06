@@ -28,6 +28,9 @@ npx tsx experiments/stage6/measure.ts            # sizes, fidelity, contact shee
 npx tsx experiments/stage6/pingpong.ts
 node experiments/stage6/players.mjs --players lottie-web,dotlottie --only pingpong-cat-camera,pingpong-cat-twos,pingpong-cat-twos-cut,pingpong-cat-walk-traced,pingpong-cat-walk-threes,pingpong-owl-idle
 npx tsx experiments/stage6/pingpong.ts
+
+# dotLottie state machines in dotlottie-web: hand-written owl machine variants, real pointer events (results/sm-probe.json)
+node experiments/stage6/sm-probe.mjs
 ```
 
 `players.mjs` is plain JavaScript because its dependencies live only in this directory: the root typecheck
