@@ -98,7 +98,7 @@ score:
   like gradient banding (I, from the difference images, not isolated); none is visible at 1x.
 - **State machine.** In the embed, real pointer events on the owl gave Idle, then Alert on hover, Hoot on click and
   Idle again after leaving (M, `results/players.json`). For the comparisons above the harness switches the machine
-  off and sets the player's internal time, since it has no public seek.
+  off and seeks the paused player.
 
 ![RaveAnima, the three Lottie players, the SMIL flipbook and the embed at frame 46 of cat-ink-twos-boil](players-ink.jpg)
 
@@ -191,8 +191,7 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
    reported.
 2. **Loop mode is neither exported nor warned.** `exportLottie` never reads `Animation.loop`; Lottie has no field
    for it, so a `pingpong` clip plays forward in every player. dotLottie can carry it.
-3. **`<anima-player>` has no public seek.** Tests and hosts set its `time` field; a `currentTime` or `frame` setter
-   would also let pages keep it in step with something else.
+3. **`<anima-player>` had no public seek.** Fixed: `currentTime`, `duration`, `play()`, `pause()` ([README](../../README.md#web-player)).
 4. **`createEditor(doc)` edits the object it is given** rather than a copy; callers that reuse the document must pass
    a clone.
 

@@ -136,16 +136,14 @@ const CHROME_PLAYERS = {
   "html-embed": {
     url: (id) => `/out/${id}/embed.html`,
     ready: "!!document.querySelector('anima-player')?.doc",
-    // <anima-player> has no public seek: set its runtime fields (TypeScript-private only) on a paused player.
     seek: (page, f, fps) =>
       page.evaluate(
         async ([t]) => {
           const el = document.querySelector("anima-player");
           // A state machine drives the player instead of the clock; compare the active animation instead.
           if (el.machine) el.setAttribute("state-machine", "none");
-          el.setAttribute("paused", "");
-          el.time = t;
-          el.dirty = true;
+          el.pause();
+          el.currentTime = t;
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
         },
         [f / fps],

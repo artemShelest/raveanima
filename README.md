@@ -106,6 +106,13 @@ build the player (`npm run build -w @raveanima/player`) and load `packages/playe
 
 Attributes: `src`, `state-machine`, `animation`, `fit` (`contain` or `cover`), `paused`.
 
+Script API, named after `<video>`: `play()`, `pause()`, `paused`, `duration` and `currentTime` in seconds of the
+playing clip. Setting `currentTime` works while paused and draws on the next animation frame; past the clip's end it
+wraps, bounces or clamps per the clip's loop mode, and `play()` at the end of a non-looping clip restarts it. With a
+state machine running, time belongs to the machine: `currentTime` and `duration` read the current state's clip and
+setting `currentTime` throws `InvalidStateError` (set `state-machine="none"` to scrub clips). State machines:
+`setInput(name, value)`, `fire(name)`, `state`, and a `statechange` event; `load(doc)` plays a document object.
+
 ## Examples
 
 `examples/` holds scripts that build documents only through commands, the same way an agent does over MCP:

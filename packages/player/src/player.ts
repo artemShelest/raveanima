@@ -1,11 +1,11 @@
 // <anima-player>: plays .anima documents on any web page, with state machines and pointer interaction.
 // Imports only the rendering half of core (no zod, no commands), so the bundle stays small.
-import { evaluateFrame } from "../../core/src/animation.js";
+import { evaluateFrame, localTime } from "../../core/src/animation.js";
 import { migrateDocument } from "../../core/src/doc.js";
 import { apply, forEachSegment, invert, nodeContours, setTextMeasurer, worldMatrix } from "../../core/src/geometry.js";
 import { loadImages, renderDocument, type Ctx2D } from "../../core/src/render.js";
 import { StateMachineRuntime } from "../../core/src/statemachine.js";
-import type { AnimaDocument, AnimaNode } from "../../core/src/types.js";
+import type { AnimaDocument, AnimaNode, Animation } from "../../core/src/types.js";
 
 export const PLAYER_VERSION = "0.2.0";
 
@@ -142,6 +142,45 @@ export class AnimaPlayer extends HTMLElement {
     return this.machine?.current.state.name ?? null;
   }
 
+  get paused(): boolean {
+    return this.hasAttribute("paused");
+  }
+
+  play() {
+    const clip = this.clip();
+    if (!this.machine && clip?.loop === "none" && this.time >= clip.duration) this.time = 0;
+    this.removeAttribute("paused");
+  }
+
+  pause() {
+    this.setAttribute("paused", "");
+  }
+
+  /** Seconds; NaN without a clip. Under a state machine, the current state's clip. */
+  get duration(): number {
+    return this.clip()?.duration ?? NaN;
+  }
+
+  /** Seconds into the playing clip, after its loop mode. */
+  get currentTime(): number {
+    const clip = this.clip();
+    return clip ? localTime(clip, this.machine ? this.machine.current.time : this.time) : 0;
+  }
+
+  set currentTime(t: number) {
+    if (!Number.isFinite(t)) throw new TypeError(`anima-player: currentTime must be a finite number, got ${t}`);
+    if (this.machine) throw new DOMException('anima-player: a state machine drives the time; set state-machine="none" to seek', "InvalidStateError");
+    this.time = t;
+    this.dirty = true;
+  }
+
+  private clip(): Animation | null {
+    const doc = this.doc;
+    if (!doc) return null;
+    const id = this.machine ? this.machine.current.state.animation : this.getAttribute("animation") || doc.activeAnimation;
+    return doc.animations.find((a) => a.id === id || a.name === id) ?? null;
+  }
+
   private layout() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = this.clientWidth, h = this.clientHeight || (this.clientWidth * this.doc!.height) / this.doc!.width;
@@ -167,9 +206,8 @@ export class AnimaPlayer extends HTMLElement {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     if (!this.doc || !this.visible) return;
-    const paused = this.hasAttribute("paused");
     let moving = false;
-    if (!paused) {
+    if (!this.paused) {
       if (this.machine) moving = this.machine.advance(dt);
       else if (this.doc.animations.length) {
         this.time += dt;
