@@ -9684,21 +9684,67 @@ function zipSync(data, opts) {
 // ../core/src/dotlottie.ts
 var REST_POSE = "rest";
 var ZIP_EPOCH = new Date(1980, 0, 1);
+var SAFE_ID = /^[\w-]+$/;
+var IMAGE_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg" };
 function exportDotLottie(doc, warnings = []) {
   const found = [];
   const files = {};
   const clips = doc.animations.length ? doc.animations : [null];
-  const ids = clips.map((a) => a?.id ?? REST_POSE);
-  const bad = ids.find((id) => !/^[\w-]+$/.test(id));
-  if (bad !== void 0) throw new Error(`Animation id "${bad}" cannot name a dotLottie file: use letters, digits, _ and -`);
-  clips.forEach((anim, i2) => files[`a/${ids[i2]}.json`] = strToU8(JSON.stringify(exportLottieClip(doc, anim, found))));
-  const initial = doc.animations.find((a) => a.id === doc.activeAnimation)?.id ?? ids[0];
-  const manifest = { version: "2", generator: "RaveAnima", animations: ids.map((id) => ({ id })), initial: { animation: initial } };
+  const ids = fileIds(clips.map((a) => a?.id ?? REST_POSE), found);
+  const images = /* @__PURE__ */ new Map();
+  const shared = (asset) => {
+    const src = asset.p;
+    if (typeof src !== "string" || !src.startsWith("data:")) return asset;
+    let name = images.get(src);
+    if (!name) {
+      const image = decodeDataUrl(src);
+      if (!image) return asset;
+      name = `img_${images.size + 1}.${image.ext}`;
+      images.set(src, name);
+      files[`i/${name}`] = image.bytes;
+    }
+    return { ...asset, u: "/i/", p: name, e: 0 };
+  };
+  clips.forEach((anim, i2) => {
+    const lottie = exportLottieClip(doc, anim, found);
+    files[`a/${ids[i2]}.json`] = strToU8(JSON.stringify({ ...lottie, assets: lottie.assets.map(shared) }));
+  });
+  const active = doc.animations.findIndex((a) => a.id === doc.activeAnimation);
+  const manifest = { version: "2", generator: "RaveAnima", animations: ids.map((id) => ({ id })), initial: { animation: ids[Math.max(0, active)] } };
   for (const sm of doc.stateMachines) found.push(`state machine "${sm.name}" not exported`);
   for (const a of doc.animations)
     if (a.loop === "none") found.push(`"${a.name}" plays once, but dotLottie keeps loop settings only in state machines: the player's loop setting decides`);
   warnings.push(...new Set(found));
   return zipSync({ "manifest.json": strToU8(JSON.stringify(manifest)), ...files }, { level: 9, mtime: ZIP_EPOCH });
+}
+function fileIds(ids, warnings) {
+  const reserved = new Set(ids.map((id) => id.toLowerCase()));
+  const taken = /* @__PURE__ */ new Set();
+  const renamed = [];
+  const out = ids.map((id, i2) => {
+    let safe = id;
+    if (!SAFE_ID.test(id) || taken.has(id.toLowerCase())) {
+      let n = i2 + 1;
+      while (reserved.has(`clip-${n}`) || taken.has(`clip-${n}`)) n++;
+      safe = `clip-${n}`;
+      renamed.push(`"${id}" as ${safe}`);
+    }
+    taken.add(safe.toLowerCase());
+    return safe;
+  });
+  if (renamed.length) warnings.push(`animation ids renamed to name dotLottie files: ${renamed.join(", ")}`);
+  return out;
+}
+function decodeDataUrl(src) {
+  const m = /^data:([^;,]+)((?:;[^;,]*)*),(.*)$/s.exec(src);
+  const ext = m && IMAGE_EXT[m[1].toLowerCase()];
+  if (!m || !ext) return null;
+  try {
+    const bytes = /;base64/i.test(m[2]) ? Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0)) : strToU8(decodeURIComponent(m[3]));
+    return { bytes, ext };
+  } catch {
+    return null;
+  }
 }
 
 // ../../node_modules/zod/v4/classic/external.js
@@ -29675,6 +29721,7 @@ var Editor = class {
 
 // ../core/src/commands.ts
 var Id = external_exports.string().min(1);
+var MAX_RETURNED_MIB = 8;
 var Time = external_exports.number().finite().min(0);
 var TRIM_FIELDS = ["trimStart", "trimEnd", "trimOffset"];
 var TYPE_FIELDS = {
@@ -30305,28 +30352,36 @@ var coreCommands = [
   defineCommand({
     id: "export.lottie",
     title: "Export Lottie",
-    description: "Lottie (Bodymovin) JSON of an animation, playable by lottie-web, lottie-ios, lottie-android and Skottie.",
+    description: `Lottie (Bodymovin) JSON of an animation, playable by lottie-web, lottie-ios, lottie-android and Skottie. Returned inline up to ${MAX_RETURNED_MIB} MiB; to write a file use export (CLI or MCP) with a .json path.`,
     params: external_exports.object({ animation: Id.optional() }),
     mutates: false,
     run: ({ doc }, p) => {
       const warnings = [];
       const lottie = exportLottie(doc, p.animation, warnings);
+      capReturned(JSON.stringify(lottie).length, "Lottie", ".json");
       return { lottie, warnings: [...new Set(warnings)] };
     }
   }),
   defineCommand({
     id: "export.dotlottie",
     title: "Export dotLottie",
-    description: "dotLottie v2 (.lottie zip, base64) with every animation, the active one initial; plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter.",
+    description: `dotLottie v2 (.lottie zip) with every animation, the active one initial; plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter. Returned base64 up to ${MAX_RETURNED_MIB} MiB; to write a file use export (CLI or MCP) with a .lottie path.`,
     params: external_exports.object({}),
     mutates: false,
     run: ({ doc }) => {
       const warnings = [];
       const zip = exportDotLottie(doc, warnings);
-      return { dotlottie: toBase64(zip), bytes: zip.length, warnings };
+      const dotlottie = toBase64(zip);
+      capReturned(dotlottie.length, "dotLottie", ".lottie");
+      return { dotlottie, bytes: zip.length, warnings };
     }
   })
 ];
+function capReturned(chars, format, ext) {
+  const mib = chars / 2 ** 20;
+  if (mib > MAX_RETURNED_MIB)
+    throw new Error(`${format} is ${mib.toFixed(1)} MiB, over the ${MAX_RETURNED_MIB} MiB a command returns: write it to a file with export (CLI \`raveanima export <file.anima> <out${ext}>\`, MCP \`export\`)`);
+}
 function toBase64(bytes) {
   let s = "";
   for (let i2 = 0; i2 < bytes.length; i2 += 32768) s += String.fromCharCode(...bytes.subarray(i2, i2 + 32768));
@@ -43580,7 +43635,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
     "export",
     {
       title: "Save / export",
-      description: "Write the document; the extension picks the format: .anima (editable source), .json (Lottie, one clip), .lottie (dotLottie: every clip, the active one initial), .html (self-contained interactive page with the web player and state machines), .svg / .png (frame at `time`), .mp4 / .webm / .mov / .gif (rendered animation).",
+      description: "Write the document; the extension picks the format: .anima (editable source), .json (Lottie, one clip), .lottie (dotLottie: every clip, the active one initial; `animation` is ignored), .html (self-contained interactive page with the web player and state machines), .svg / .png (frame at `time`), .mp4 / .webm / .mov / .gif (rendered animation).",
       inputSchema: {
         path: external_exports.string().describe("Absolute output path"),
         time: external_exports.number().optional(),

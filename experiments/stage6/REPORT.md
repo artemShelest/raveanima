@@ -217,7 +217,11 @@ CSS / Web Animations on inline SVG are browser-only, like SMIL.
 4. **dotLottie holds every clip; loop modes need a state machine.** `exportDotLottie` (`.lottie` in the CLI, MCP and
    desktop export, `export.dotlottie` as a command) targets [dotLottie v2](https://dotlottie.io/spec/2.0/):
    `manifest.json` with `version: "2"`, one `a/<clip id>.json` per clip from the Lottie exporter, and
-   `initial.animation` set to the active clip, deflated. In every scene dotlottie-js's `validateDotLottie` passes and
+   `initial.animation` set to the active clip, deflated. A clip id unsafe as a file name, or repeated ignoring case, is
+   written as `clip-<n>` with a warning. Each embedded image is written once under `i/` and referenced from every clip
+   (`u: "/i/"`); in a one-off probe (two clips, two image nodes sharing one PNG) dotlottie-web drew both clips
+   identically to their own Lottie JSON with the image embedded (mean difference 0 at three frames), and dotlottie-js
+   validated it and inlined the image on reading back (M). In every scene dotlottie-js's `validateDotLottie` passes and
    reads each animation back, and dotlottie-web opens the initial animation, which the dotlottie rows above play; each
    of the owl's three clips loads by id and renders identically to its own Lottie JSON (mean difference 0 at 0, the
    quarter points and the last frame; M, [results](results/results.md)). The size matches dotlottie-js's packing to 0.1

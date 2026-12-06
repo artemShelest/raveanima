@@ -12,6 +12,7 @@ import { ColorSchema, EaseSchema, NODE_TYPES, NodePatch, PathPointSchema } from 
 import type { AnimaDocument, AnimaNode, GroupNode, Paint, Stroke } from "./types.js";
 
 const Id = z.string().min(1);
+const MAX_RETURNED_MIB = 8;
 const Time = z.number().finite().min(0);
 
 const TRIM_FIELDS = ["trimStart", "trimEnd", "trimOffset"];
@@ -665,28 +666,37 @@ export const coreCommands: CommandDef[] = [
   defineCommand({
     id: "export.lottie",
     title: "Export Lottie",
-    description: "Lottie (Bodymovin) JSON of an animation, playable by lottie-web, lottie-ios, lottie-android and Skottie.",
+    description: `Lottie (Bodymovin) JSON of an animation, playable by lottie-web, lottie-ios, lottie-android and Skottie. Returned inline up to ${MAX_RETURNED_MIB} MiB; to write a file use export (CLI or MCP) with a .json path.`,
     params: z.object({ animation: Id.optional() }),
     mutates: false,
     run: ({ doc }, p) => {
       const warnings: string[] = [];
       const lottie = exportLottie(doc, p.animation, warnings);
+      capReturned(JSON.stringify(lottie).length, "Lottie", ".json");
       return { lottie, warnings: [...new Set(warnings)] };
     },
   }),
   defineCommand({
     id: "export.dotlottie",
     title: "Export dotLottie",
-    description: "dotLottie v2 (.lottie zip, base64) with every animation, the active one initial; plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter.",
+    description: `dotLottie v2 (.lottie zip) with every animation, the active one initial; plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter. Returned base64 up to ${MAX_RETURNED_MIB} MiB; to write a file use export (CLI or MCP) with a .lottie path.`,
     params: z.object({}),
     mutates: false,
     run: ({ doc }) => {
       const warnings: string[] = [];
       const zip = exportDotLottie(doc, warnings);
-      return { dotlottie: toBase64(zip), bytes: zip.length, warnings };
+      const dotlottie = toBase64(zip);
+      capReturned(dotlottie.length, "dotLottie", ".lottie");
+      return { dotlottie, bytes: zip.length, warnings };
     },
   }),
 ];
+
+function capReturned(chars: number, format: string, ext: string): void {
+  const mib = chars / 2 ** 20;
+  if (mib > MAX_RETURNED_MIB)
+    throw new Error(`${format} is ${mib.toFixed(1)} MiB, over the ${MAX_RETURNED_MIB} MiB a command returns: write it to a file with export (CLI \`raveanima export <file.anima> <out${ext}>\`, MCP \`export\`)`);
+}
 
 function toBase64(bytes: Uint8Array): string {
   let s = "";

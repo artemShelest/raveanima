@@ -94,7 +94,7 @@ export async function exportAs(kind: ExportKind) {
   let path: string | null = null;
   if (isDesktop) {
     const { dialog } = await tauri();
-    path = await dialog.save({ defaultPath: name, filters: [{ name: kind.toUpperCase(), extensions: [EXT[kind]] }] });
+    path = await dialog.save({ defaultPath: name, filters: [{ name: kind === "dotlottie" ? "dotLottie" : kind.toUpperCase(), extensions: [EXT[kind]] }] });
     if (!path) return;
   }
   const warnings: string[] = [];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { applyEase, createDocument, createEditor, cubicBezier, evaluate, evaluateFrame, exportLottie, exportSvg, lerpColor, localTime, nodeBounds, renderFrame, worldMatrix, type Ctx2D } from "../src/index.js";
+import { applyEase, createDocument, createEditor, cubicBezier, evaluate, evaluateFrame, exportDotLottie, exportLottie, exportSvg, lerpColor, localTime, nodeBounds, renderFrame, worldMatrix, type Ctx2D } from "../src/index.js";
 
 describe("easing", () => {
   it("solves cubic-bezier endpoints and symmetry", () => {
@@ -290,18 +290,41 @@ describe("export", () => {
     expect(warnings).toEqual(expected.map((re) => expect.stringMatching(re)));
   });
 
-  it("packs every clip into one dotLottie, the active clip initial", () => {
+  const unzipDotLottie = (zip: Uint8Array) => {
+    const files = unzipSync(zip);
+    return { files, json: (path: string) => JSON.parse(strFromU8(files[path]!)) as Record<string, unknown> };
+  };
+
+  it("packs every clip into one dotLottie, the active clip initial, each image once", () => {
     const ed = createEditor();
-    ed.execute("node.add", { type: "rect" });
+    ed.execute("node.add", { type: "image", props: { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E", width: 10, height: 10 } });
     const ids = ["Idle", "Alert", "Hoot"].map((name) => ed.execute<{ id: string }>("anim.new", { name }).id);
     ed.execute("anim.select", { id: "Alert" });
     ed.execute("sm.new", { name: "Owl" });
     const r = ed.execute<{ dotlottie: string; warnings: string[] }>("export.dotlottie", {});
-    const files = unzipSync(Uint8Array.from(atob(r.dotlottie), (c) => c.charCodeAt(0)));
-    const json = (path: string) => JSON.parse(strFromU8(files[path]!)) as Record<string, unknown>;
+    const { files, json } = unzipDotLottie(Uint8Array.from(atob(r.dotlottie), (c) => c.charCodeAt(0)));
     expect(json("manifest.json")).toMatchObject({ version: "2", animations: ids.map((id) => ({ id })), initial: { animation: ids[1] } });
     expect(ids.map((id) => json(`a/${id}.json`).nm)).toEqual(["Idle", "Alert", "Hoot"].map((name) => `${ed.doc.name} - ${name}`));
+    expect(Object.keys(files).filter((f) => f.startsWith("i/"))).toEqual(["i/img_1.svg"]);
+    for (const id of ids) expect(json(`a/${id}.json`).assets).toEqual([expect.objectContaining({ u: "/i/", p: "img_1.svg", e: 0 })]);
     expect(r.warnings).toEqual([expect.stringMatching(/^state machine "Owl" not exported/)]);
+  });
+
+  it.each([
+    { ids: ["a b", "a2"], files: ["clip-1", "a2"] },
+    { ids: ["x", "x"], files: ["x", "clip-2"] },
+    { ids: ["Idle", "idle", "clip-3"], files: ["Idle", "clip-2", "clip-3"] },
+    { ids: ["x", "X", "clip-2"], files: ["x", "clip-3", "clip-2"] },
+  ])("names each clip's dotLottie file safely and uniquely ignoring case: $ids", ({ ids, files }) => {
+    const ed = createEditor();
+    for (const id of ids) ed.execute("anim.new", { name: id });
+    ed.doc.animations.forEach((a, i) => (a.id = ids[i]!));
+    ed.doc.activeAnimation = null;
+    const warnings: string[] = [];
+    const { json } = unzipDotLottie(exportDotLottie(ed.doc, warnings));
+    expect(json("manifest.json")).toMatchObject({ animations: files.map((id) => ({ id })), initial: { animation: files[0] } });
+    expect(files.map((f) => json(`a/${f}.json`).nm)).toEqual(ids.map((name) => `${ed.doc.name} - ${name}`));
+    expect(warnings).toEqual([expect.stringMatching(/^animation ids renamed to name dotLottie files/)]);
   });
 
   it("bakes pingpong as the clip then its mirror: eases reversed, a reversed hold switching right after its start, keys past a cut end per frame", () => {
