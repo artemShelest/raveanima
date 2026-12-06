@@ -6,9 +6,10 @@ runtime. The default path stays stock Ollama
 
 ## Status
 
-Opt-in and experimental (owner, 2026-12-06). Today it exists only as the Stage 4 harness
-([experiments/stage4/README.md](../experiments/stage4/README.md)) plus the SVG crop and sanitize step. Planned, in
-later PRs: a vectorize pipeline in `packages/agent`, a CLI `vectorize` command and MCP tool, and a desktop toggle.
+Opt-in and experimental (owner, 2026-12-06). It exists as the Stage 4 harness
+([experiments/stage4/README.md](../experiments/stage4/README.md)) and, agent-side only, as the vectorize pipeline and
+runtime self-test in `packages/agent` ([ARCHITECTURE](ARCHITECTURE.md#packagesagent-browser-safe-no-node-apis)).
+Planned, in later PRs: a CLI `vectorize` command and MCP tool, and a desktop toggle.
 
 ## Setup
 
@@ -19,8 +20,9 @@ server's store: `OLLAMA_HOST=127.0.0.1:11435 ollama pull hf.co/Pragmaticl/Unlimi
 ## Planned behaviour
 
 - Off by default. Host always `127.0.0.1`; port 11435 (the separate patched server) or 11434.
-- Only verified model digests run. Verified so far: Pragmaticl Q8_0, digest pinned in `OLLAMA_MODELS`
-  ([`unlimited_svg.py`](../experiments/stage4/unlimited_svg.py)). The stock markldn GGUF lacks the single-view keys
+- Only verified model digests run. Verified so far: Pragmaticl Q8_0, digest and expected prompt token
+  count pinned in `USVG_MODELS` ([`vectorize.ts`](../packages/agent/src/vectorize.ts)); the harness's `OLLAMA_MODELS`
+  ([`unlimited_svg.py`](../experiments/stage4/unlimited_svg.py)) mirrors it. The stock markldn GGUF lacks the single-view keys
   and is not verified on the patched runtime.
 - A runtime self-test sends a 2048 probe with the model's prompt and compares the prompt token count with the single
   view's ([patched runtime](../experiments/stage4/README.md#patched-ollama-runtime)); a tiled or unknown runtime is

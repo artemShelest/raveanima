@@ -43,6 +43,10 @@ scene check it is never kept on the last attempt. New nodes are allowed anywhere
 `pad` and Pillow's bicubic `Resample.c`), so the product needs no Python. Equality assumes straight-alpha RGBA (a premultiplying decoder changes
 semi-transparent pixels); `alphaFlatten` is set only when some pixel is not opaque. It enforces the input size limits.
 
+`vectorize.ts`: `vectorizeReference` runs the [Unlimited-SVG behaviour](UNLIMITED_SVG.md#planned-behaviour) from RGBA
+to a vetted, cropped and sanitized SVG and never touches an editor; `checkVectorRuntime` is the self-test. The caller
+injects the PNG encoder and places the result with `import.svg`.
+
 ## `packages/player`
 
 `<anima-player>` web component for any web page.
