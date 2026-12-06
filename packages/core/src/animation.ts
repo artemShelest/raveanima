@@ -5,6 +5,12 @@ import { markDrawing } from "./boil.js";
 import { heldTime } from "./style.js";
 import type { AnimaDocument, Animation, Keyframe, Track } from "./types.js";
 
+/**
+ * Seconds within which a time counts as on a key or clip boundary. Wrapping a frame time (f / fps, already rounded)
+ * leaves it an ulp off the boundary, possibly before it: 30 / 25 % 1 = 0.19999999999999996.
+ */
+const BOUNDARY = 1e-9;
+
 /** Map wall time to animation-local time according to the loop mode. */
 export function localTime(anim: Animation, t: number): number {
   const d = anim.duration;
@@ -12,9 +18,13 @@ export function localTime(anim: Animation, t: number): number {
   if (anim.loop === "none") return Math.min(Math.max(t, 0), d);
   // Inside the first cycle return t untouched: modulo arithmetic drifts (0.7 -> 0.7000000000000002).
   if (t >= 0 && t < d) return t;
-  if (anim.loop === "loop") return ((t % d) + d) % d;
+  if (anim.loop === "loop") {
+    const r = ((t % d) + d) % d;
+    return r < BOUNDARY || d - r < BOUNDARY ? 0 : r;
+  }
   const cycle = ((t % (2 * d)) + 2 * d) % (2 * d);
-  return cycle <= d ? cycle : 2 * d - cycle;
+  const r = cycle <= d ? cycle : 2 * d - cycle;
+  return r < BOUNDARY ? 0 : d - r < BOUNDARY ? d : r;
 }
 
 export function sampleTrack(keys: Keyframe[], t: number): unknown {
@@ -24,9 +34,9 @@ export function sampleTrack(keys: Keyframe[], t: number): unknown {
   for (let i = 0; i < keys.length - 1; i++) {
     const a = keys[i]!;
     const b = keys[i + 1]!;
-    if (t < b.time) {
+    if (t < b.time - BOUNDARY) {
       const span = b.time - a.time;
-      const p = span <= 0 ? 1 : (t - a.time) / span;
+      const p = span <= 0 ? 1 : Math.max(0, t - a.time) / span;
       return interpolate(a.value, b.value, applyEase(a.ease, p));
     }
   }
