@@ -385,11 +385,13 @@ What the checks caught (all 36 cases):
 - **Identity.** All 36 follow-ups keep every id, type and parent; none uses a fallback subject (`subjectNode`
   matched "Robot Head", "Person" or "Bicycle" in every case). Each adds one detail node (robot a bolt, light or
   line, walker a hat, street a bicycle part).
-- **Camera framing** ([`framing.ts`](framing.ts), boxes at t = 0 and the clip's quarters, camera applied):
-  every follow-up document has an active animation, so each count is over 5 samples (`framing.ts` prints the
+- **Camera framing** ([`framing.ts`](framing.ts), at t = 0 and the clip's quarters, camera applied; a node
+  counts when one drawn leaf under it shows in the artboard by the leaf rule of `ink-gaps.ts`, never by a group's
+  box): every follow-up document has an active animation, so each count is over 5 samples (`framing.ts` prints the
   denominator). Each follow-up added one node (with its children, if a group), counted per added node: on the
-  artboard at 5/5 samples in 36 of 36 cases. The street bicycle is in frame at 5/5 samples in 6 street initials,
-  4/5 in 5, 3/5 in 1 (the pan carries it out at the end). The camera keys, read by `framing.ts` from each street
+  artboard at 5/5 samples in 36 of 36 cases. The street bicycle is in frame at 5/5 samples in 8 street initials,
+  4/5 in 3, 3/5 in 1 (the pan carries it out at the end; in 2 of the 8, at 6 s only the right wheel's 4 px stroke
+  still reaches 2 px into the left edge). The camera keys, read by `framing.ts` from each street
   initial's active animation: transform.x 480 at 0 s (the value `camera.setup` leaves) to 200 at 6 s in 10, to 180
   and to 100 in one each.
 - **Visual** (`product-runs.jpg`: initial frames at t = 0, rows subject x run, columns the modes).
@@ -521,9 +523,11 @@ npx tsx experiments/ink-style/framing.ts experiments/ink-style/out/generator-ab/
 The other cells add `--modes strokes-shades-accent`, or `--modes strokes-shades --temperature 0.6 --seed 1` (and
 `--seed 2`). [`framing.ts`](framing.ts) counts, at the 5 scene-check sample times (t = 0 and the clip's quarters),
 those at which the subject (the follow-up's selection, with its descendants) and each node the follow-up added
-(with its descendants) have a drawn node whose box overlaps the artboard with the camera applied, without the camera
-exemption of the checks; every follow-up here added one node and has an active animation (5 samples). The camera x
-keys are read by `framing.ts` from each initial's active animation.
+(with its descendants) have a drawn leaf that shows in the artboard by the leaf rule of `ink-gaps.ts` (its box
+grown by half its stroke and cut by clip masks; a group's own box never counts), with the camera applied, without
+the camera exemption of the checks; every follow-up here added one node and has an active animation (5 samples).
+The camera x keys are read by `framing.ts` from each initial's active animation. B's shades run 2 counts 5/5 only
+because, at 6 s, the bicycle's right wheel stroke still reaches 2 px into the left edge.
 
 | Arm | Cell | Initial | Follow-up | First reply / plan / repair | Camera x keys | Subject in frame | Added detail in frame |
 |---|---|---|---|---|---|---|---|
@@ -533,7 +537,7 @@ keys are read by `framing.ts` from each initial's active animation.
 | A | + shades, run 3 | execute, execute, style, kept | kept | 1/1/2 | 0 s 0, 6 s -300 | 5/5 (n1 "Camera", fallback) | 0/5 ("Window") |
 | B | strokes, run 1 | execute, kept | kept | 1/2/2 | 0 s 0, 6 s -400 | 0/5 (n9 "Bicycle") | 1/5 ("Basket") |
 | B | + shades + accent, run 1 | execute, style, kept | kept | 1/1/2 | 0 s 0, 6 s -300 | 0/5 (n10 "Bicycle") | 0/5 ("Handlebar") |
-| B | + shades, run 2 | execute, style, kept | kept | 1/1/2 | 0 s 480, 6 s 200 | 4/5 (n8 "Bicycle") | 5/5 ("Handlebars") |
+| B | + shades, run 2 | execute, style, kept | kept | 1/1/2 | 0 s 480, 6 s 200 | 5/5 (n8 "Bicycle") | 5/5 ("Handlebars") |
 | B | + shades, run 3 | execute, style, kept | kept | 1/1/2 | 0 s 480, 6 s 200 | 5/5 (n9 "Bicycle") | 5/5 ("Handlebar") |
 | D | strokes, run 1 | check, kept | kept | 1/2/2 | 0 s 480, 6 s 200 | 5/5 (n13 "Bicycle") | 5/5 ("Pedal") |
 | D | + shades + accent, run 1 | execute, style, kept | kept | 1/1/2 | 0 s 480, 6 s 200 | 4/5 (n10 "Bicycle") | 5/5 ("Handlebar") |
