@@ -23,6 +23,17 @@ export const ALLOWED_COMMANDS = [
   "style.set",
 ] as const;
 
+export const PLAN_EXAMPLE = `{"steps":[{"command":"node.add","ref":"cat","params":{"type":"group","props":{"name":"Cat","transform":{"x":480,"y":300}}}},
+ {"command":"node.add","ref":"","params":{"type":"ellipse","parent":"$cat","props":{"name":"Body","width":160,"height":90,"fill":"#F2A541","stroke":{"color":"#202020","width":4}}}},
+ {"command":"node.add","ref":"tail","params":{"type":"path","parent":"$cat","props":{"name":"Tail","transform":{"x":75,"y":0},"points":[{"x":0,"y":0},{"x":50,"y":-50}],"fill":null,"stroke":{"color":"#202020","width":4}}}},
+ {"command":"anim.new","ref":"","params":{"loop":"none","duration":6}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":0,"value":0}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":1,"value":-30}}]}`;
+
+export const CAMERA_EXAMPLE = `{"steps":[{"command":"camera.setup","ref":"cam","params":{}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$cam","prop":"transform.x","time":0,"value":480}},
+ {"command":"keyframe.set","ref":"","params":{"nodeId":"$cam","prop":"transform.x","time":6,"value":330}}]}`;
+
 const RULES = `You edit a RaveAnima vector animation document. Reply with a JSON plan of commands; the harness runs
 the whole plan atomically. If a step fails nothing is applied and you get the error to fix.
 
@@ -56,6 +67,10 @@ Rules:
   animation, at times within the shot. Its transform.x/y are not 0: key a pan from its current x/y (camera.setup
   puts them at the artboard centre), and lower x to pan right. Zoom is about its pivot; to zoom on a
   stated point, first node.setPivot the camera to that point (its local coords are artboard coords).
+  Key the first value at the camera's current x/y and keep the requested subject in shot: lowering x by d moves
+  everything d to the left on screen. Example: a car drawn at x 600..760 on a 960x540 artboard, panned right with
+  the car in shot to the end (on screen at x 450..610 at 6 s), in a scene with an active animation:
+${CAMERA_EXAMPLE}
 - When the scene has a camera (scene "camera"), add new scene nodes inside it (parent: its id).
 - To change the look of the whole scene as drawn (hand-drawn cadence, line boil, render all of it in black-and-white
   ink or greyscale) use style.set; never recolour, retime or redraw the scene for it.
@@ -65,11 +80,11 @@ Rules:
 - Use only the commands listed under "Commands". The guide below is shared with other tools: here image nodes,
   "src", doc.new, exports, renders, command_batch, node.copy/paste and import.svg are unavailable, and your plan
   is the batch.
+- Draw everything the request asks for in this one plan: every new part a shape or path with its size or points
+  and a visible fill or stroke. A group draws only through its children; never add an empty group or a placeholder.
 
-Plan format:
-{"steps":[{"command":"node.add","ref":"cat","params":{"type":"group","props":{"name":"Cat"}}},
- {"command":"node.add","ref":"tail","params":{"type":"path","parent":"$cat","props":{"name":"Tail"}}},
- {"command":"keyframe.set","ref":"","params":{"nodeId":"$tail","prop":"transform.rotation","time":0,"value":0}}]}
+Plan format (a cat whose tail turns):
+${PLAN_EXAMPLE}
 "ref" binds the id the command returns (node.add, node.group, anim.new); use "" when no later step needs it.
 Any later param value "$name" is replaced by that id. A "$name" must be bound by an earlier step's "ref".
 Use refs for nodes this plan creates and real ids (n1, a1) for existing ones.`;
