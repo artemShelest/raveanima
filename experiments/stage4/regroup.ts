@@ -155,7 +155,7 @@ function run(trial: Trial, step: Step): void {
 }
 
 // A unit climbs to its highest ancestor group that holds only this part's leaves, so a part that already
-// exists as an imported group is reused rather than wrapped again.
+// exists as an imported group is reused rather than wrapped again; a unit inside another stays where it is.
 function units(doc: AnimaDocument, ids: string[], partLeaves: Set<string>, partNodes: Set<string>): string[] {
   const camera = cameraGroup(doc)?.id;
   const lift = (id: string): string => {
@@ -163,7 +163,12 @@ function units(doc: AnimaDocument, ids: string[], partLeaves: Set<string>, partN
     if (!parent || parent === camera || partNodes.has(id)) return id;
     return leavesUnder(doc, parent).every((l) => partLeaves.has(l)) ? lift(parent) : id;
   };
-  const out = [...new Set(ids.map(lift))];
+  const lifted = new Set(ids.map(lift));
+  const contained = (id: string): boolean => {
+    const parent = doc.nodes[id]!.parent;
+    return !!parent && (lifted.has(parent) || contained(parent));
+  };
+  const out = [...lifted].filter((id) => !contained(id));
   const order = new Map<string, number>();
   let k = 0;
   const visit = (id: string) => {

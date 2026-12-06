@@ -6,7 +6,6 @@ import { leafOrder, pixelDiff, rasterize, type PixelDiff, type Raster } from "./
 const PIXEL_THRESHOLD = 8;
 const PIXEL_BUDGET = 0;
 const MATRIX_EPS = 1e-6;
-const MOTION_PROPS = /^(transform\.|opacity$|visible$)/;
 const ARC_PROPS = new Set(["transform.rotation", "transform.scaleX", "transform.scaleY"]);
 const ALLOWED_REFERENCED = /^(name|parent|transform\.\w+)$/;
 const ALLOWED_TRACK_PROPS = new Set(["transform.x", "transform.y", "transform.originX", "transform.originY"]);
@@ -30,17 +29,19 @@ const chain = (doc: AnimaDocument, id: string): string[] => {
   return parent ? [id, ...chain(doc, parent)] : [id];
 };
 
-// keepWorld rewrites a moved node's rest transform, never its tracks, and the motion of the old and new
-// ancestors no longer composes the same way.
+// keepWorld rewrites a moved node's rest transform, never its tracks, and whatever the old and new ancestors
+// animate (motion, opacity, blur, ...) no longer composes the same way.
 function animatedMove(before: AnimaDocument, after: AnimaDocument, id: string): string | undefined {
-  const moving = [...chain(before, id), ...chain(after, id)].find((n) => before.nodes[n] && hasTracks(before, n, (p) => MOTION_PROPS.test(p)));
+  const moving = [...chain(before, id), ...chain(after, id)].find((n) => before.nodes[n] && hasTracks(before, n));
   return moving && `${id} would move between groups while ${moving} "${before.nodes[moving]!.name}" is animated`;
 }
 
 function look(doc: AnimaDocument, id: string): string {
   const nodes = chain(doc, id).map((n) => doc.nodes[n]!);
-  const effects = nodes.slice(1).flatMap((n) => (n.blur || n.shadow || (n.type === "group" && n.clip) ? [[n.blur, n.shadow, n.type === "group" && n.clip]] : []));
-  return JSON.stringify([nodes.every((n) => n.visible), +nodes.reduce((o, n) => o * n.opacity, 1).toFixed(6), effects]);
+  const effects = nodes.slice(1).flatMap((n) => (n.blur || n.shadow ? [[n.blur, n.shadow]] : []));
+  // Masks by id, not by look: two masks that coincide at rest can move apart later.
+  const masks = nodes.slice(1).flatMap((g, i) => (g.type === "group" && g.clip && g.children.length > 1 ? [`${g.children[0]}${g.children[0] === nodes[i]!.id ? " (self)" : ""}`] : []));
+  return JSON.stringify([nodes.every((n) => n.visible), +nodes.reduce((o, n) => o * n.opacity, 1).toFixed(6), effects, masks]);
 }
 
 function restacked(overlaps: Set<string>, after: AnimaDocument): string | undefined {
@@ -72,8 +73,10 @@ export function sceneProblem(base: Baseline, after: AnimaDocument): { problem?: 
   if (restack) return { problem: restack };
   const moved = leaves.filter((id) => !near(worldMatrix(before, id), worldMatrix(after, id)));
   if (moved.length) return { problem: `world transform changed for ${moved.join(", ")}` };
+  const unmasked = clipMaskProblem(before, after);
+  if (unmasked) return { problem: unmasked };
   const restyled = leaves.filter((id) => look(before, id) !== look(after, id));
-  if (restyled.length) return { problem: `effective visibility, opacity or group effects changed for ${restyled.join(", ")}` };
+  if (restyled.length) return { problem: `effective visibility, opacity, group effects or clip masks changed for ${restyled.join(", ")}` };
   const reparented = Object.keys(before.nodes).filter((id) => after.nodes[id] && after.nodes[id]!.parent !== before.nodes[id]!.parent);
   const animated = reparented.map((id) => animatedMove(before, after, id)).find(Boolean);
   if (animated) return { problem: animated };
@@ -86,6 +89,20 @@ export function sceneProblem(base: Baseline, after: AnimaDocument): { problem?: 
   const render = pixelDiff(base.render, rasterize(after), PIXEL_THRESHOLD);
   if (render.differing > PIXEL_BUDGET) return { problem: `render changed: ${render.differing} px differ by more than ${PIXEL_THRESHOLD}`, render };
   return { render };
+}
+
+// The renderer clips a group to its first child only while that child is a shape and has siblings, so the rest
+// pose can look the same after the mask is grouped or displaced while later motion escapes the clip.
+function clipMaskProblem(before: AnimaDocument, after: AnimaDocument): string | undefined {
+  for (const g of Object.values(before.nodes)) {
+    if (g.type !== "group" || !g.clip || !g.children.length) continue;
+    const now = after.nodes[g.id];
+    const mask = g.children[0]!;
+    const kept =
+      now?.type === "group" && now.clip && now.children[0] === mask && after.nodes[mask]?.type === before.nodes[mask]!.type && now.children.length > 1 === g.children.length > 1;
+    if (!kept) return `clip group ${g.id} "${g.name}" would lose its mask ${mask}: its first child must stay in place`;
+  }
+  return undefined;
 }
 
 function stringsIn(value: unknown, out = new Set<string>()): Set<string> {
