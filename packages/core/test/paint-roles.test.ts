@@ -40,6 +40,7 @@ describe("checkPaintRoles", () => {
     ["a key time written in milliseconds", "strokes", (ed) => keyed(ed, rect(ed, null), "stroke.paint.color", [[0, "#202020"], [20000, "#ff0000"]], 1), ["offPalette"], { note: "framesCapped" }],
     ["a picked accent and its darker variant", "strokes-accent", (ed) => [rect(ed, "#3a6ea5"), rect(ed, inkPalette("#3a6ea5").accent[1])], [], { accent: "#3a6ea5" }],
     ["the default accent under a picked accent", "strokes-accent", (ed) => rect(ed, "#c44b35"), ["offPalette"], { accent: "#3a6ea5" }],
+    ["the default fill colour picked as the accent", "strokes-accent", (ed) => rect(ed, "#ff3b2e"), [], { accent: "#ff3b2e" }],
   ])("%s", (_, mode, build, kinds, opts = {}) => {
     const ed = createEditor(createDocument({ width: 200, height: 200, background: "#ffffff", fps: 24 }));
     build(ed);

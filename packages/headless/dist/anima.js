@@ -31892,11 +31892,21 @@ function fillClasses(mode) {
 var paintIssueKey = (i) => `${i.kind}|${i.nodeId ?? ""}|${i.role}|${i.paint}`;
 var DEFAULT_FILL = "#ff3b2e";
 var MAX_GRID_FRAMES = 600;
+var GEOMETRY = /* @__PURE__ */ new Set(["width", "height", "cornerRadius", "radius", "innerRadius", "sides", "points", "trimStart", "trimEnd", "trimOffset", "fontSize"]);
+var paintTrack = (prop2) => !prop2.startsWith("transform.") && !GEOMETRY.has(prop2);
+function paintView(doc) {
+  const nodes = Object.fromEntries(
+    Object.entries(doc.nodes).map(([id, n]) => [id, n.type === "path" ? { ...n, points: [], subpaths: n.subpaths.map((c) => ({ points: [], closed: c.closed })) } : n])
+  );
+  return { ...doc, nodes, animations: doc.animations.map((a) => ({ ...a, tracks: a.tracks.filter((t) => paintTrack(t.prop)) })) };
+}
 function paintSampleTimes(doc) {
   if (!doc.animations.length) return { times: [{ anim: null, t: 0 }], capped: [] };
   const capped = [];
   const times = doc.animations.flatMap((a) => {
-    const keys = [.../* @__PURE__ */ new Set([0, ...a.tracks.flatMap((t) => t.keys.map((k) => k.time))])].sort((x, y) => x - y);
+    const tracks = a.tracks.filter((t) => paintTrack(t.prop));
+    if (!tracks.length) return [{ anim: a.id, t: 0 }];
+    const keys = [.../* @__PURE__ */ new Set([0, ...tracks.flatMap((t) => t.keys.map((k) => k.time))])].sort((x, y) => x - y);
     const count = doc.fps > 0 ? Math.floor(a.duration * doc.fps) + 1 : 0;
     if (count > MAX_GRID_FRAMES) capped.push(`${a.id}: ${count} frames strided to ${MAX_GRID_FRAMES}`);
     const grid = count > MAX_GRID_FRAMES ? Array.from({ length: MAX_GRID_FRAMES }, (_, i) => i * a.duration / (MAX_GRID_FRAMES - 1)) : Array.from({ length: count }, (_, i) => i / doc.fps);
@@ -31928,9 +31938,9 @@ var paintColors = (p) => p.type === "none" ? [] : p.type === "solid" ? [p.color]
 var alphaOf = (c) => isColor(c) ? parseColor(c).a : 1;
 var paintShows = (p) => paintColors(p).some((c) => alphaOf(c) > 0);
 function colorIssue(role, color, cls, mode) {
+  if ((role === "fill" ? fillClasses(mode) : ["ink"]).includes(cls)) return null;
   if (role === "fill" && isColor(color) && opaqueHex(color) === DEFAULT_FILL) return "defaultFill";
   if (role === "fill" && cls === "paper") return "paperFill";
-  if ((role === "fill" ? fillClasses(mode) : ["ink"]).includes(cls)) return null;
   return ["ink", ...fillClasses(mode)].includes(cls) ? "wrongRole" : "offPalette";
 }
 function scanFrame(doc, mode, classify, at, out) {
@@ -31958,12 +31968,16 @@ function scanFrame(doc, mode, classify, at, out) {
 function checkPaintRoles(doc, mode, opts = {}) {
   const classify = opts.classify ?? swatchClassifier(inkPalette(opts.accent));
   const tone = docStyle(doc).tone;
-  const { times, capped } = paintSampleTimes(doc);
+  const sampled = paintSampleTimes(doc);
+  const known = (s) => s.anim === null ? !doc.animations.length : doc.animations.some((a) => a.id === s.anim);
+  const given = opts.times?.filter(known) ?? [];
+  const times = given.length ? given : sampled.times;
+  const view = paintView(doc);
   const issues = /* @__PURE__ */ new Map();
   const uses = /* @__PURE__ */ new Map();
   const openFills = /* @__PURE__ */ new Set();
   for (const { anim, t } of times) {
-    const frame = evaluateFrame(doc, t, anim);
+    const frame = evaluateFrame(view, t, anim);
     const label = anim ? `${anim}@${+t.toFixed(3)}` : "t=0";
     const scans = [{ doc: frame, at: label }, ...tone !== "color" ? [{ doc: toned(frame), at: `${label}, rendered in tone ${tone}` }] : []];
     scans.forEach((s, i) => {
@@ -31975,7 +31989,7 @@ function checkPaintRoles(doc, mode, opts = {}) {
       out.openFills.forEach((id) => openFills.add(id));
     });
   }
-  const notes = [...[...openFills].map((id) => `fill on open path ${id} (not drawn)`), ...capped.map((c) => `framesCapped ${c}`)];
+  const notes = [...[...openFills].map((id) => `fill on open path ${id} (not drawn)`), ...sampled.capped.map((c) => `framesCapped ${c}`)];
   return { issues: [...issues.values()], uses: [...uses.values()], notes, frames: times.length };
 }
 

@@ -105,15 +105,35 @@ const DEFAULT_FILL = "#ff3b2e";
 // Key times are model output (a reply in ms makes a 2000 s clip): the frame grid is strided down to this many.
 export const MAX_GRID_FRAMES = 600;
 
+export interface SampleTime {
+  anim: string | null;
+  t: number;
+}
+
+const GEOMETRY = new Set(["width", "height", "cornerRadius", "radius", "innerRadius", "sides", "points", "trimStart", "trimEnd", "trimOffset", "fontSize"]);
+const paintTrack = (prop: string) => !prop.startsWith("transform.") && !GEOMETRY.has(prop);
+
+// Per-frame evaluation clones the document: dropping path points and the tracks that cannot change a paint keeps
+// that cheap without changing any paint, visibility or effect.
+function paintView(doc: AnimaDocument): AnimaDocument {
+  const nodes = Object.fromEntries(
+    Object.entries(doc.nodes).map(([id, n]) => [id, n.type === "path" ? { ...n, points: [], subpaths: n.subpaths.map((c) => ({ points: [], closed: c.closed })) } : n]),
+  );
+  return { ...doc, nodes, animations: doc.animations.map((a) => ({ ...a, tracks: a.tracks.filter((t) => paintTrack(t.prop)) })) };
+}
+
 /**
- * Each animation's frames at doc.fps up to its end (strided when over MAX_GRID_FRAMES), plus its key times and the
- * midpoints between them, which a smooth player can show between frames.
+ * For each animation with a paint-affecting track: its frames at doc.fps up to its end (strided when over
+ * MAX_GRID_FRAMES), plus its key times and the midpoints between them, which a smooth player can show between
+ * frames. Any other animation draws its paints as at t = 0.
  */
-export function paintSampleTimes(doc: AnimaDocument): { times: { anim: string | null; t: number }[]; capped: string[] } {
+export function paintSampleTimes(doc: AnimaDocument): { times: SampleTime[]; capped: string[] } {
   if (!doc.animations.length) return { times: [{ anim: null, t: 0 }], capped: [] };
   const capped: string[] = [];
   const times = doc.animations.flatMap((a) => {
-    const keys = [...new Set([0, ...a.tracks.flatMap((t) => t.keys.map((k) => k.time))])].sort((x, y) => x - y);
+    const tracks = a.tracks.filter((t) => paintTrack(t.prop));
+    if (!tracks.length) return [{ anim: a.id, t: 0 }];
+    const keys = [...new Set([0, ...tracks.flatMap((t) => t.keys.map((k) => k.time))])].sort((x, y) => x - y);
     const count = doc.fps > 0 ? Math.floor(a.duration * doc.fps) + 1 : 0;
     if (count > MAX_GRID_FRAMES) capped.push(`${a.id}: ${count} frames strided to ${MAX_GRID_FRAMES}`);
     const grid = count > MAX_GRID_FRAMES ? Array.from({ length: MAX_GRID_FRAMES }, (_, i) => (i * a.duration) / (MAX_GRID_FRAMES - 1)) : Array.from({ length: count }, (_, i) => i / doc.fps);
@@ -152,9 +172,9 @@ const alphaOf = (c: string) => (isColor(c) ? parseColor(c).a : 1);
 export const paintShows = (p: Paint) => paintColors(p).some((c) => alphaOf(c) > 0);
 
 function colorIssue(role: PaintUse["role"], color: Color, cls: PaintClass, mode: InkMode): PaintIssueKind | null {
+  if ((role === "fill" ? fillClasses(mode) : ["ink"]).includes(cls)) return null;
   if (role === "fill" && isColor(color) && opaqueHex(color) === DEFAULT_FILL) return "defaultFill";
   if (role === "fill" && cls === "paper") return "paperFill";
-  if ((role === "fill" ? fillClasses(mode) : ["ink"]).includes(cls)) return null;
   return ["ink", ...fillClasses(mode)].includes(cls) ? "wrongRole" : "offPalette";
 }
 
@@ -182,19 +202,22 @@ function scanFrame(doc: AnimaDocument, mode: InkMode, classify: Classifier, at: 
 }
 
 /**
- * Checks what is drawn against the mode's paint roles: strokes and text are ink, fills are the mode's fill swatches
- * or none, the artboard is paper. Every frame of paintSampleTimes is scanned as authored and, when doc.style sets a
- * tone, as the tone renders it. `classify` defaults to the exact swatches of inkPalette(accent).
+ * Each frame is scanned as authored and, when doc.style sets a tone, as the tone renders it. `times` (default
+ * paintSampleTimes) may name animations the document lacks; those are skipped.
  */
-export function checkPaintRoles(doc: AnimaDocument, mode: InkMode, opts: { accent?: Color; classify?: Classifier } = {}): PaintCheck {
+export function checkPaintRoles(doc: AnimaDocument, mode: InkMode, opts: { accent?: Color; classify?: Classifier; times?: SampleTime[] } = {}): PaintCheck {
   const classify = opts.classify ?? swatchClassifier(inkPalette(opts.accent));
   const tone = docStyle(doc).tone;
-  const { times, capped } = paintSampleTimes(doc);
+  const sampled = paintSampleTimes(doc);
+  const known = (s: SampleTime) => (s.anim === null ? !doc.animations.length : doc.animations.some((a) => a.id === s.anim));
+  const given = opts.times?.filter(known) ?? [];
+  const times = given.length ? given : sampled.times;
+  const view = paintView(doc);
   const issues = new Map<string, PaintIssue>();
   const uses = new Map<string, PaintUse>();
   const openFills = new Set<string>();
   for (const { anim, t } of times) {
-    const frame = evaluateFrame(doc, t, anim);
+    const frame = evaluateFrame(view, t, anim);
     const label = anim ? `${anim}@${+t.toFixed(3)}` : "t=0";
     const scans = [{ doc: frame, at: label }, ...(tone !== "color" ? [{ doc: toned(frame), at: `${label}, rendered in tone ${tone}` }] : [])];
     scans.forEach((s, i) => {
@@ -206,6 +229,6 @@ export function checkPaintRoles(doc: AnimaDocument, mode: InkMode, opts: { accen
       out.openFills.forEach((id) => openFills.add(id));
     });
   }
-  const notes = [...[...openFills].map((id) => `fill on open path ${id} (not drawn)`), ...capped.map((c) => `framesCapped ${c}`)];
+  const notes = [...[...openFills].map((id) => `fill on open path ${id} (not drawn)`), ...sampled.capped.map((c) => `framesCapped ${c}`)];
   return { issues: [...issues.values()], uses: [...uses.values()], notes, frames: times.length };
 }
