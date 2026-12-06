@@ -1,11 +1,11 @@
 // <anima-player>: plays .anima documents on any web page, with state machines and pointer interaction.
 // Imports only the rendering half of core (no zod, no commands), so the bundle stays small.
-import { evaluateFrame } from "../../core/src/animation.js";
+import { evaluateFrame, localTime } from "../../core/src/animation.js";
 import { migrateDocument } from "../../core/src/doc.js";
 import { apply, forEachSegment, invert, nodeContours, setTextMeasurer, worldMatrix } from "../../core/src/geometry.js";
 import { loadImages, renderDocument, type Ctx2D } from "../../core/src/render.js";
 import { StateMachineRuntime } from "../../core/src/statemachine.js";
-import type { AnimaDocument, AnimaNode } from "../../core/src/types.js";
+import type { AnimaDocument, AnimaNode, Animation } from "../../core/src/types.js";
 
 export const PLAYER_VERSION = "0.2.0";
 
@@ -61,6 +61,14 @@ function inside(doc: AnimaDocument, n: AnimaNode, x: number, y: number): boolean
   if (contours.some((c) => c.closed) && hitCtx!.isPointInPath(p, l.x, l.y)) return true;
   hitCtx!.lineWidth = Math.max(8, (n.stroke?.width ?? 0) + 6);
   return hitCtx!.isPointInStroke(p, l.x, l.y);
+}
+
+/** Player time for clip time `t`; a pingpong clip keeps the direction it plays at `now`. */
+function seekTime(clip: Animation, t: number, now: number): number {
+  const local = localTime(clip, t);
+  const d = clip.duration;
+  const backwards = clip.loop === "pingpong" && ((now % (2 * d)) + 2 * d) % (2 * d) > d;
+  return backwards ? 2 * d - local : local;
 }
 
 export class AnimaPlayer extends HTMLElement {
@@ -142,6 +150,45 @@ export class AnimaPlayer extends HTMLElement {
     return this.machine?.current.state.name ?? null;
   }
 
+  get paused(): boolean {
+    return this.hasAttribute("paused");
+  }
+
+  play() {
+    const clip = this.clip();
+    if (!this.machine && clip?.loop === "none" && this.time >= clip.duration) this.time = 0;
+    this.removeAttribute("paused");
+  }
+
+  pause() {
+    this.setAttribute("paused", "");
+  }
+
+  /** Seconds; NaN without a clip. Under a state machine, the current state's clip. */
+  get duration(): number {
+    return this.clip()?.duration ?? NaN;
+  }
+
+  get currentTime(): number {
+    const clip = this.clip();
+    return clip ? localTime(clip, this.machine ? this.machine.current.time : this.time) : 0;
+  }
+
+  set currentTime(t: number) {
+    if (!Number.isFinite(t)) throw new TypeError(`anima-player: currentTime must be a finite number, got ${t}`);
+    if (this.machine) throw new DOMException('anima-player: a state machine drives the time; set state-machine="none" to seek', "InvalidStateError");
+    const clip = this.clip();
+    this.time = clip ? seekTime(clip, t, this.time) : t;
+    this.dirty = true;
+  }
+
+  private clip(): Animation | null {
+    const doc = this.doc;
+    if (!doc) return null;
+    const id = this.machine ? this.machine.current.state.animation : this.getAttribute("animation") || doc.activeAnimation;
+    return doc.animations.find((a) => a.id === id || a.name === id) ?? null;
+  }
+
   private layout() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = this.clientWidth, h = this.clientHeight || (this.clientWidth * this.doc!.height) / this.doc!.width;
@@ -167,9 +214,8 @@ export class AnimaPlayer extends HTMLElement {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     if (!this.doc || !this.visible) return;
-    const paused = this.hasAttribute("paused");
     let moving = false;
-    if (!paused) {
+    if (!this.paused) {
       if (this.machine) moving = this.machine.advance(dt);
       else if (this.doc.animations.length) {
         this.time += dt;
