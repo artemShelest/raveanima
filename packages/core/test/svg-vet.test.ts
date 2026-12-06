@@ -68,6 +68,8 @@ describe("vetSvg", () => {
     ["repeated classes in a compound selector", svg(`<style>${".a".repeat(33)}{fill:red}</style><rect class="a" width="1" height="1"/>`), {}, "css: a compound selector has more than 32"],
     ["long digit run", svg(`<linearGradient id="g"><stop offset="${"0".repeat(40_000)}x"/></linearGradient><rect width="1" height="1" fill="url(#g)"/>`), {}, "number: a run of more than 64 digits"],
     ["long attribute", svg(`<g color="rgb(${" ".repeat(4096)}255,0,0)" fill="currentColor"><rect width="1" height="1"/></g>`), {}, "size: <g> (element 2) color is longer than 4096 characters"],
+    ["long CSS declaration value", svg(`<style>rect{fill:${"x".repeat(4097)}}</style><rect width="1" height="1"/>`), {}, "size: a CSS declaration value is longer than 4096 characters"],
+    ["long style declaration value", svg(`<rect style="fill:${"x".repeat(4097)}" width="1" height="1"/>`), {}, "size: <rect> (element 2) style has a declaration value longer than 4096 characters"],
     ["import work", svg(`<style>${"rect{fill:red;stroke:blue}".repeat(20)}</style>${'<rect width="1" height="1"/>'.repeat(50)}`), { maxImportWork: 1000 }, "work: SVG import exceeded 1000"],
     ["too many transform operations", svg(`<rect transform="${"translate(0) ".repeat(65)}" width="1" height="1"/>`), {}, "transform: <rect> (element 2) transform has more than 64 operations"],
     ["CSS nesting hidden by comment braces", svg(`<style>/*${"}".repeat(3000)}*/${"@media a{".repeat(3000)}</style>`), {}, "css: <style> (element 2): CSS blocks nested"],

@@ -299,6 +299,12 @@ describe("svg import: styling", () => {
   it.each([
     ["a malformed stop offset", `<linearGradient id="g"><stop offset="${pad}" stop-color="red"/></linearGradient><rect width="1" height="1" fill="url(#g)"/>`, 1],
     ["a malformed rect width", `<rect width="${pad}" height="1"/>`, 0],
+    [
+      "a long stop colour shared by many gradient aliases",
+      `<style>stop{stop-color:${"x".repeat(100_000)}}</style><linearGradient id="base">${'<stop offset="0"/>'.repeat(64)}</linearGradient>` +
+        Array.from({ length: 2_000 }, (_, i) => `<linearGradient id="g${i}" href="#base"/><rect width="1" height="1" fill="url(#g${i})"/>`).join(""),
+      2_000,
+    ],
     ["a long colour inherited by many shapes", `<g color="rgb(${" ".repeat(500_000)}255,0,0)" fill="currentColor">${'<rect width="1" height="1"/>'.repeat(10_000)}</g>`, 10_000],
   ])("parses %s in linear time", (_, body, count) => {
     expect(paths(parseSvg(svg(body)).nodes)).toHaveLength(count);

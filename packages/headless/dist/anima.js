@@ -8459,17 +8459,17 @@ function exportSvg(doc, time3 = 0, animation) {
     const attrs = `transform="matrix(${m})" opacity="${n.opacity}" data-name="${esc(n.name)}"${filterFor(n)}`;
     if (n.type === "group") {
       let kids = n.children;
-      let clip = "";
+      let clip2 = "";
       if (n.clip && kids.length > 1) {
         const mask = d.nodes[kids[0]];
         if (mask && mask.type !== "group") {
           const mm = localMatrix(mask.transform).map((v) => +v.toFixed(5)).join(" ");
           defs.push(`<clipPath id="${n.id}-clip"><path transform="matrix(${mm})" d="${nodeContours(mask).map((c) => contourToSvgPath(c.points, c.closed)).join("")}"/></clipPath>`);
-          clip = ` clip-path="url(#${n.id}-clip)"`;
+          clip2 = ` clip-path="url(#${n.id}-clip)"`;
         }
         kids = kids.slice(1);
       }
-      return `<g ${attrs}><g${clip}>${kids.map(emit).join("")}</g></g>`;
+      return `<g ${attrs}><g${clip2}>${kids.map(emit).join("")}</g></g>`;
     }
     if (n.type === "image") {
       const img = `<image ${attrs} x="${-n.width / 2}" y="${-n.height / 2}" width="${n.width}" height="${n.height}" href="${esc(n.src)}" preserveAspectRatio="none"/>`;
@@ -29490,6 +29490,8 @@ function decodeEntities(s, ents) {
     return ents[e] ?? all;
   });
 }
+var clip = (s) => s.length > 60 ? `${s.slice(0, 60)}...` : s;
+var isCurrentColor = (s) => s.length === 12 && s.toLowerCase() === "currentcolor";
 function parseXml(src, warn) {
   const doc = { tag: "#document", attrs: {}, children: [], text: "", parent: null };
   const ents = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -29553,9 +29555,9 @@ function parseXml(src, warn) {
       if (open2.get(name)) {
         let k = stack.length - 1;
         while (stack[k].tag !== name) k--;
-        if (k !== stack.length - 1) warn(`Mismatched closing tag </${name}>`);
+        if (k !== stack.length - 1) warn(`Mismatched closing tag </${clip(name)}>`);
         for (const el2 of stack.splice(k)) open2.set(el2.tag, open2.get(el2.tag) - 1);
-      } else warn(`Unexpected closing tag </${name}>`);
+      } else warn(`Unexpected closing tag </${clip(name)}>`);
       continue;
     }
     NAME_RE.lastIndex = lt + 1;
@@ -29611,7 +29613,7 @@ function parseXml(src, warn) {
       }
       el.attrs[an[0]] = decodeEntities(value, ents);
     }
-    if (!ended) warn(`Unterminated tag <${el.tag}>`);
+    if (!ended) warn(`Unterminated tag <${clip(el.tag)}>`);
     i = j;
     top().children.push(el);
     if (!selfClose) {
@@ -29619,7 +29621,7 @@ function parseXml(src, warn) {
       open2.set(el.tag, (open2.get(el.tag) ?? 0) + 1);
     }
   }
-  if (stack.length > 1) warn(`Unclosed element <${top().tag}>`);
+  if (stack.length > 1) warn(`Unclosed element <${clip(top().tag)}>`);
   return doc;
 }
 function localName(tag) {
@@ -29698,7 +29700,7 @@ function parseTransform(s, warn) {
         break;
     }
     if (x) m = mul(m, x);
-    else warn(`Invalid transform "${t[0]}" ignored`);
+    else warn(`Invalid transform "${clip(t[0])}" ignored`);
   }
   return m;
 }
@@ -29706,7 +29708,7 @@ function parseViewBox(s, warn) {
   if (s == null) return null;
   const v = parseNumbers(s);
   if (v.length !== 4 || !(v[2] > 0) || !(v[3] > 0)) {
-    warn(`Invalid viewBox "${s}" ignored`);
+    warn(`Invalid viewBox "${clip(s)}" ignored`);
     return null;
   }
   return [v[0], v[1], v[2], v[3]];
@@ -29845,7 +29847,7 @@ function parseCss(css, rules, warn, depth = 1) {
     for (const s of prelude.split(",")) {
       const sel = parseSelector(s);
       if (sel) rules.push({ ...sel, order: rules.length, decls });
-      else if (s.trim()) warn(`Unsupported CSS selector "${s.trim()}" ignored`);
+      else if (s.trim()) warn(`Unsupported CSS selector "${clip(s.trim())}" ignored`);
     }
   }
 }
@@ -30331,13 +30333,13 @@ function computeStyle(st, parent, d) {
     return v2 === void 0 || v2 === "" || v2 === "inherit" ? void 0 : v2;
   };
   let v;
-  if ((v = get("color")) && v.toLowerCase() !== "currentcolor") s.color = v;
+  if ((v = get("color")) && !isCurrentColor(v)) s.color = v;
   if (v = get("fill")) s.fill = v;
   if (v = get("stroke")) s.stroke = v;
   if (v = get("stroke-width")) {
     const w = lengthIn(st, v, diag(st));
     if (w !== null && w >= 0) s.strokeWidth = w;
-    else st.warn(`Invalid stroke-width "${v}" ignored`);
+    else st.warn(`Invalid stroke-width "${clip(v)}" ignored`);
   }
   if (v = get("stroke-linejoin")) s.join = v === "round" ? "round" : v === "bevel" ? "bevel" : "miter";
   if (v = get("stroke-linecap")) s.cap = v === "round" ? "round" : v === "square" ? "square" : "butt";
@@ -30348,6 +30350,8 @@ function computeStyle(st, parent, d) {
   return s;
 }
 function parseStops(st, el) {
+  const known = st.stops.get(el);
+  if (known) return known;
   const out = [];
   let last = 0;
   for (const s of el.children) {
@@ -30357,14 +30361,15 @@ function parseStops(st, el) {
     last = off;
     let cs = d["stop-color"];
     if (!cs || cs === "inherit") cs = "black";
-    if (cs.toLowerCase() === "currentcolor") cs = d.color ?? "black";
+    if (isCurrentColor(cs)) cs = d.color ?? "black";
     let c = colorIn(st, cs);
     if (!c) {
-      st.warn(`Invalid stop-color "${cs}"; using black`);
+      st.warn(`Invalid stop-color "${clip(cs)}"; using black`);
       c = [0, 0, 0, 1];
     }
     out.push({ offset: off, rgba: c, alpha: opacityIn(st, d["stop-opacity"], 1) });
   }
+  st.stops.set(el, out);
   return out;
 }
 function gradientDef(st, el) {
@@ -30373,7 +30378,10 @@ function gradientDef(st, el) {
   const chain = [];
   for (let g = el; g && !chain.includes(g) && chain.length < 16; ) {
     chain.push(g);
-    const h = (g.attrs.href ?? g.attrs["xlink:href"] ?? "").trim();
+    spend(st, g.children.length);
+    const raw = g.attrs.href ?? g.attrs["xlink:href"] ?? "";
+    spendText(st, raw);
+    const h = raw.trim();
     const next = h.startsWith("#") ? st.ids.get(h.slice(1)) : void 0;
     g = next && /Gradient$/.test(localName(next.tag)) ? next : void 0;
   }
@@ -30383,7 +30391,9 @@ function gradientDef(st, el) {
     return void 0;
   };
   const stopsEl = chain.find((g) => g.children.some((c) => localName(c.tag) === "stop"));
-  const userSpace = attr("gradientUnits")?.trim() === "userSpaceOnUse";
+  const units = attr("gradientUnits") ?? "";
+  spendText(st, units);
+  const userSpace = units.trim() === "userSpaceOnUse";
   const gt = attr("gradientTransform");
   const coord = (k, def2, ref) => {
     const r = userSpace ? ref : 1;
@@ -30427,12 +30437,12 @@ function gradientPaint(st, el, opacity, bbox, m) {
 function paintSpec(raw) {
   const s = raw.trim();
   if (s === "none" || s === "") return { t: "none" };
-  const shown = s.slice(0, 60);
+  const shown = clip(s);
   if (/^url\(/i.test(s)) {
     const url2 = /^url\(\s*(?:['"]\s*)?#([^'")\s]+)\s*(?:['"]\s*)?\)([\s\S]*)$/i.exec(s);
     return url2 ? { t: "url", id: url2[1], fallback: url2[2].trim(), shown } : { t: "external", shown };
   }
-  return s.toLowerCase() === "currentcolor" ? { t: "current", shown } : { t: "color", rgba: parseColor2(s), shown };
+  return isCurrentColor(s) ? { t: "current", shown } : { t: "color", rgba: parseColor2(s), shown };
 }
 function resolvePaint(st, raw, opacity, color, bbox, m) {
   const p = memo2(st, st.values.paints, raw, paintSpec);
@@ -30451,8 +30461,8 @@ function resolvePaint(st, raw, opacity, color, bbox, m) {
       return black;
     }
     if (p.fallback) return resolvePaint(st, p.fallback, opacity, color, bbox, m);
-    const id = p.id.slice(0, 60);
-    st.warn(ref ? `Paint server <${tag}> "#${id}" is not supported; using black` : `Paint reference "#${id}" not found; using black`);
+    const id = clip(p.id);
+    st.warn(ref ? `Paint server <${clip(tag)}> "#${id}" is not supported; using black` : `Paint reference "#${id}" not found; using black`);
     return black;
   }
   const c = p.t === "current" ? colorIn(st, color) : p.rgba;
@@ -30576,6 +30586,8 @@ function walk(st, el, ctx, viaUse = false) {
       return group(walkChildren(st, el, { m, style }));
     case "svg": {
       m = mul(m, translate(lengthIn(st, el.attrs.x, st.vw) ?? 0, lengthIn(st, el.attrs.y, st.vh) ?? 0));
+      spendText(st, el.attrs.viewBox ?? "");
+      spendText(st, el.attrs.preserveAspectRatio ?? "");
       const vb = parseViewBox(el.attrs.viewBox, st.warn);
       const w = lengthIn(st, el.attrs.width, st.vw);
       const h = lengthIn(st, el.attrs.height, st.vh);
@@ -30598,14 +30610,16 @@ function walk(st, el, ctx, viaUse = false) {
       return group(walkChildren(st, el, { m, style }));
     }
     case "use": {
-      const href = (el.attrs.href ?? el.attrs["xlink:href"] ?? "").trim();
+      const raw = el.attrs.href ?? el.attrs["xlink:href"] ?? "";
+      spendText(st, raw);
+      const href = raw.trim();
       const ref = href.startsWith("#") ? st.ids.get(href.slice(1)) : void 0;
       if (!ref) {
-        st.warn(`<use> reference "${href}" not found`);
+        st.warn(`<use> reference "${clip(href)}" not found`);
         return null;
       }
       if (st.useStack.has(ref) || st.useStack.size > 32) {
-        st.warn(`Circular <use> reference "${href}" ignored`);
+        st.warn(`Circular <use> reference "${clip(href)}" ignored`);
         return null;
       }
       m = mul(m, translate(lengthIn(st, el.attrs.x, st.vw) ?? 0, lengthIn(st, el.attrs.y, st.vh) ?? 0));
@@ -30624,7 +30638,7 @@ function walk(st, el, ctx, viaUse = false) {
       if (style.hidden) return null;
       return pathNode(st, name, opacity, style, shapeContours(st, el, tag), m);
     default:
-      st.warn(`Unsupported element <${tag}> skipped`);
+      st.warn(`Unsupported element <${clip(tag)}> skipped`);
       return null;
   }
 }
@@ -30664,7 +30678,7 @@ function parseSvg(svg, opts = {}) {
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
   const { width, height, viewBox } = rootViewport(r, warn);
-  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map(), classes: /* @__PURE__ */ new Map(), values: valueCaches(), work: { used: 0, max: opts.maxWork ?? Infinity } };
+  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map(), stops: /* @__PURE__ */ new Map(), classes: /* @__PURE__ */ new Map(), values: valueCaches(), work: { used: 0, max: opts.maxWork ?? Infinity } };
   const d = declared(st, r);
   let nodes = [];
   if (d.display !== "none") {

@@ -1,4 +1,4 @@
-import { CSS_TOO_DEEP, elementContours, stripCssComments, SvgWorkLimitError, mulMatrix, parseCss, parseLength, parseSvg, parseTransform, parseXml, rootViewport, type CssRule, type Matrix, type SvgNode, type XmlEl } from "./svg-import.js";
+import { CSS_TOO_DEEP, elementContours, parseDecls, stripCssComments, SvgWorkLimitError, mulMatrix, parseCss, parseLength, parseSvg, parseTransform, parseXml, rootViewport, type CssRule, type Matrix, type SvgNode, type XmlEl } from "./svg-import.js";
 import type { Paint } from "./types.js";
 
 export interface SvgVetLimits {
@@ -15,7 +15,7 @@ export interface SvgVetLimits {
   maxTransformOps: number;
   maxSimpleSelectors: number;
   maxDigitRun: number;
-  /** Except `d`, `points` and `style`, which the importer charges by length. */
+  /** Per attribute value (except `d`, `points` and `style`, which the importer charges by length) and per CSS declaration value. */
   maxAttrLength: number;
   /** Steps `parseSvg` may spend (selector matching, style and paint resolution, contour points). */
   maxImportWork: number;
@@ -89,6 +89,8 @@ interface ElInfo {
   bytes: number;
 }
 
+const hasLongValue = (decls: Record<string, string>, lim: SvgVetLimits) => Object.values(decls).some((v) => v.length > lim.maxAttrLength);
+
 function hasDigitRun(s: string, max: number): boolean {
   for (let i = 0, run = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
@@ -154,6 +156,7 @@ function vetTree(src: string, lim: SvgVetLimits, stats: SvgVetStats, err: Err, e
     if (/gradient$/.test(tag) && el.children.filter((c) => lowerLocal(c.tag) === "stop").length > lim.maxGradientStops) err(`elements: ${at} has more than ${lim.maxGradientStops} stops`);
     for (const [name, value] of Object.entries(el.attrs)) {
       if (value.length > lim.maxAttrLength && !LONG_ATTRS.has(lowerLocal(name))) err(`size: ${at} ${name} is longer than ${lim.maxAttrLength} characters`);
+      if (lowerLocal(name) === "style" && hasLongValue(parseDecls(value), lim)) err(`size: ${at} style has a declaration value longer than ${lim.maxAttrLength} characters`);
       checkAttr(name, value, at, lim, err);
     }
     let m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
@@ -163,6 +166,7 @@ function vetTree(src: string, lim: SvgVetLimits, stats: SvgVetStats, err: Err, e
     for (let i = el.children.length - 1; i >= 0; i--) stack.push({ el: el.children[i], ns });
   }
 
+  if (cssRules.some((r) => hasLongValue(r.decls, lim))) err(`size: a CSS declaration value is longer than ${lim.maxAttrLength} characters`);
   const selectors = cssRules.reduce((n, r) => n + r.parts.length, 0);
   if (selectors > lim.maxCssSelectors) err(`css: ${selectors} compound selectors exceed ${lim.maxCssSelectors}`);
   const simple = (c: CssRule["parts"][number]) => (c.tag ? 1 : 0) + (c.id ? 1 : 0) + c.classes.length;

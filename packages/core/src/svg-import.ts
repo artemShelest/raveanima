@@ -58,6 +58,11 @@ function decodeEntities(s: string, ents: Record<string, string>): string {
   });
 }
 
+/** Untrusted values are cut before they reach a warning, whose text is hashed for dedupe on every call. */
+const clip = (s: string): string => (s.length > 60 ? `${s.slice(0, 60)}...` : s);
+
+const isCurrentColor = (s: string): boolean => s.length === 12 && s.toLowerCase() === "currentcolor";
+
 export function parseXml(src: string, warn: (m: string) => void): XmlEl {
   const doc: XmlEl = { tag: "#document", attrs: {}, children: [], text: "", parent: null };
   const ents: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -122,9 +127,9 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
       if (open.get(name)) {
         let k = stack.length - 1;
         while (stack[k].tag !== name) k--;
-        if (k !== stack.length - 1) warn(`Mismatched closing tag </${name}>`);
+        if (k !== stack.length - 1) warn(`Mismatched closing tag </${clip(name)}>`);
         for (const el of stack.splice(k)) open.set(el.tag, open.get(el.tag)! - 1);
-      } else warn(`Unexpected closing tag </${name}>`);
+      } else warn(`Unexpected closing tag </${clip(name)}>`);
       continue;
     }
     NAME_RE.lastIndex = lt + 1;
@@ -180,7 +185,7 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
       }
       el.attrs[an[0]] = decodeEntities(value, ents);
     }
-    if (!ended) warn(`Unterminated tag <${el.tag}>`);
+    if (!ended) warn(`Unterminated tag <${clip(el.tag)}>`);
     i = j;
     top().children.push(el);
     if (!selfClose) {
@@ -188,7 +193,7 @@ export function parseXml(src: string, warn: (m: string) => void): XmlEl {
       open.set(el.tag, (open.get(el.tag) ?? 0) + 1);
     }
   }
-  if (stack.length > 1) warn(`Unclosed element <${top().tag}>`);
+  if (stack.length > 1) warn(`Unclosed element <${clip(top().tag)}>`);
   return doc;
 }
 
@@ -291,7 +296,7 @@ export function parseTransform(s: string, warn: (m: string) => void): Matrix {
         break;
     }
     if (x) m = mul(m, x);
-    else warn(`Invalid transform "${t[0]}" ignored`);
+    else warn(`Invalid transform "${clip(t[0])}" ignored`);
   }
   return m;
 }
@@ -300,7 +305,7 @@ function parseViewBox(s: string | undefined, warn: (m: string) => void): [number
   if (s == null) return null;
   const v = parseNumbers(s);
   if (v.length !== 4 || !(v[2] > 0) || !(v[3] > 0)) {
-    warn(`Invalid viewBox "${s}" ignored`);
+    warn(`Invalid viewBox "${clip(s)}" ignored`);
     return null;
   }
   return [v[0], v[1], v[2], v[3]];
@@ -401,7 +406,7 @@ export interface CssRule {
   decls: Record<string, string>;
 }
 
-function parseDecls(s: string): Record<string, string> {
+export function parseDecls(s: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const part of s.split(";")) {
     const k = part.indexOf(":");
@@ -492,7 +497,7 @@ export function parseCss(css: string, rules: CssRule[], warn: (m: string) => voi
     for (const s of prelude.split(",")) {
       const sel = parseSelector(s);
       if (sel) rules.push({ ...sel, order: rules.length, decls });
-      else if (s.trim()) warn(`Unsupported CSS selector "${s.trim()}" ignored`);
+      else if (s.trim()) warn(`Unsupported CSS selector "${clip(s.trim())}" ignored`);
     }
   }
 }
@@ -989,6 +994,7 @@ interface State {
   useStack: Set<XmlEl>;
   declared: Map<XmlEl, Record<string, string>>;
   gradients: Map<XmlEl, GradientDef>;
+  stops: Map<XmlEl, GradientDef["stops"]>;
   classes: Map<XmlEl, Set<string>>;
   values: ValueCaches;
   work: { used: number; max: number };
@@ -1064,13 +1070,13 @@ function computeStyle(st: State, parent: Style, d: Record<string, string>): Styl
     return v === undefined || v === "" || v === "inherit" ? undefined : v;
   };
   let v: string | undefined;
-  if ((v = get("color")) && v.toLowerCase() !== "currentcolor") s.color = v;
+  if ((v = get("color")) && !isCurrentColor(v)) s.color = v;
   if ((v = get("fill"))) s.fill = v;
   if ((v = get("stroke"))) s.stroke = v;
   if ((v = get("stroke-width"))) {
     const w = lengthIn(st, v, diag(st));
     if (w !== null && w >= 0) s.strokeWidth = w;
-    else st.warn(`Invalid stroke-width "${v}" ignored`);
+    else st.warn(`Invalid stroke-width "${clip(v)}" ignored`);
   }
   if ((v = get("stroke-linejoin"))) s.join = v === "round" ? "round" : v === "bevel" ? "bevel" : "miter";
   if ((v = get("stroke-linecap"))) s.cap = v === "round" ? "round" : v === "square" ? "square" : "butt";
@@ -1089,7 +1095,10 @@ interface GradientDef {
   coords: number[];
 }
 
+/** Cached by the element that holds the stops, which any number of gradients may inherit through href. */
 function parseStops(st: State, el: XmlEl): GradientDef["stops"] {
+  const known = st.stops.get(el);
+  if (known) return known;
   const out: GradientDef["stops"] = [];
   let last = 0;
   for (const s of el.children) {
@@ -1099,14 +1108,15 @@ function parseStops(st: State, el: XmlEl): GradientDef["stops"] {
     last = off;
     let cs = d["stop-color"];
     if (!cs || cs === "inherit") cs = "black";
-    if (cs.toLowerCase() === "currentcolor") cs = d.color ?? "black";
+    if (isCurrentColor(cs)) cs = d.color ?? "black";
     let c = colorIn(st, cs);
     if (!c) {
-      st.warn(`Invalid stop-color "${cs}"; using black`);
+      st.warn(`Invalid stop-color "${clip(cs)}"; using black`);
       c = [0, 0, 0, 1];
     }
     out.push({ offset: off, rgba: c, alpha: opacityIn(st, d["stop-opacity"], 1) });
   }
+  st.stops.set(el, out);
   return out;
 }
 
@@ -1117,7 +1127,10 @@ function gradientDef(st: State, el: XmlEl): GradientDef {
   const chain: XmlEl[] = [];
   for (let g: XmlEl | undefined = el; g && !chain.includes(g) && chain.length < 16; ) {
     chain.push(g);
-    const h = (g.attrs.href ?? g.attrs["xlink:href"] ?? "").trim();
+    spend(st, g.children.length);
+    const raw: string = g.attrs.href ?? g.attrs["xlink:href"] ?? "";
+    spendText(st, raw);
+    const h: string = raw.trim();
     const next: XmlEl | undefined = h.startsWith("#") ? st.ids.get(h.slice(1)) : undefined;
     g = next && /Gradient$/.test(localName(next.tag)) ? next : undefined;
   }
@@ -1127,7 +1140,9 @@ function gradientDef(st: State, el: XmlEl): GradientDef {
     return undefined;
   };
   const stopsEl = chain.find((g) => g.children.some((c) => localName(c.tag) === "stop"));
-  const userSpace = attr("gradientUnits")?.trim() === "userSpaceOnUse";
+  const units = attr("gradientUnits") ?? "";
+  spendText(st, units);
+  const userSpace = units.trim() === "userSpaceOnUse";
   const gt = attr("gradientTransform");
   const coord = (k: string, def: string, ref: number): number => {
     const r = userSpace ? ref : 1;
@@ -1180,12 +1195,12 @@ type PaintSpec =
 function paintSpec(raw: string): PaintSpec {
   const s = raw.trim();
   if (s === "none" || s === "") return { t: "none" };
-  const shown = s.slice(0, 60);
+  const shown = clip(s);
   if (/^url\(/i.test(s)) {
     const url = /^url\(\s*(?:['"]\s*)?#([^'")\s]+)\s*(?:['"]\s*)?\)([\s\S]*)$/i.exec(s);
     return url ? { t: "url", id: url[1], fallback: url[2].trim(), shown } : { t: "external", shown };
   }
-  return s.toLowerCase() === "currentcolor" ? { t: "current", shown } : { t: "color", rgba: parseColor(s), shown };
+  return isCurrentColor(s) ? { t: "current", shown } : { t: "color", rgba: parseColor(s), shown };
 }
 
 function resolvePaint(st: State, raw: string, opacity: number, color: string, bbox: () => Box | null, m: Matrix): Paint {
@@ -1205,8 +1220,8 @@ function resolvePaint(st: State, raw: string, opacity: number, color: string, bb
       return black;
     }
     if (p.fallback) return resolvePaint(st, p.fallback, opacity, color, bbox, m);
-    const id = p.id.slice(0, 60);
-    st.warn(ref ? `Paint server <${tag}> "#${id}" is not supported; using black` : `Paint reference "#${id}" not found; using black`);
+    const id = clip(p.id);
+    st.warn(ref ? `Paint server <${clip(tag)}> "#${id}" is not supported; using black` : `Paint reference "#${id}" not found; using black`);
     return black;
   }
   const c = p.t === "current" ? colorIn(st, color) : p.rgba;
@@ -1277,7 +1292,7 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
 
 /** `tag` is passed separately so callers can match more loosely than the importer does. */
 export function elementContours(el: XmlEl, tag: string, vw: number, vh: number, warn: (m: string) => void): SvgContour[] {
-  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set(), declared: new Map(), gradients: new Map(), classes: new Map(), values: valueCaches(), work: { used: 0, max: Infinity } }, el, tag);
+  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set(), declared: new Map(), gradients: new Map(), stops: new Map(), classes: new Map(), values: valueCaches(), work: { used: 0, max: Infinity } }, el, tag);
 }
 
 function pathNode(st: State, name: string, opacity: number, style: Style, local: SvgContour[], m: Matrix): SvgNode | null {
@@ -1326,6 +1341,8 @@ function walk(st: State, el: XmlEl, ctx: Ctx, viaUse = false): SvgNode | null {
       return group(walkChildren(st, el, { m, style }));
     case "svg": {
       m = mul(m, translate(lengthIn(st, el.attrs.x, st.vw) ?? 0, lengthIn(st, el.attrs.y, st.vh) ?? 0));
+      spendText(st, el.attrs.viewBox ?? "");
+      spendText(st, el.attrs.preserveAspectRatio ?? "");
       const vb = parseViewBox(el.attrs.viewBox, st.warn);
       const w = lengthIn(st, el.attrs.width, st.vw);
       const h = lengthIn(st, el.attrs.height, st.vh);
@@ -1348,14 +1365,16 @@ function walk(st: State, el: XmlEl, ctx: Ctx, viaUse = false): SvgNode | null {
       return group(walkChildren(st, el, { m, style }));
     }
     case "use": {
-      const href = (el.attrs.href ?? el.attrs["xlink:href"] ?? "").trim();
+      const raw = el.attrs.href ?? el.attrs["xlink:href"] ?? "";
+      spendText(st, raw);
+      const href = raw.trim();
       const ref = href.startsWith("#") ? st.ids.get(href.slice(1)) : undefined;
       if (!ref) {
-        st.warn(`<use> reference "${href}" not found`);
+        st.warn(`<use> reference "${clip(href)}" not found`);
         return null;
       }
       if (st.useStack.has(ref) || st.useStack.size > 32) {
-        st.warn(`Circular <use> reference "${href}" ignored`);
+        st.warn(`Circular <use> reference "${clip(href)}" ignored`);
         return null;
       }
       m = mul(m, translate(lengthIn(st, el.attrs.x, st.vw) ?? 0, lengthIn(st, el.attrs.y, st.vh) ?? 0));
@@ -1374,7 +1393,7 @@ function walk(st: State, el: XmlEl, ctx: Ctx, viaUse = false): SvgNode | null {
       if (style.hidden) return null;
       return pathNode(st, name, opacity, style, shapeContours(st, el, tag), m);
     default:
-      st.warn(`Unsupported element <${tag}> skipped`);
+      st.warn(`Unsupported element <${clip(tag)}> skipped`);
       return null;
   }
 }
@@ -1421,7 +1440,7 @@ export function parseSvg(svg: string, opts: { maxWork?: number } = {}): SvgImpor
 
   const { width, height, viewBox } = rootViewport(r, warn);
 
-  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set(), declared: new Map(), gradients: new Map(), classes: new Map(), values: valueCaches(), work: { used: 0, max: opts.maxWork ?? Infinity } };
+  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set(), declared: new Map(), gradients: new Map(), stops: new Map(), classes: new Map(), values: valueCaches(), work: { used: 0, max: opts.maxWork ?? Infinity } };
   const d = declared(st, r);
   let nodes: SvgNode[] = [];
   if (d.display !== "none") {
