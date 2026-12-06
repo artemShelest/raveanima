@@ -29667,7 +29667,7 @@ function cosSin(deg) {
 }
 function parseTransform(s, warn) {
   let m = IDENTITY2;
-  const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+  const re = /(?<![a-zA-Z])([a-zA-Z]+)\s*\(([^)]*)\)/g;
   for (const t of s.matchAll(re)) {
     const a = parseNumbers(t[2]);
     let x = null;
@@ -29719,7 +29719,7 @@ function hexToRgba(h) {
   return [v(0), v(2), v(4), h.length === 8 ? v(6) / 255 : 1];
 }
 function parseColor2(input2) {
-  const s = input2.trim().toLowerCase().replace(/\s*icc-color\([^)]*\)/, "");
+  const s = input2.toLowerCase().replace(/icc-color\([^)]*\)/, "").trim();
   if (s === "transparent") return [0, 0, 0, 0];
   if (s[0] === "#") return hexToRgba(s.slice(1));
   const fn = /^(rgba?|hsla?)\(([^)]*)\)$/.exec(s);
@@ -29769,7 +29769,7 @@ function parseDecls(s) {
   return out;
 }
 function parseSelector(s) {
-  const toks = s.trim().replace(/\s*>\s*/g, " > ").split(/\s+/).filter(Boolean);
+  const toks = s.replace(/>/g, " > ").split(/\s+/).filter(Boolean);
   const parts = [];
   const combs = [];
   let spec = 0;
@@ -29837,17 +29837,23 @@ function parseCss(css, rules, warn, depth = 1) {
     }
   }
 }
-function matchCompound(c, el) {
+function matchCompound(st, c, el) {
+  spend(st, 1 + c.classes.length);
   if (c.tag && c.tag !== localName(el.tag)) return false;
   if (c.id && el.attrs.id !== c.id) return false;
   if (c.classes.length) {
-    const cls = (el.attrs.class ?? "").split(/\s+/);
-    if (!c.classes.every((x) => cls.includes(x))) return false;
+    let cls = st.classes.get(el);
+    if (!cls) {
+      spendText(st, el.attrs.class ?? "");
+      st.classes.set(el, cls = new Set((el.attrs.class ?? "").split(/\s+/)));
+    }
+    for (const x of c.classes) if (!cls.has(x)) return false;
   }
   return true;
 }
 function ruleMatches(st, r, el) {
-  if (r.parts.length === 1) return matchCompound(r.parts[0], el);
+  if (r.parts.length === 1) return matchCompound(st, r.parts[0], el);
+  spend(st, r.parts.length);
   const self = r.parts.map(() => /* @__PURE__ */ new Map());
   const up = r.parts.map(() => /* @__PURE__ */ new Map());
   const isEl = (p) => !!p && p.tag !== "#document";
@@ -29856,7 +29862,7 @@ function ruleMatches(st, r, el) {
     if (v === void 0) {
       spend(st, 1);
       const p = e.parent;
-      v = matchCompound(r.parts[i], e) && (i === 0 || isEl(p) && (r.combs[i - 1] === ">" ? at(i - 1, p) : within(i - 1, p)));
+      v = matchCompound(st, r.parts[i], e) && (i === 0 || isEl(p) && (r.combs[i - 1] === ">" ? at(i - 1, p) : within(i - 1, p)));
       self[i].set(e, v);
     }
     return v;
@@ -30267,6 +30273,7 @@ var SvgWorkLimitError = class extends Error {
 function spend(st, steps) {
   if ((st.work.used += steps) > st.work.max) throw new SvgWorkLimitError(`SVG import exceeded ${st.work.max} work steps`);
 }
+var spendText = (st, text2) => spend(st, 1 + (text2.length >> 4));
 var diag = (st) => Math.sqrt((st.vw * st.vw + st.vh * st.vh) / 2);
 var NONE2 = { type: "none" };
 function declared(st, el) {
@@ -30283,7 +30290,10 @@ function declared(st, el) {
     spend(st, Object.keys(r.decls).length);
     Object.assign(out, r.decls);
   }
-  if (el.attrs.style) Object.assign(out, parseDecls(el.attrs.style));
+  if (el.attrs.style) {
+    spendText(st, el.attrs.style);
+    Object.assign(out, parseDecls(el.attrs.style));
+  }
   st.declared.set(el, out);
   return out;
 }
@@ -30388,7 +30398,7 @@ function gradientPaint(st, el, opacity, bbox, m) {
   return { type: "radial", center: apply2(M, c[0], c[1]), radius: c[2] * Math.sqrt(Math.abs(det(M))), stops };
 }
 function resolvePaint(st, raw, opacity, color, bbox, m) {
-  spend(st, 1);
+  spendText(st, raw);
   const s = raw.trim();
   if (s === "none" || s === "") return NONE2;
   const black = { type: "solid", color: hex3([0, 0, 0, 1], opacity) };
@@ -30449,6 +30459,7 @@ function shapeContours(st, el, tag) {
   const L = (k, ref) => parseLength(a[k], ref) ?? 0;
   switch (tag) {
     case "path":
+      spendText(st, a.d ?? "");
       return parsePath(a.d ?? "", st.warn);
     case "rect": {
       const w = L("width", st.vw);
@@ -30475,6 +30486,7 @@ function shapeContours(st, el, tag) {
       return [{ points: [pt2(L("x1", st.vw), L("y1", st.vh)), pt2(L("x2", st.vw), L("y2", st.vh))], closed: false }];
     case "polyline":
     case "polygon": {
+      spendText(st, a.points ?? "");
       const v = parseNumbers(a.points ?? "");
       if (v.length % 2) st.warn(`<${tag}> has an odd number of coordinates; the last one was ignored`);
       const pts = [];
@@ -30514,8 +30526,10 @@ function walk(st, el, ctx, viaUse = false) {
   if (tag.includes(":")) return null;
   if (NOT_RENDERED.has(tag) && !(viaUse && tag === "symbol")) return null;
   const d = declared(st, el);
+  spendText(st, Object.values(d).join(""));
   if (d.display === "none") return null;
   const style = computeStyle(st, ctx.style, d);
+  spendText(st, el.attrs.transform ?? "");
   let m = el.attrs.transform ? mul(ctx.m, parseTransform(el.attrs.transform, st.warn)) : ctx.m;
   const opacity = parseOpacity(d.opacity, 1);
   const name = el.attrs.id || el.attrs["inkscape:label"] || tag;
@@ -30616,7 +30630,7 @@ function parseSvg(svg, opts = {}) {
   if (!r) throw new Error("Not an SVG document");
   rules.sort((a, b) => a.spec - b.spec || a.order - b.order);
   const { width, height, viewBox } = rootViewport(r, warn);
-  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map(), work: { used: 0, max: opts.maxWork ?? Infinity } };
+  const st = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: /* @__PURE__ */ new Set(), declared: /* @__PURE__ */ new Map(), gradients: /* @__PURE__ */ new Map(), classes: /* @__PURE__ */ new Map(), work: { used: 0, max: opts.maxWork ?? Infinity } };
   const d = declared(st, r);
   let nodes = [];
   if (d.display !== "none") {
@@ -31026,6 +31040,7 @@ var SVG_VET_LIMITS = {
   maxCssSelectors: 1e3,
   maxGradientStops: 64,
   maxTransformOps: 64,
+  maxSimpleSelectors: 32,
   maxImportWork: 2e6,
   maxExpandedBytes: 16 * 1024 * 1024
 };

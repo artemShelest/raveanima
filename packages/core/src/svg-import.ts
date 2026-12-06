@@ -255,7 +255,7 @@ function cosSin(deg: number): [number, number] {
 
 export function parseTransform(s: string, warn: (m: string) => void): Matrix {
   let m = IDENTITY;
-  const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+  const re = /(?<![a-zA-Z])([a-zA-Z]+)\s*\(([^)]*)\)/g;
   for (const t of s.matchAll(re)) {
     const a = parseNumbers(t[2]);
     let x: Matrix | null = null;
@@ -338,7 +338,7 @@ function hexToRgba(h: string): RGBA | null {
 }
 
 function parseColor(input: string): RGBA | null {
-  const s = input.trim().toLowerCase().replace(/\s*icc-color\([^)]*\)/, "");
+  const s = input.toLowerCase().replace(/icc-color\([^)]*\)/, "").trim();
   if (s === "transparent") return [0, 0, 0, 0];
   if (s[0] === "#") return hexToRgba(s.slice(1));
   const fn = /^(rgba?|hsla?)\(([^)]*)\)$/.exec(s);
@@ -407,7 +407,7 @@ function parseDecls(s: string): Record<string, string> {
 }
 
 function parseSelector(s: string): Omit<CssRule, "order" | "decls"> | null {
-  const toks = s.trim().replace(/\s*>\s*/g, " > ").split(/\s+/).filter(Boolean);
+  const toks = s.replace(/>/g, " > ").split(/\s+/).filter(Boolean);
   const parts: Compound[] = [];
   const combs: string[] = [];
   let spec = 0;
@@ -480,19 +480,25 @@ export function parseCss(css: string, rules: CssRule[], warn: (m: string) => voi
   }
 }
 
-function matchCompound(c: Compound, el: XmlEl): boolean {
+function matchCompound(st: State, c: Compound, el: XmlEl): boolean {
+  spend(st, 1 + c.classes.length);
   if (c.tag && c.tag !== localName(el.tag)) return false;
   if (c.id && el.attrs.id !== c.id) return false;
   if (c.classes.length) {
-    const cls = (el.attrs.class ?? "").split(/\s+/);
-    if (!c.classes.every((x) => cls.includes(x))) return false;
+    let cls = st.classes.get(el);
+    if (!cls) {
+      spendText(st, el.attrs.class ?? "");
+      st.classes.set(el, (cls = new Set((el.attrs.class ?? "").split(/\s+/))));
+    }
+    for (const x of c.classes) if (!cls.has(x)) return false;
   }
   return true;
 }
 
 /** Memoised, so descendant selectors cost O(parts x depth) instead of backtracking exponentially. */
 function ruleMatches(st: State, r: CssRule, el: XmlEl): boolean {
-  if (r.parts.length === 1) return matchCompound(r.parts[0], el);
+  if (r.parts.length === 1) return matchCompound(st, r.parts[0], el);
+  spend(st, r.parts.length);
   const self = r.parts.map(() => new Map<XmlEl, boolean>());
   const up = r.parts.map(() => new Map<XmlEl, boolean>());
   const isEl = (p: XmlEl | null): p is XmlEl => !!p && p.tag !== "#document";
@@ -501,7 +507,7 @@ function ruleMatches(st: State, r: CssRule, el: XmlEl): boolean {
     if (v === undefined) {
       spend(st, 1);
       const p = e.parent;
-      v = matchCompound(r.parts[i], e) && (i === 0 || (isEl(p) && (r.combs[i - 1] === ">" ? at(i - 1, p) : within(i - 1, p))));
+      v = matchCompound(st, r.parts[i], e) && (i === 0 || (isEl(p) && (r.combs[i - 1] === ">" ? at(i - 1, p) : within(i - 1, p))));
       self[i].set(e, v);
     }
     return v;
@@ -966,6 +972,7 @@ interface State {
   useStack: Set<XmlEl>;
   declared: Map<XmlEl, Record<string, string>>;
   gradients: Map<XmlEl, GradientDef>;
+  classes: Map<XmlEl, Set<string>>;
   work: { used: number; max: number };
 }
 
@@ -975,6 +982,9 @@ export class SvgWorkLimitError extends Error {}
 function spend(st: State, steps: number): void {
   if ((st.work.used += steps) > st.work.max) throw new SvgWorkLimitError(`SVG import exceeded ${st.work.max} work steps`);
 }
+
+/** Scanning text costs one step per 16 characters. */
+const spendText = (st: State, text: string): void => spend(st, 1 + (text.length >> 4));
 
 const diag = (st: State) => Math.sqrt((st.vw * st.vw + st.vh * st.vh) / 2);
 const NONE: Paint = { type: "none" };
@@ -994,7 +1004,10 @@ function declared(st: State, el: XmlEl): Record<string, string> {
     spend(st, Object.keys(r.decls).length);
     Object.assign(out, r.decls);
   }
-  if (el.attrs.style) Object.assign(out, parseDecls(el.attrs.style));
+  if (el.attrs.style) {
+    spendText(st, el.attrs.style);
+    Object.assign(out, parseDecls(el.attrs.style));
+  }
   st.declared.set(el, out);
   return out;
 }
@@ -1113,7 +1126,7 @@ function gradientPaint(st: State, el: XmlEl, opacity: number, bbox: () => Box | 
 }
 
 function resolvePaint(st: State, raw: string, opacity: number, color: string, bbox: () => Box | null, m: Matrix): Paint {
-  spend(st, 1);
+  spendText(st, raw);
   const s = raw.trim();
   if (s === "none" || s === "") return NONE;
   const black: Paint = { type: "solid", color: hex([0, 0, 0, 1], opacity) };
@@ -1161,6 +1174,7 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
   const L = (k: string, ref: number) => parseLength(a[k], ref) ?? 0;
   switch (tag) {
     case "path":
+      spendText(st, a.d ?? "");
       return parsePath(a.d ?? "", st.warn);
     case "rect": {
       const w = L("width", st.vw);
@@ -1187,6 +1201,7 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
       return [{ points: [pt(L("x1", st.vw), L("y1", st.vh)), pt(L("x2", st.vw), L("y2", st.vh))], closed: false }];
     case "polyline":
     case "polygon": {
+      spendText(st, a.points ?? "");
       const v = parseNumbers(a.points ?? "");
       if (v.length % 2) st.warn(`<${tag}> has an odd number of coordinates; the last one was ignored`);
       const pts: PathPoint[] = [];
@@ -1201,7 +1216,7 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
 
 /** `tag` is passed separately so callers can match more loosely than the importer does. */
 export function elementContours(el: XmlEl, tag: string, vw: number, vh: number, warn: (m: string) => void): SvgContour[] {
-  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set(), declared: new Map(), gradients: new Map(), work: { used: 0, max: Infinity } }, el, tag);
+  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set(), declared: new Map(), gradients: new Map(), classes: new Map(), work: { used: 0, max: Infinity } }, el, tag);
 }
 
 function pathNode(st: State, name: string, opacity: number, style: Style, local: SvgContour[], m: Matrix): SvgNode | null {
@@ -1234,8 +1249,10 @@ function walk(st: State, el: XmlEl, ctx: Ctx, viaUse = false): SvgNode | null {
   if (tag.includes(":")) return null; // editor-private elements (sodipodi:namedview, ...)
   if (NOT_RENDERED.has(tag) && !(viaUse && tag === "symbol")) return null;
   const d = declared(st, el);
+  spendText(st, Object.values(d).join(""));
   if (d.display === "none") return null;
   const style = computeStyle(st, ctx.style, d);
+  spendText(st, el.attrs.transform ?? "");
   let m = el.attrs.transform ? mul(ctx.m, parseTransform(el.attrs.transform, st.warn)) : ctx.m;
   const opacity = parseOpacity(d.opacity, 1);
   const name = el.attrs.id || el.attrs["inkscape:label"] || tag;
@@ -1344,7 +1361,7 @@ export function parseSvg(svg: string, opts: { maxWork?: number } = {}): SvgImpor
 
   const { width, height, viewBox } = rootViewport(r, warn);
 
-  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set(), declared: new Map(), gradients: new Map(), work: { used: 0, max: opts.maxWork ?? Infinity } };
+  const st: State = { ids, rules, warn, vw: viewBox[2], vh: viewBox[3], useStack: new Set(), declared: new Map(), gradients: new Map(), classes: new Map(), work: { used: 0, max: opts.maxWork ?? Infinity } };
   const d = declared(st, r);
   let nodes: SvgNode[] = [];
   if (d.display !== "none") {

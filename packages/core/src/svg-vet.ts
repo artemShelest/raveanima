@@ -13,6 +13,7 @@ export interface SvgVetLimits {
   maxCssSelectors: number;
   maxGradientStops: number;
   maxTransformOps: number;
+  maxSimpleSelectors: number;
   /** Steps `parseSvg` may spend (selector matching, style and paint resolution, contour points). */
   maxImportWork: number;
   /** Attribute and text bytes summed over every element visit, counting `<use>` expansion. */
@@ -31,6 +32,7 @@ export const SVG_VET_LIMITS: SvgVetLimits = {
   maxCssSelectors: 1_000,
   maxGradientStops: 64,
   maxTransformOps: 64,
+  maxSimpleSelectors: 32,
   maxImportWork: 2_000_000,
   maxExpandedBytes: 16 * 1024 * 1024,
 };
@@ -144,6 +146,8 @@ function vetTree(src: string, lim: SvgVetLimits, stats: SvgVetStats, err: Err, e
 
   const selectors = cssRules.reduce((n, r) => n + r.parts.length, 0);
   if (selectors > lim.maxCssSelectors) err(`css: ${selectors} compound selectors exceed ${lim.maxCssSelectors}`);
+  const simple = (c: CssRule["parts"][number]) => (c.tag ? 1 : 0) + (c.id ? 1 : 0) + c.classes.length;
+  if (cssRules.some((r) => r.parts.some((c) => simple(c) > lim.maxSimpleSelectors))) err(`css: a compound selector has more than ${lim.maxSimpleSelectors} simple selectors`);
   try {
     for (const r of roots) walkRendered(r, info, ids, lim, stats, err);
   } catch (e) {
@@ -225,7 +229,7 @@ function checkAttr(name: string, value: string, at: string, lim: SvgVetLimits, e
   if (/^\s*javascript:/i.test(value)) err(`active: ${where} is a javascript: URL`);
   else if ((local === "href" || local === "src") && !value.trim().startsWith("#")) err(`external: ${where}="${value.slice(0, 60)}" is not a local #fragment`);
   if (local === "stroke-dasharray") checkDash(value, where, lim, err);
-  if ((local === "transform" || local === "gradienttransform") && (value.match(/[a-z]+\s*\(/gi)?.length ?? 0) > lim.maxTransformOps) {
+  if ((local === "transform" || local === "gradienttransform") && (value.match(/(?<![a-z])[a-z]+\s*\(/gi)?.length ?? 0) > lim.maxTransformOps) {
     err(`transform: ${where} has more than ${lim.maxTransformOps} operations`);
   }
   checkCss(value, where, lim, err, !NO_NUMBERS.has(local));
