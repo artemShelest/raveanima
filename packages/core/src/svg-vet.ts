@@ -1,4 +1,4 @@
-import { elementContours, mulMatrix, parseLength, parseTransform, parseXml, type Matrix, type XmlEl } from "./svg-import.js";
+import { elementContours, mulMatrix, parseLength, parseTransform, parseXml, rootViewport, type Matrix, type XmlEl } from "./svg-import.js";
 
 export interface SvgVetLimits {
   maxBytes: number;
@@ -89,8 +89,7 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
   if (roots.length !== 1 || lowerLocal(roots[0].tag) !== "svg") err(`xml: expected one <svg> root element, found ${roots.map((r) => `<${r.tag}>`).join(", ") || "none"}`);
   if (doc.text.trim()) err("xml: text outside the root element");
 
-  const ref = rootExtent(roots[0]);
-  const len = (s: string | undefined) => parseLength(s, ref) ?? 0;
+  const [, , vw, vh] = roots.length ? rootViewport(roots[0], () => {}).viewBox : [0, 0, 300, 150];
   const ids = new Map<string, XmlEl>();
   const info = new Map<XmlEl, ElInfo>();
   const stack = roots.map((el) => ({ el, ns: {} as Record<string, string> }));
@@ -110,8 +109,8 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
     if (tag === "style") checkCss(el.text, at, lim, err, true);
     for (const [name, value] of Object.entries(el.attrs)) checkAttr(name, value, at, lim, err);
     let m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
-    if (tag === "use") m = mulMatrix(m ?? IDENTITY, [1, 0, 0, 1, len(el.attrs.x), len(el.attrs.y)]);
-    info.set(el, { at, tag, m, shape: shapeOf(el, tag, ref, (t) => err(`path: ${at}: ${t}`)) });
+    if (tag === "use") m = mulMatrix(m ?? IDENTITY, [1, 0, 0, 1, parseLength(el.attrs.x, vw) ?? 0, parseLength(el.attrs.y, vh) ?? 0]);
+    info.set(el, { at, tag, m, shape: shapeOf(el, tag, vw, vh, (t) => err(`path: ${at}: ${t}`)) });
     for (let i = el.children.length - 1; i >= 0; i--) stack.push({ el: el.children[i], ns });
   }
 
@@ -124,15 +123,9 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
   return done();
 }
 
-function rootExtent(root: XmlEl | undefined): number {
-  const vb = (root?.attrs.viewBox ?? "").trim().split(/[\s,]+/).map(Number);
-  if (vb.length === 4 && vb.every(Number.isFinite)) return Math.max(Math.abs(vb[2]), Math.abs(vb[3]));
-  return Math.max(parseLength(root?.attrs.width, 0) ?? 0, parseLength(root?.attrs.height, 0) ?? 0) || 300;
-}
-
-function shapeOf(el: XmlEl, tag: string, ref: number, warn: Err): ElInfo["shape"] {
+function shapeOf(el: XmlEl, tag: string, vw: number, vh: number, warn: Err): ElInfo["shape"] {
   if (!SHAPES.has(tag)) return null;
-  const anchors = elementContours(el, tag, ref, ref, warn).flatMap((c) => c.points);
+  const anchors = elementContours(el, tag, vw, vh, warn).flatMap((c) => c.points);
   const handles = anchors.flatMap((p) => [{ x: p.x + p.inX, y: p.y + p.inY }, { x: p.x + p.outX, y: p.y + p.outY }]);
   return { count: anchors.length, pts: [...anchors, ...handles] };
 }
