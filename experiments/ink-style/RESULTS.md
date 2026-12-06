@@ -40,25 +40,27 @@ current checker and has none yet (selection: the case's subject, not the selecti
 
 ## Checker
 
-[`check.ts`](check.ts) `checkDocument` scores what is drawn, not raw document fields:
+[`check.ts`](check.ts) `checkDocument` scores what is drawn, not raw document fields. The palette and role rules are the
+product's `checkPaintRoles` ([`paint-roles.ts`](../../packages/core/src/paint-roles.ts)) with a classifier per arm;
+`check.ts` adds the tolerant rule and the structure checks:
 
 - Frames: every animation at each frame of the document fps up to its end (strided to `MAX_GRID_FRAMES`, with a
   `framesCapped` note, for longer clips), plus each key time and each midpoint between keys, evaluated as drawn with
-  cadence holds (`sampleTimes`). No saved document hit the cap. Animated colours, whole-paint keys, stroke widths keyed from 0 and gradient stops are scored
+  cadence holds (`paintSampleTimes`). No saved document hit the cap. Animated colours, whole-paint keys, stroke widths keyed from 0 and gradient stops are scored
   as evaluated. All animations are scored, not only the active one.
 - Drawn nodes only: hidden nodes, nodes at effective opacity 0, clip masks and alpha-0 colours are skipped
-  (`drawn`). Fills count only on closed shapes, as every renderer and export draws them; a fill on an open path is
+  (`drawnNodes`). Fills count only on closed shapes, as every renderer and export draws them; a fill on an open path is
   a note, not a failure.
 - Roles: strokes and text are line work and must classify as ink. Fills must be from `fillClasses(mode)`:
   none in strokes only, accent in accent modes, neutral in shade modes. A palette colour in the wrong role is
   `wrongRole`; any other colour is `offPalette` (unparseable colour strings included); white fills are
   `paperFill`; the `#FF3B2E` default is `defaultFill`.
-- Classes: arm 2 uses the exact `SWATCHES`, arm 1 the tolerant OKLCH rule (constants `GREY_MAX_C` to `ACCENT_L`).
+- Classes: arm 2 uses the exact swatches (`inkPalette()`), arm 1 the tolerant OKLCH rule (constants `GREY_MAX_C` to `ACCENT_L`).
 - Tone: when `style.set` sets a tone, each frame is scored again as the tone renders it (`toned`); the palette
   passes only if both the authored and the rendered paints pass. So tone ink fails the exact rule (it draws
   `#000000` lines) and paints light fills white. `toneConflict` additionally fails a tone that removes the
   requested accent or shading.
-- Palette failures (`PALETTE_KINDS`) also include gradients, blur or shadow, alpha below 1, images, and an artboard
+- Palette failures (every kind but the structure ones) also include gradients, blur or shadow, alpha below 1, images, and an artboard
   that is not paper as authored or as the tone renders it (`background`; it is excluded only from fill counts;
   the SVG cross-check applies the same to its artboard rect). No saved document had one. Structure
   failures: a shape that draws neither fill nor stroke, no ink stroke, no neutral fill in shade modes, no accent
@@ -297,3 +299,55 @@ as the selector branch predicts, though neither passes; the shade modes fail in 
 (compiling the contract) plus bounded validation and repair, with the repair message naming each offending node,
 its role and paint from `checkDocument`; prompt-only is closest to sufficient for strokes only. Not run: further
 runs of the cells already decided by run 1, other models and think mode, as above.
+
+## Product selector
+
+Run 1 again through the product path: `run.ts --arms p` sends the same prompts (subject plus the doc's style
+sentence) with `SessionConfig.inkStyle` set to the mode and the default accent, so the contract comes from
+`styleContract` and the paint check and its single repair run inside `runStep` before a plan is kept
+([Ink style](../stage0/README.md#ink-style)); the harness adds no contract and no repair of its own. The product
+contract is arm 2's with three changes: "terracotta accents" is "accents", strokes and text are both ink and "ink
+is never a fill", and "do not repaint existing nodes the request does not mention". Same model, digest, Ollama,
+options and sampling (t0, seed 42) as above; source `3217dfa`, system prompt 15 743 chars, prompts 4 570 to 9 534
+tokens. The accepted documents are scored with `checkDocument` (exact rule) as before, so a prompt passes only if
+its palette and the structure checks the product does not enforce (`noInk`, `noShading`, `noAccent`,
+`missingStroke`) pass. 12 cases, 24 prompts; with one run the arm 2 cells of run 1 are the comparison.
+
+| Mode | First pass | After one repair | Arm 2 run 1, after the agent fixes | Failures |
+|---|---|---|---|---|
+| Strokes only | 6/6 | 6/6 | 6/6 | - |
+| Strokes + accent | 6/6 | 6/6 | 5/6 | - |
+| Strokes + shades | 5/6 | 6/6 | 2/6 | - |
+| Strokes + shades + accent | 2/6 | 4/6 | 4/6 | robot initial is an empty group and its follow-up adds one unshaded shape (`noInk`, `noShading`, `noAccent`), palette clean, so the product accepted both |
+
+- **Paint check.** All 24 prompts were applied; every applied document is palette clean under `checkDocument`. The
+  check rejected 3 plans, each repaired at the first try: the shades and shades + accent street initials drew
+  four rain drops with `#707070` strokes (`wrongRole`), and the shades + accent street follow-up filled a bicycle
+  seat with ink. The repair message named each node with its id, name and the plan's ref, role, paint, the frame
+  (`a20@0`) and the allowed stroke paints. Both street initials reached the repair on their third attempt, after
+  two rejected plans (a string `fontWeight`, a child added to a rect), so their repair ran as a fourth attempt
+  past the 3-attempt budget, as intended. No step ended in the clear failure.
+- **Other rejections.** 6 attempts failed to apply: 3 string `fontWeight`, 3 children added to a rect, all in street
+  initials and fixed on retry. No `style.set` tone in any accepted document.
+- **Identity.** No follow-up removed, retyped, reparented or repainted an existing node (arm 2 after the fixes
+  repainted 1 to 6 nodes in 3 cases). The strokes + accent walker follow-up only moved the selected figure (one
+  `node.update`) and added no detail.
+- **Visual** (`product-initial.jpg`, initial frames at t = 0, subjects as rows, modes as columns). Robots read in
+  three modes, with the accent on the visor and the shading as two greys; the shades + accent robot frame is
+  empty. Walkers are minimal (a stick figure; in strokes + accent a head on one line); the strokes + shades walker
+  is not in frame at t = 0, only the tree shows; the shades + accent walker has grey clothes, accent shoes and an
+  accent stripe. Street scenes stay weak: in strokes and strokes + accent the unfilled bicycle sits over building outlines,
+  so their lines show through the wheels, and the shade modes are a few large grey blocks with no bicycle at t = 0.
+- **Timings.** 34 model calls, median 17.4 s, max 24.5 s, 434 s in total (the first call loaded the model, 5.8 s);
+  median case 23.5 s, max 80 s.
+
+![Product path, run 1 initial frames](product-initial.jpg)
+
+Against the doc's gate (17/18 over three runs, the rest recovering with one repair, no recurring visual or
+identity failure): run 1 decides strokes + shades + accent as failing (4 failures of 6, 2 of them not
+repairable by the paint check since they are an empty scene). Strokes only and strokes + accent have no failures
+and strokes + shades one, repaired, so those three remain within reach; runs 2 and 3 were not run. Strokes only
+again shows hidden building lines through the street bicycle, as in every earlier run of that subject. The paint
+check plus one named repair recovered every wrong-role paint it saw (3/3), where the colour-listing repair prompt
+above recovered 3 of 20; what remains is scene structure (empty or near-empty frames), which the paint roles do
+not check.
