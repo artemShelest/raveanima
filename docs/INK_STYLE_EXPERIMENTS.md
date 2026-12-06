@@ -1,6 +1,6 @@
 # Ink drawing modes: prompt experiment and conditional style selector
 
-Status: proposed, engine feasibility checked; local-model reliability not yet measured.
+Status: proposed, engine feasibility checked; local-model smoke test run (Experiment B), prompt-only fails the gate.
 Baseline: main at `14cfa3866655aec8f89419528c17f6fee2d7a03a`.
 
 ## Objective
@@ -53,7 +53,9 @@ node "$CLI" export /tmp/ink-test.anima /tmp/ink-test.json
 
 For the full fixture, put all five shapes under a group using the returned group ID as parent, use local positions (head 0,0; visor 0,-8; tip 0,-57; antenna line (0,-51) to (0,-37); mouth (-15,20) to (15,20)), set the group position (120,120), add the above animation with anim.new and keyframe.set, and repeat with the table's fills. Explicitly set null fill on both open paths. Use a fresh document for each mode.
 
-## Experiment B: local Ollama prompt compliance (not executed yet)
+## Experiment B: local Ollama prompt compliance
+
+Results: [experiments/ink-style/RESULTS.md](../experiments/ink-style/RESULTS.md) (gemma4 31B smoke test; points to selector plus validation/repair).
 
 Run the selected local model through the intended agent/command harness (or existing local agent using the MCP server). Do not substitute cloud inference; record the exact model tag/digest, context length, temperature/seed where supported, system prompt/guide, repo revision, elapsed time, generated commands/SVG, raw outputs and render previews. Use fresh sessions; do not hand-edit failed output.
 
