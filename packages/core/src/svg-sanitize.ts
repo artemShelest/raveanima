@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { localName, parseXml, vetSvg, type XmlEl } from "@raveanima/core";
+import { localName, parseXml, type XmlEl } from "./svg-import.js";
+import { vetSvg } from "./svg-vet.js";
 
 export type ViewBox = [number, number, number, number];
 
@@ -62,4 +63,12 @@ export function sanitizeSvg(src: string, prep: Prep): { svg: string; viewBox: Vi
     ["height", String(prep.source.height)],
   ];
   return { svg: `${serialize(root, attrs)}\n`, viewBox };
+}
+
+// Not a lazy `<svg\b[\s\S]*?<\/svg>`: that rescans to the end from every unclosed `<svg`, quadratic.
+export function extractSvg(text: string): string | null {
+  const open = /<svg(?![\p{L}\p{N}_])/u.exec(text);
+  if (!open) return null;
+  const close = text.indexOf("</svg>", open.index + 4);
+  return close < 0 ? null : text.slice(open.index, close + "</svg>".length);
 }

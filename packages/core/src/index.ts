@@ -13,6 +13,7 @@ export * from "./commands.js";
 export * from "./commands-edit.js";
 export * from "./svg-import.js";
 export * from "./svg-vet.js";
+export * from "./svg-sanitize.js";
 export * from "./statemachine.js";
 export * from "./commands-sm.js";
 export * from "./commands-camera.js";

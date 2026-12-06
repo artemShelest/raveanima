@@ -31095,6 +31095,17 @@ var SVG_VET_LIMITS = {
   maxExpandedBytes: 16 * 1024 * 1024
 };
 
+// ../core/src/svg-sanitize.ts
+var Size = external_exports.object({ width: external_exports.number().positive(), height: external_exports.number().positive() });
+var Prep = external_exports.object({
+  source: Size,
+  processed: Size,
+  fitted: Size,
+  padX: external_exports.number().nonnegative(),
+  padY: external_exports.number().nonnegative(),
+  alphaFlatten: external_exports.string().nullable()
+});
+
 // ../core/src/statemachine.ts
 function findStateMachine(doc, ref) {
   const sm = ref ? doc.stateMachines.find((s) => s.id === ref || s.name === ref) : doc.stateMachines[0];

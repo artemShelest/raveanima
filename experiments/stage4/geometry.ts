@@ -5,11 +5,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadImage, type Image } from "@napi-rs/canvas";
 import { z } from "zod";
-import { createEditor, vetSvg, type GroupNode, type SvgVetResult } from "@raveanima/core";
+import { createEditor, identityPrep, Prep, sanitizeSvg, vetSvg, type GroupNode, type SvgVetResult } from "@raveanima/core";
 import { writeDocument } from "../../packages/headless/src/io.js";
 import { renderPng } from "../../packages/headless/src/render.js";
 import { BACKGROUND, compareSheet, diff, DIFF_THRESHOLD, pixels } from "./fidelity.js";
-import { identityPrep, Prep, sanitizeSvg } from "./sanitize.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const PYTHON = join(HERE, ".venv/bin/python");
