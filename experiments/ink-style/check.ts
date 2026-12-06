@@ -79,7 +79,8 @@ export type IssueKind =
   | "noInk"
   | "noShading"
   | "noAccent"
-  | "toneConflict";
+  | "toneConflict"
+  | "checkError";
 const PALETTE_KINDS: ReadonlySet<IssueKind> = new Set(["offPalette", "wrongRole", "paperFill", "defaultFill", "gradient", "effect", "alpha", "raster"]);
 
 export interface Issue {
@@ -104,7 +105,7 @@ export interface DocCheck {
   tone: string;
   frames: number;
   issues: Issue[];
-  /** Not failures: a fill on an open path is drawn by no renderer or export. */
+  /** Not failures: a fill on an open path (drawn by no renderer or export), a strided frame grid. */
   notes: string[];
   paints: PaintUse[];
   counts: { shapes: number; unfilled: number; neutralFills: number; accentFills: number };
@@ -116,18 +117,25 @@ const alphaOf = (c: string) => (isColor(c) ? parseColor(c).a : 1);
 const shows = (p: Paint) => colorsOf(p).some((c) => alphaOf(c) > 0);
 const isClosed = (n: AnimaNode) => n.type !== "path" || n.closed || n.subpaths.some((s) => s.closed);
 
+// Key times are model output (a reply in ms makes a 2000 s clip): the frame grid is strided down to this many.
+const MAX_GRID_FRAMES = 600;
+
 /**
- * Every animation as drawn (cadence holds applied) at each frame of doc.fps up to its end, and at its key times and
- * the midpoints between them, which a smooth player can show between frames.
+ * Each animation's frames at doc.fps up to its end (strided when over MAX_GRID_FRAMES), plus its key times and the
+ * midpoints between them, which a smooth player can show between frames.
  */
-export function sampleFrames(doc: AnimaDocument): { label: string; doc: AnimaDocument }[] {
-  if (!doc.animations.length) return [{ label: "t=0", doc: evaluateFrame(doc, 0) }];
-  return doc.animations.flatMap((a) => {
+function sampleTimes(doc: AnimaDocument): { times: { anim: string | null; t: number }[]; capped: string[] } {
+  if (!doc.animations.length) return { times: [{ anim: null, t: 0 }], capped: [] };
+  const capped: string[] = [];
+  const times = doc.animations.flatMap((a) => {
     const keys = [...new Set([0, ...a.tracks.flatMap((t) => t.keys.map((k) => k.time))])].sort((x, y) => x - y);
-    const frames = doc.fps > 0 ? Array.from({ length: Math.floor(a.duration * doc.fps) + 1 }, (_, i) => i / doc.fps) : [];
-    const times = [...new Set([...frames, a.duration, ...keys.flatMap((k, i) => (i ? [(keys[i - 1]! + k) / 2, k] : [k]))].map((t) => +t.toFixed(6)))];
-    return times.sort((x, y) => x - y).map((t) => ({ label: `${a.id}@${+t.toFixed(3)}`, doc: evaluateFrame(doc, t, a.id) }));
+    const count = doc.fps > 0 ? Math.floor(a.duration * doc.fps) + 1 : 0;
+    if (count > MAX_GRID_FRAMES) capped.push(`${a.id}: ${count} frames strided to ${MAX_GRID_FRAMES}`);
+    const grid = count > MAX_GRID_FRAMES ? Array.from({ length: MAX_GRID_FRAMES }, (_, i) => (i * a.duration) / (MAX_GRID_FRAMES - 1)) : Array.from({ length: count }, (_, i) => i / doc.fps);
+    const all = [...new Set([...grid, a.duration, ...keys.flatMap((k, i) => (i ? [(keys[i - 1]! + k) / 2, k] : [k]))].map((t) => +t.toFixed(6)))];
+    return all.sort((x, y) => x - y).map((t) => ({ anim: a.id, t }));
   });
+  return { times, capped };
 }
 
 /** Nodes the renderer draws, with their effective opacity: hidden, fully transparent and clip-mask nodes are skipped. */
@@ -192,36 +200,51 @@ function scanFrame(doc: AnimaDocument, mode: Mode, rule: Rule, label: string): F
   return scan;
 }
 
-const dedupe = (issues: Issue[]) => [...new Map([...issues].reverse().map((i) => [`${i.kind}|${i.node}|${i.detail.replace(/ \([^()]*\)$/, "")}`, i])).values()].reverse();
+const issueKey = (i: Issue) => `${i.kind}|${i.node}|${i.detail.replace(/ \([^()]*\)$/, "")}`;
 
 /**
- * Scores what is drawn: every sampled frame (see sampleFrames), both as authored and, when doc.style sets a tone,
- * as the tone renders it; a prompt passes the palette only if both do.
+ * Scores what is drawn: every sampled frame (see sampleTimes), both as authored and, when doc.style sets a tone,
+ * as the tone renders it; a prompt passes the palette only if both do. Frames are scanned one at a time.
  */
 export function checkDocument(doc: AnimaDocument, mode: Mode, rule: Rule): DocCheck {
   const tone = docStyle(doc).tone;
-  const frames = sampleFrames(doc);
-  const authored = frames.map((f) => scanFrame(f.doc, mode, rule, f.label));
-  const rendered = tone === "color" ? [] : frames.map((f) => scanFrame(toned(f.doc), mode, rule, `${f.label}, rendered in tone ${tone}`));
-  const issues = [...authored, ...rendered].flatMap((s) => s.issues.filter((i) => PALETTE_KINDS.has(i.kind)));
-  const paints = [...new Map(authored.flatMap((s) => s.paints).map((u) => [`${u.node}|${u.role}|${u.color}`, u])).values()];
+  const { times, capped } = sampleTimes(doc);
+  const found = new Map<string, Issue>();
+  const paintsBy = new Map<string, PaintUse>();
+  const missing = new Set<string>();
+  const openFills = new Set<string>();
+  const counts = { shapes: 0, unfilled: 0, neutralFills: 0, accentFills: 0 };
+  const keep = (i: Issue) => found.has(issueKey(i)) || found.set(issueKey(i), i);
+  times.forEach(({ anim, t }, n) => {
+    const frame = evaluateFrame(doc, t, anim);
+    const label = anim ? `${anim}@${+t.toFixed(3)}` : "t=0";
+    const scan = scanFrame(frame, mode, rule, label);
+    scan.issues.filter((i) => PALETTE_KINDS.has(i.kind)).forEach(keep);
+    if (tone !== "color") scanFrame(toned(frame), mode, rule, `${label}, rendered in tone ${tone}`).issues.filter((i) => PALETTE_KINDS.has(i.kind)).forEach(keep);
+    for (const u of scan.paints) paintsBy.set(`${u.node}|${u.role}|${u.color}`, u);
+    scan.missing.forEach((id) => missing.add(id));
+    scan.openFills.forEach((id) => openFills.add(id));
+    if (n > 0) return;
+    for (const { node } of drawn(frame)) {
+      if (!SHAPES.has(node.type)) continue;
+      counts.shapes++;
+      if (isClosed(node) && !shows(node.fill)) counts.unfilled++;
+    }
+  });
+  const paints = [...paintsBy.values()];
   const hasFill = (cls: PaintClass) => new Set(paints.filter((u) => u.role === "fill" && u.cls === cls).map((u) => u.node)).size;
-  const counts = { shapes: 0, unfilled: 0, neutralFills: hasFill("neutral"), accentFills: hasFill("accent") };
-  for (const { node: n } of drawn(frames[0]!.doc)) {
-    if (!SHAPES.has(n.type)) continue;
-    counts.shapes++;
-    if (isClosed(n) && !shows(n.fill)) counts.unfilled++;
-  }
-  for (const id of new Set(authored.flatMap((s) => s.missing))) issues.push({ kind: "missingStroke", node: id, detail: `${doc.nodes[id]?.name ?? id} draws neither fill nor stroke` });
-  if (!paints.some((u) => u.role === "stroke" && u.cls === "ink")) issues.push({ kind: "noInk", detail: "no ink stroke" });
-  if (MODES[mode].neutral && !counts.neutralFills) issues.push({ kind: "noShading", detail: "no neutral fill" });
-  if (MODES[mode].accent && !counts.accentFills) issues.push({ kind: "noAccent", detail: "no accent fill" });
-  if ((MODES[mode].accent && tone !== "color") || (MODES[mode].neutral && tone === "ink")) issues.push({ kind: "toneConflict", detail: `tone ${tone} draws the requested ${MODES[mode].accent ? "accent" : "shading"} away` });
-  const notes = [...new Set(authored.flatMap((s) => s.openFills))].map((id) => `fill on open path ${id} (not drawn)`);
-  const unique = dedupe(issues);
-  const palettePass = !unique.some((i) => PALETTE_KINDS.has(i.kind));
-  const structurePass = !unique.some((i) => !PALETTE_KINDS.has(i.kind));
-  return { palettePass, structurePass, pass: palettePass && structurePass, tone, frames: frames.length, issues: unique, notes, paints, counts };
+  counts.neutralFills = hasFill("neutral");
+  counts.accentFills = hasFill("accent");
+  for (const id of missing) keep({ kind: "missingStroke", node: id, detail: `${doc.nodes[id]?.name ?? id} draws neither fill nor stroke` });
+  if (!paints.some((u) => u.role === "stroke" && u.cls === "ink")) keep({ kind: "noInk", detail: "no ink stroke" });
+  if (MODES[mode].neutral && !counts.neutralFills) keep({ kind: "noShading", detail: "no neutral fill" });
+  if (MODES[mode].accent && !counts.accentFills) keep({ kind: "noAccent", detail: "no accent fill" });
+  if ((MODES[mode].accent && tone !== "color") || (MODES[mode].neutral && tone === "ink")) keep({ kind: "toneConflict", detail: `tone ${tone} draws the requested ${MODES[mode].accent ? "accent" : "shading"} away` });
+  const notes = [...[...openFills].map((id) => `fill on open path ${id} (not drawn)`), ...capped.map((c) => `framesCapped ${c}`)];
+  const issues = [...found.values()];
+  const palettePass = !issues.some((i) => PALETTE_KINDS.has(i.kind));
+  const structurePass = !issues.some((i) => !PALETTE_KINDS.has(i.kind));
+  return { palettePass, structurePass, pass: palettePass && structurePass, tone, frames: times.length, issues, notes, paints, counts };
 }
 
 export interface IdentityCheck {

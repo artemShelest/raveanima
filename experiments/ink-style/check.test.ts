@@ -31,7 +31,7 @@ function rect(ed: Editor, fill: string | null, stroke: object | null = INK, extr
 }
 
 describe("checkDocument", () => {
-  it.each<[string, Mode, (ed: Editor) => void, IssueKind[]]>([
+  it.each<[string, Mode, (ed: Editor) => void, IssueKind[], string?]>([
     ["shaded and accented line art", "strokes-shades-accent", (ed) => [rect(ed, "#b0b0b0"), rect(ed, "#c44b35"), rect(ed, null)], []],
     ["an ink fill in strokes only", "strokes", (ed) => rect(ed, "#202020"), ["wrongRole"]],
     ["accent only on a stroke", "strokes-accent", (ed) => rect(ed, null, { paint: "#c44b35", width: 3 }), ["wrongRole", "noInk", "noAccent"]],
@@ -68,10 +68,23 @@ describe("checkDocument", () => {
       ["offPalette"],
     ],
     ["a hidden off-palette node", "strokes", (ed) => [rect(ed, null), rect(ed, "#ff0000", null, { visible: false })], []],
-  ])("%s", (_, mode, build, kinds) => {
+    [
+      "a key time written in milliseconds",
+      "strokes",
+      (ed) => {
+        const id = rect(ed, null);
+        ed.execute("anim.new", { loop: "none", duration: 1 });
+        ed.execute("keyframe.set", { nodeId: id, prop: "stroke.paint.color", time: 0, value: "#202020" });
+        ed.execute("keyframe.set", { nodeId: id, prop: "stroke.paint.color", time: 20000, value: "#ff0000" });
+      },
+      ["offPalette"],
+      "framesCapped",
+    ],
+  ])("%s", (_, mode, build, kinds, note) => {
     const ed = createEditor(createDocument({ width: 200, height: 200, background: "#ffffff", fps: 24 }));
     build(ed);
     const check = checkDocument(ed.doc, mode, "exact");
     expect([...new Set(check.issues.map((i) => i.kind))].sort()).toEqual([...kinds].sort());
+    if (note) expect(check.notes.some((n) => n.startsWith(note))).toBe(true);
   });
 });

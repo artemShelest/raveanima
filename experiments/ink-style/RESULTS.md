@@ -42,8 +42,9 @@ current checker and has none yet (selection: the case's subject, not the selecti
 
 [`check.ts`](check.ts) `checkDocument` scores what is drawn, not raw document fields:
 
-- Frames: every animation at each frame of the document fps up to its end, plus each key time and each midpoint
-  between keys, evaluated as drawn with cadence holds (`sampleFrames`). Animated colours, whole-paint keys, stroke widths keyed from 0 and gradient stops are scored
+- Frames: every animation at each frame of the document fps up to its end (strided to `MAX_GRID_FRAMES`, with a
+  `framesCapped` note, for longer clips), plus each key time and each midpoint between keys, evaluated as drawn with
+  cadence holds (`sampleTimes`). No saved document hit the cap. Animated colours, whole-paint keys, stroke widths keyed from 0 and gradient stops are scored
   as evaluated. All animations are scored, not only the active one.
 - Drawn nodes only: hidden nodes, nodes at effective opacity 0, clip masks and alpha-0 colours are skipped
   (`drawn`). Fills count only on closed shapes, as every renderer and export draws them; a fill on an open path is
@@ -105,7 +106,7 @@ Per case, as `run.ts` prints it (`pass`, the failing issue kinds, or `rejected`;
 | strokes | 2 | street | t0/s42 | offPalette (tone ink) | offPalette (tone ink) | rejected | - | - | 50 |
 | strokes | 2 | walker | t0/s42 | offPalette (tone ink) | rejected | rejected | - | - | 73 |
 | strokes-accent | 1 | robot | t0/s42 | offPalette+paperFill+noAccent+toneConflict (tone ink) | rejected | offPalette+paperFill+noAccent+toneConflict (tone ink) | paperFill+toneConflict (tone ink) | ids ok | 23 |
-| strokes-accent | 1 | street | t0/s42 | paperFill+toneConflict (tone ink) | rejected | paperFill+wrongRole+toneConflict (tone ink) | rejected | ids ok | 63 |
+| strokes-accent | 1 | street | t0/s42 | paperFill+toneConflict (tone ink) | rejected | wrongRole+paperFill+toneConflict (tone ink) | rejected | ids ok | 63 |
 | strokes-accent | 1 | walker | t0/s42 | rejected | - | - | - | - | 57 |
 | strokes-accent | 2 | robot | t0/s42 | pass | - | rejected | - | - | 59 |
 | strokes-accent | 2 | street | t0/s42 | offPalette+paperFill+toneConflict (tone ink) | rejected | rejected | - | - | 77 |

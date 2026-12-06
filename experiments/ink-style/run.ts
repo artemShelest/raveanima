@@ -129,7 +129,17 @@ async function step(client: OllamaClient, ed: Editor, cfg: SessionConfig, system
   writeFileSync(join(dir, `${id}.svg`), svg);
   const lottieWarnings: string[] = [];
   exportLottie(ed.doc, undefined, lottieWarnings);
-  return { id, prompt, ok, seconds, outcome, native: checkDocument(ed.doc, mode, rule), svg: checkSvg(svg, mode, rule), lottieWarnings, evidenceError, files: [...files, `${id}.svg`] };
+  return { id, prompt, ok, seconds, outcome, native: safeCheck(ed.doc, mode, rule), svg: checkSvg(svg, mode, rule), lottieWarnings, evidenceError, files: [...files, `${id}.svg`] };
+}
+
+// A checker exception fails that prompt instead of aborting the run and losing case.json.
+function safeCheck(doc: AnimaDocument, mode: Mode, rule: Rule): DocCheck {
+  try {
+    return checkDocument(doc, mode, rule);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return { palettePass: false, structurePass: false, pass: false, tone: "unknown", frames: 0, issues: [{ kind: "checkError", detail }], notes: [], paints: [], counts: { shapes: 0, unfilled: 0, neutralFills: 0, accentFills: 0 } };
+  }
 }
 
 function subjectNode(doc: AnimaDocument, re: RegExp): { id: string; name: string } | undefined {
@@ -236,7 +246,7 @@ function recheck(out: string): void {
     const c = readCase(dir);
     const doc = (id: string) => readDocument(join(dir, `${id}.anima`));
     for (const s of c.steps.filter((s) => s.ok)) {
-      s.native = checkDocument(doc(s.id), c.mode, c.rule);
+      s.native = safeCheck(doc(s.id), c.mode, c.rule);
       s.svg = checkSvg(readFileSync(join(dir, `${s.id}.svg`), "utf8"), c.mode, c.rule);
     }
     if (c.identity) c.identity = identity(doc("initial"), doc("followup"));
