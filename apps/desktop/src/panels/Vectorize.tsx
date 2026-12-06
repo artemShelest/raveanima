@@ -20,6 +20,7 @@ interface Job {
 
 let job: Job | null = null;
 let last: { imageId: string; text: string; error: boolean } | null = null;
+let checking = false;
 
 const PHASE_TEXT: Record<VectorizePhase, string> = { checking: "Checking runtime", preparing: "Preparing image", waiting: "Waiting for model" };
 
@@ -76,36 +77,22 @@ function useTicker(active: boolean) {
   }, [active]);
 }
 
-/** Inspector action for a selected image layer; rendered only when vectorize is enabled. */
 export function VectorizeImage({ id }: { id: string }) {
-  useTicker(!!job);
-  if (!settings.enabled && !job) return null;
-  const mine = job?.imageId === id ? job : null;
+  const node = editor.doc.nodes[id];
+  if (!settings.enabled || node?.type !== "image" || !/^data:[^,]*;base64,/i.test(node.src)) return null;
   const note = last?.imageId === id ? last : null;
   return (
     <>
       <div className="row">
-        {mine ? (
-          <>
-            <span className="prompt-msg busy" style={{ flex: 1 }}>
-              {PHASE_TEXT[mine.phase]} · {Math.round((performance.now() - mine.started) / 1000)} s
-            </span>
-            <button className="chip" onClick={() => mine.handle.cancel()}>
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button
-            className="chip"
-            disabled={!!job || getUi().smPreview}
-            title={`Trace this image into vector paths with Unlimited-SVG on 127.0.0.1:${settings.port} (experimental)`}
-            onClick={() => vectorize(id)}
-          >
-            Vectorize
-          </button>
-        )}
+        <button
+          className="chip"
+          disabled={!!job || checking || getUi().smPreview}
+          title={`Trace this image into vector paths with Unlimited-SVG on 127.0.0.1:${settings.port} (experimental)`}
+          onClick={() => vectorize(id)}
+        >
+          Vectorize
+        </button>
       </div>
-      {mine && <p className="prompt-msg">Scene edits stop the run</p>}
       {note && (
         <p className={`prompt-msg ${note.error ? "err" : ""}`} title={note.text} style={{ marginTop: 6 }}>
           {note.text}
@@ -115,14 +102,29 @@ export function VectorizeImage({ id }: { id: string }) {
   );
 }
 
+export function VectorizeJob() {
+  useTicker(!!job);
+  if (!job) return null;
+  const name = editor.doc.nodes[job.imageId]?.name ?? job.imageId;
+  const running = job;
+  return (
+    <div className="row">
+      <span className="prompt-msg busy" style={{ flex: 1 }} title="Scene edits stop the run">
+        Vectorize "{name}": {PHASE_TEXT[running.phase].toLowerCase()} · {Math.round((performance.now() - running.started) / 1000)} s
+      </span>
+      <button className="pill" onClick={() => running.handle.cancel()}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
 type CheckState = { state: "idle" } | { state: "checking" } | { state: "done"; check: VectorRuntimeCheck };
 
-/** Experimental Unlimited-SVG settings, shown in the Prompt panel. */
 export function VectorizeSettingsSection() {
   const [check, setCheck] = useState<CheckState>({ state: "idle" });
   const ctl = useRef<AbortController | null>(null);
   useEffect(() => () => ctl.current?.abort(), []);
-  const models = [...new Set([...Object.keys(USVG_MODELS), settings.model])];
   const change = (patch: Partial<VectorizeSettings>) => {
     ctl.current?.abort();
     setCheck({ state: "idle" });
@@ -133,11 +135,18 @@ export function VectorizeSettingsSection() {
     const c = new AbortController();
     ctl.current = c;
     setCheck({ state: "checking" });
+    checking = true;
+    refresh();
     try {
       const result = await checkRuntime(settings, c.signal);
       if (!c.signal.aborted) setCheck({ state: "done", check: result });
     } catch (e) {
       if (!c.signal.aborted) setCheck({ state: "done", check: { status: "failed", message: (e as Error).message } });
+    } finally {
+      if (ctl.current === c) {
+        checking = false;
+        refresh();
+      }
     }
   };
   const result = check.state === "done" ? check.check : null;
@@ -165,7 +174,7 @@ export function VectorizeSettingsSection() {
             </button>
           </div>
           <select className="sel" title="Verified Unlimited-SVG model" value={settings.model} onChange={(e) => change({ model: e.target.value })}>
-            {models.map((m) => (
+            {Object.keys(USVG_MODELS).map((m) => (
               <option key={m}>{m}</option>
             ))}
           </select>

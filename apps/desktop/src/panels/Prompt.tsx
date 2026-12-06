@@ -3,7 +3,7 @@ import type { AttemptTrace, CheckIssue } from "@raveanima/agent";
 import { editor, getUi } from "../store";
 import { ATTEMPTS, ollama, RECOMMENDED_MODEL, sessionConfig, startPrompt, type PromptResult, type PromptRun } from "../prompt";
 import { Icon } from "../icons";
-import { VectorizeSettingsSection } from "./Vectorize";
+import { VectorizeJob, VectorizeSettingsSection } from "./Vectorize";
 
 const MODEL_KEY = "anima.promptModel";
 
@@ -152,6 +152,7 @@ export function PromptPanel() {
       {open && (
         <div className="prompt-body">
           {settingsOpen && <VectorizeSettingsSection />}
+          <VectorizeJob />
           <div className="row">
             <select
               className="sel"

@@ -1,15 +1,4 @@
-import { checkImageHeader, checkImageSize, USVG_MAX_BYTES, type RgbaImage, type UsvgPrepare } from "@raveanima/agent";
-
-export function dataUrlBytes(src: string): Uint8Array {
-  const m = /^data:([^,]*?);base64,/i.exec(src);
-  if (!m) throw new Error("Vectorize needs an image embedded as base64 data; replace the image from a file.");
-  const b64 = src.slice(m[0].length);
-  if ((b64.length * 3) / 4 > USVG_MAX_BYTES + 3) throw new Error(`The image is over ${USVG_MAX_BYTES / 2 ** 20} MiB, the Unlimited-SVG limit.`);
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
+import { checkImageHeader, checkImageSize, type RgbaImage, type UsvgPrepare } from "@raveanima/agent";
 
 // Same as the headless Skia decoder (docs/UNLIMITED_SVG.md#cli-and-mcp): EXIF orientation applied, ICC-tagged colours
 // converted to sRGB. Engines that reject an option value throw TypeError; the <img> fallback does the same by default.
@@ -88,6 +77,11 @@ export function prepareInWorker(signal?: AbortSignal): UsvgPrepare {
         finish();
         reject(new Error(e.message || "The image worker failed to start."));
       };
-      worker.postMessage(img, [img.data.buffer]);
+      try {
+        worker.postMessage(img, [img.data.buffer]);
+      } catch (err) {
+        finish();
+        reject(err);
+      }
     });
 }
