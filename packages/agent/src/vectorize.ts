@@ -36,9 +36,13 @@ export interface VectorRuntimeCheck {
   expectedTokens?: number;
 }
 
+export type UsvgPrepare = (rgba: RgbaImage) => ReturnType<typeof prepareUnlimitedSvg> | Promise<ReturnType<typeof prepareUnlimitedSvg>>;
+
 export interface VectorizeOptions {
   encodePng: PngEncoder;
   signal?: AbortSignal;
+  /** Default `prepareUnlimitedSvg`; the desktop runs it in a worker. */
+  prepare?: UsvgPrepare;
 }
 
 export interface VectorizeResult {
@@ -120,6 +124,13 @@ export async function checkVectorRuntime(client: VectorClient, model: string, op
   return { ...found, version, status, message, promptTokens: res.promptTokens, expectedTokens: expected.promptTokens };
 }
 
+/** `checkVectorRuntime`, throwing unless the status is ok: every vectorize runs it before decoding. */
+export async function requireVectorRuntime(client: VectorClient, model: string, opts: VectorizeOptions): Promise<VectorRuntimeCheck> {
+  const check = await checkVectorRuntime(client, model, opts);
+  if (check.status !== "ok") throw new Error(`${check.message} Nothing was imported.`);
+  return check;
+}
+
 function vetted(svg: string, what: string): SvgVetStats {
   const vet = vetSvg(svg);
   if (!vet.ok) throw new Error(`The model's ${what} was rejected: ${clip(vet.errors.join("; "))}.`);
@@ -129,7 +140,7 @@ function vetted(svg: string, what: string): SvgVetStats {
 async function vectorize(client: VectorClient, model: string, rgba: RgbaImage, opts: VectorizeOptions): Promise<VectorizeResult> {
   const { expected, ...check } = await modelCheck(client, model, opts.signal);
   if (check.status !== "ok" || !expected) throw new Error(check.message);
-  const { image, prep } = prepareUnlimitedSvg(rgba);
+  const { image, prep } = await (opts.prepare ?? prepareUnlimitedSvg)(rgba);
   const { response, ...stats } = await generate(client, model, image, USVG_OPTIONS.num_predict, opts);
   if (stats.doneReason === "length") throw new Error(`The model's SVG was cut off at ${USVG_OPTIONS.num_predict} tokens.`);
   if (stats.promptTokens !== expected.promptTokens) throw new Error(tokenMessage(stats.promptTokens, expected.promptTokens));

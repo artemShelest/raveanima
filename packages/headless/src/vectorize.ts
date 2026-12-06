@@ -1,62 +1,12 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { createCanvas, ImageData, loadImage } from "@napi-rs/canvas";
-import { checkVectorRuntime, USVG_MAX_PIXELS, USVG_MAX_SIDE, vectorizeReference, type RgbaImage, type VectorClient, type VectorizeResult } from "@raveanima/agent";
+import { checkImageHeader, checkImageSize, requireVectorRuntime, USVG_MAX_BYTES, vectorizeReference, type RgbaImage, type VectorClient, type VectorizeResult } from "@raveanima/agent";
 import type { Prep, ViewBox } from "@raveanima/core";
 import type { Backend } from "./backend.js";
 
-export const USVG_MAX_BYTES = 32 * 1024 * 1024;
 const REFERENCE_MAX_BYTES = 2 * 1024 * 1024;
 const REFERENCE_MIN_SIDE = 256;
-
-export type ImageFormat = "png" | "jpeg" | "webp";
-
-const tagAt = (b: Uint8Array, at: number, tag: string) => [...tag].every((ch, i) => b[at + i] === ch.charCodeAt(0));
-
-function jpegSize(b: Uint8Array, v: DataView): { width: number; height: number } {
-  let i = 2;
-  while (i + 9 <= b.length && b[i] === 0xff) {
-    const m = b[i + 1];
-    if (m === 0xff) i++;
-    else if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { height: v.getUint16(i + 5), width: v.getUint16(i + 7) };
-    else if (m === 0x01 || (m >= 0xd0 && m <= 0xd8)) i += 2;
-    else if (m === 0xd9 || m === 0xda) break;
-    else i += 2 + v.getUint16(i + 2);
-  }
-  throw new Error("The JPEG has no readable frame header.");
-}
-
-function webpSize(b: Uint8Array, v: DataView): { width: number; height: number } {
-  if (tagAt(b, 12, "VP8 ") && b[23] === 0x9d && b[24] === 0x01 && b[25] === 0x2a) return { width: v.getUint16(26, true) & 0x3fff, height: v.getUint16(28, true) & 0x3fff };
-  if (tagAt(b, 12, "VP8L") && b[20] === 0x2f) {
-    const bits = v.getUint32(21, true);
-    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
-  }
-  if (tagAt(b, 12, "VP8X")) return { width: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), height: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) };
-  throw new Error("The WebP has no readable frame header.");
-}
-
-/** Size from the file header, before EXIF orientation (the limits are symmetric). */
-export function imageHeader(b: Uint8Array): { format: ImageFormat; width: number; height: number } {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (b.length >= 24 && tagAt(b, 0, "\x89PNG\r\n\x1a\n") && tagAt(b, 12, "IHDR")) return { format: "png", width: v.getUint32(16), height: v.getUint32(20) };
-  if (b.length >= 30 && tagAt(b, 0, "RIFF") && tagAt(b, 8, "WEBP")) return { format: "webp", ...webpSize(b, v) };
-  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) return { format: "jpeg", ...jpegSize(b, v) };
-  throw new Error("Unlimited-SVG takes a PNG, JPEG or WebP image.");
-}
-
-function checkSize(width: number, height: number): void {
-  if (width < 1 || height < 1) throw new Error(`The image header gives no size (${width}x${height}).`);
-  if (width > USVG_MAX_SIDE || height > USVG_MAX_SIDE || width * height > USVG_MAX_PIXELS) {
-    throw new Error(`The image is ${width}x${height}; Unlimited-SVG takes at most ${USVG_MAX_SIDE} px per side and ${USVG_MAX_PIXELS / 1e6} MP.`);
-  }
-}
-
-export function checkImageHeader(b: Uint8Array): ImageFormat {
-  const { format, width, height } = imageHeader(b);
-  checkSize(width, height);
-  return format;
-}
 
 export function readImageFile(path: string): Buffer {
   // O_NONBLOCK: opening a FIFO must not hang before fstat rejects it.
@@ -76,7 +26,7 @@ export function readImageFile(path: string): Buffer {
 export async function decodeImage(bytes: Uint8Array): Promise<RgbaImage> {
   checkImageHeader(bytes);
   const img = await loadImage(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
-  checkSize(img.width, img.height);
+  checkImageSize(img.width, img.height);
   const ctx = createCanvas(img.width, img.height).getContext("2d");
   ctx.drawImage(img, 0, 0);
   return { width: img.width, height: img.height, data: ctx.getImageData(0, 0, img.width, img.height).data };
@@ -146,8 +96,7 @@ export async function vectorizeImage(backend: Backend, client: VectorClient, mod
   checkPlacement(opts);
   const bytes = readImageFile(path);
   checkImageHeader(bytes);
-  const check = await checkVectorRuntime(client, model, { encodePng, signal: opts.signal });
-  if (check.status !== "ok") throw new Error(`${check.message} Nothing was imported.`);
+  await requireVectorRuntime(client, model, { encodePng, signal: opts.signal });
   const rgba = await decodeImage(bytes);
   let input: RgbaImage | undefined;
   const encodeInput = async (img: RgbaImage) => {

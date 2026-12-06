@@ -32252,6 +32252,50 @@ function prepareUnlimitedSvg(img) {
   return { image: pad(fitted, padX, padY), prep };
 }
 
+// ../agent/src/usvg-input.ts
+var USVG_MAX_BYTES = 32 * 1024 * 1024;
+var tagAt = (b, at, tag) => [...tag].every((ch, i) => b[at + i] === ch.charCodeAt(0));
+function jpegSize(b, v) {
+  let i = 2;
+  while (i + 9 <= b.length && b[i] === 255) {
+    const m = b[i + 1];
+    if (m === 255) i++;
+    else if (m >= 192 && m <= 207 && m !== 196 && m !== 200 && m !== 204) return { height: v.getUint16(i + 5), width: v.getUint16(i + 7) };
+    else if (m === 1 || m >= 208 && m <= 216) i += 2;
+    else if (m === 217 || m === 218) break;
+    else i += 2 + v.getUint16(i + 2);
+  }
+  throw new Error("The JPEG has no readable frame header.");
+}
+function webpSize(b, v) {
+  if (tagAt(b, 12, "VP8 ") && b[23] === 157 && b[24] === 1 && b[25] === 42) return { width: v.getUint16(26, true) & 16383, height: v.getUint16(28, true) & 16383 };
+  if (tagAt(b, 12, "VP8L") && b[20] === 47) {
+    const bits = v.getUint32(21, true);
+    return { width: (bits & 16383) + 1, height: (bits >>> 14 & 16383) + 1 };
+  }
+  if (tagAt(b, 12, "VP8X")) return { width: 1 + (b[24] | b[25] << 8 | b[26] << 16), height: 1 + (b[27] | b[28] << 8 | b[29] << 16) };
+  throw new Error("The WebP has no readable frame header.");
+}
+function imageHeader(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length >= 24 && tagAt(b, 0, "\x89PNG\r\n\n") && tagAt(b, 12, "IHDR")) return { format: "png", width: v.getUint32(16), height: v.getUint32(20) };
+  if (b.length >= 30 && tagAt(b, 0, "RIFF") && tagAt(b, 8, "WEBP")) return { format: "webp", ...webpSize(b, v) };
+  if (b.length >= 4 && b[0] === 255 && b[1] === 216) return { format: "jpeg", ...jpegSize(b, v) };
+  throw new Error("Unlimited-SVG takes a PNG, JPEG or WebP image.");
+}
+function checkImageSize(width, height) {
+  if (width < 1 || height < 1) throw new Error(`The image header gives no size (${width}x${height}).`);
+  if (width > USVG_MAX_SIDE || height > USVG_MAX_SIDE || width * height > USVG_MAX_PIXELS) {
+    throw new Error(`The image is ${width}x${height}; Unlimited-SVG takes at most ${USVG_MAX_SIDE} px per side and ${USVG_MAX_PIXELS / 1e6} MP.`);
+  }
+}
+function checkImageHeader(b) {
+  if (b.length > USVG_MAX_BYTES) throw new Error(`The image is ${b.length} bytes; Unlimited-SVG takes at most ${USVG_MAX_BYTES / 2 ** 20} MiB.`);
+  const { format, width, height } = imageHeader(b);
+  checkImageSize(width, height);
+  return format;
+}
+
 // ../agent/src/vectorize.ts
 var USVG_DEFAULT_MODEL = "hf.co/Pragmaticl/Unlimited-SVG-GGUF:Q8_0";
 var USVG_MODELS = Object.freeze({
@@ -32322,6 +32366,11 @@ async function checkVectorRuntime(client, model, opts) {
   const message = status === "ok" ? `Single 2048 view (${res.promptTokens} prompt tokens).` : tokenMessage(res.promptTokens, expected.promptTokens);
   return { ...found, version: version2, status, message, promptTokens: res.promptTokens, expectedTokens: expected.promptTokens };
 }
+async function requireVectorRuntime(client, model, opts) {
+  const check2 = await checkVectorRuntime(client, model, opts);
+  if (check2.status !== "ok") throw new Error(`${check2.message} Nothing was imported.`);
+  return check2;
+}
 function vetted(svg, what) {
   const vet = vetSvg(svg);
   if (!vet.ok) throw new Error(`The model's ${what} was rejected: ${clip2(vet.errors.join("; "))}.`);
@@ -32330,7 +32379,7 @@ function vetted(svg, what) {
 async function vectorize(client, model, rgba, opts) {
   const { expected, ...check2 } = await modelCheck(client, model, opts.signal);
   if (check2.status !== "ok" || !expected) throw new Error(check2.message);
-  const { image, prep } = prepareUnlimitedSvg(rgba);
+  const { image, prep } = await (opts.prepare ?? prepareUnlimitedSvg)(rgba);
   const { response, ...stats } = await generate(client, model, image, USVG_OPTIONS.num_predict, opts);
   if (stats.doneReason === "length") throw new Error(`The model's SVG was cut off at ${USVG_OPTIONS.num_predict} tokens.`);
   if (stats.promptTokens !== expected.promptTokens) throw new Error(tokenMessage(stats.promptTokens, expected.promptTokens));
@@ -42278,49 +42327,8 @@ var StdioServerTransport = class {
 import { closeSync, constants, fstatSync, openSync, readFileSync as readFileSync3 } from "node:fs";
 import { basename } from "node:path";
 import { createCanvas as createCanvas2, ImageData, loadImage as loadImage2 } from "@napi-rs/canvas";
-var USVG_MAX_BYTES = 32 * 1024 * 1024;
 var REFERENCE_MAX_BYTES = 2 * 1024 * 1024;
 var REFERENCE_MIN_SIDE = 256;
-var tagAt = (b, at, tag) => [...tag].every((ch, i) => b[at + i] === ch.charCodeAt(0));
-function jpegSize(b, v) {
-  let i = 2;
-  while (i + 9 <= b.length && b[i] === 255) {
-    const m = b[i + 1];
-    if (m === 255) i++;
-    else if (m >= 192 && m <= 207 && m !== 196 && m !== 200 && m !== 204) return { height: v.getUint16(i + 5), width: v.getUint16(i + 7) };
-    else if (m === 1 || m >= 208 && m <= 216) i += 2;
-    else if (m === 217 || m === 218) break;
-    else i += 2 + v.getUint16(i + 2);
-  }
-  throw new Error("The JPEG has no readable frame header.");
-}
-function webpSize(b, v) {
-  if (tagAt(b, 12, "VP8 ") && b[23] === 157 && b[24] === 1 && b[25] === 42) return { width: v.getUint16(26, true) & 16383, height: v.getUint16(28, true) & 16383 };
-  if (tagAt(b, 12, "VP8L") && b[20] === 47) {
-    const bits = v.getUint32(21, true);
-    return { width: (bits & 16383) + 1, height: (bits >>> 14 & 16383) + 1 };
-  }
-  if (tagAt(b, 12, "VP8X")) return { width: 1 + (b[24] | b[25] << 8 | b[26] << 16), height: 1 + (b[27] | b[28] << 8 | b[29] << 16) };
-  throw new Error("The WebP has no readable frame header.");
-}
-function imageHeader(b) {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (b.length >= 24 && tagAt(b, 0, "\x89PNG\r\n\n") && tagAt(b, 12, "IHDR")) return { format: "png", width: v.getUint32(16), height: v.getUint32(20) };
-  if (b.length >= 30 && tagAt(b, 0, "RIFF") && tagAt(b, 8, "WEBP")) return { format: "webp", ...webpSize(b, v) };
-  if (b.length >= 4 && b[0] === 255 && b[1] === 216) return { format: "jpeg", ...jpegSize(b, v) };
-  throw new Error("Unlimited-SVG takes a PNG, JPEG or WebP image.");
-}
-function checkSize(width, height) {
-  if (width < 1 || height < 1) throw new Error(`The image header gives no size (${width}x${height}).`);
-  if (width > USVG_MAX_SIDE || height > USVG_MAX_SIDE || width * height > USVG_MAX_PIXELS) {
-    throw new Error(`The image is ${width}x${height}; Unlimited-SVG takes at most ${USVG_MAX_SIDE} px per side and ${USVG_MAX_PIXELS / 1e6} MP.`);
-  }
-}
-function checkImageHeader(b) {
-  const { format, width, height } = imageHeader(b);
-  checkSize(width, height);
-  return format;
-}
 function readImageFile(path) {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
@@ -42335,7 +42343,7 @@ function readImageFile(path) {
 async function decodeImage(bytes) {
   checkImageHeader(bytes);
   const img = await loadImage2(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
-  checkSize(img.width, img.height);
+  checkImageSize(img.width, img.height);
   const ctx = createCanvas2(img.width, img.height).getContext("2d");
   ctx.drawImage(img, 0, 0);
   return { width: img.width, height: img.height, data: ctx.getImageData(0, 0, img.width, img.height).data };
@@ -42370,8 +42378,7 @@ async function vectorizeImage(backend, client, model, path, opts = {}) {
   checkPlacement(opts);
   const bytes = readImageFile(path);
   checkImageHeader(bytes);
-  const check2 = await checkVectorRuntime(client, model, { encodePng, signal: opts.signal });
-  if (check2.status !== "ok") throw new Error(`${check2.message} Nothing was imported.`);
+  await requireVectorRuntime(client, model, { encodePng, signal: opts.signal });
   const rgba = await decodeImage(bytes);
   let input2;
   const encodeInput = async (img) => {
