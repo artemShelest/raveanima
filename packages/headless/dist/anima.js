@@ -9681,6 +9681,147 @@ function zipSync(data, opts) {
   return out;
 }
 
+// ../core/src/dotlottie-sm.ts
+var EVENTS = { click: "Click", down: "PointerDown", up: "PointerUp", enter: "PointerEnter", leave: "PointerExit" };
+var COMPARE = { "==": "Equal", "!=": "NotEqual", ">": "GreaterThan", "<": "LessThan", ">=": "GreaterThanOrEqual", "<=": "LessThanOrEqual" };
+function dotLottieStateMachine(doc, sm, clipOf, layers, warnings) {
+  const warn = (msg) => warnings.push(`state machine "${sm.name}": ${msg}`);
+  if (!sm.states.length) {
+    warn("has no states, not exported");
+    return null;
+  }
+  const names = uniqueNames(sm.states, warn);
+  const inputs = new Map(sm.inputs.map((i2) => [i2.name, i2]));
+  const taken = new Set(inputs.keys());
+  const done = /* @__PURE__ */ new Map();
+  const cuts = /* @__PURE__ */ new Set();
+  const label = (t) => `${t.from === "any" ? "any state" : names.get(t.from) ?? t.from} \u2192 ${names.get(t.to) ?? t.to}`;
+  const completed = (st, t) => {
+    const clip3 = clipOf(st.animation);
+    if (!t.exitTime || clip3.loop === null) return [];
+    if (t.exitTime !== 1 || clip3.loop !== "none") {
+      warn(`transition ${label(t)} not exported: exitTime ${t.exitTime} on a ${clip3.loop} clip (dotLottie carries only 1 on a play-once clip)`);
+      return null;
+    }
+    let name = done.get(st.id);
+    if (!name) {
+      name = fresh(`${names.get(st.id)} done`, taken);
+      done.set(st.id, name);
+    }
+    return [{ type: "Boolean", inputName: name, conditionType: "Equal", compareTo: true }];
+  };
+  const transitions = (st) => sm.transitions.flatMap((t) => {
+    if (t.from !== st.id && !(t.from === "any" && t.to !== st.id)) return [];
+    if (!t.conditions.length && t.exitTime === null) return [];
+    const to = names.get(t.to);
+    if (!to) {
+      warn(`transition ${label(t)} not exported: no such state`);
+      return [];
+    }
+    const guards = t.conditions.map((c) => guard(c, inputs.get(c.input)));
+    const bad = t.conditions.find((_, i2) => !guards[i2]);
+    if (bad) {
+      warn(`transition ${label(t)} not exported: no dotLottie guard for "${bad.input} ${bad.op}${bad.value === void 0 ? "" : ` ${bad.value}`}"`);
+      return [];
+    }
+    const exit = completed(st, t);
+    if (!exit) return [];
+    if (t.duration > 0) cuts.add(`${label(t)} ${t.duration} s`);
+    return [{ type: "Transition", toState: to, guards: [...guards, ...exit] }];
+  });
+  const states = sm.states.map((st) => {
+    const clip3 = clipOf(st.animation);
+    const out = transitions(st);
+    const doneInput = done.get(st.id);
+    return {
+      type: "PlaybackState",
+      name: names.get(st.id),
+      animation: clip3.id,
+      loop: clip3.loop === "loop" || clip3.loop === "pingpong",
+      autoplay: true,
+      ...st.speed !== 1 ? { speed: st.speed } : {},
+      ...doneInput ? { entryActions: [{ type: "SetBoolean", inputName: doneInput, value: false }] } : {},
+      transitions: out
+    };
+  });
+  if (cuts.size) warn(`crossfades play as cuts (dotLottie players switch animations at once): ${[...cuts].join(", ")}`);
+  return {
+    initial: names.get(sm.initial) ?? names.get(sm.states[0].id),
+    states,
+    interactions: [...interactions(doc, sm, inputs, layers, warn), ...[...done].map(([id, inputName]) => ({ type: "OnComplete", stateName: names.get(id), actions: [{ type: "SetBoolean", inputName, value: true }] }))],
+    inputs: [
+      ...sm.inputs.map((i2) => i2.type === "trigger" ? { type: "Event", name: i2.name } : i2.type === "bool" ? { type: "Boolean", name: i2.name, value: Boolean(i2.value) } : { type: "Numeric", name: i2.name, value: Number(i2.value) }),
+      ...[...done.values()].map((name) => ({ type: "Boolean", name, value: false }))
+    ]
+  };
+}
+function guard(c, input2) {
+  if (!input2) return null;
+  if (input2.type === "trigger") return c.op === "fired" ? { type: "Event", inputName: c.input } : null;
+  const value = c.value ?? true;
+  const conditionType = COMPARE[c.op];
+  if (!conditionType) return null;
+  if (input2.type === "bool") return typeof value === "boolean" && (c.op === "==" || c.op === "!=") ? { type: "Boolean", inputName: c.input, conditionType, compareTo: value } : null;
+  return typeof value === "number" ? { type: "Numeric", inputName: c.input, conditionType, compareTo: value } : null;
+}
+function interactions(doc, sm, inputs, layers, warn) {
+  const out = /* @__PURE__ */ new Map();
+  for (const l of sm.listeners) {
+    const node2 = doc.nodes[l.nodeId];
+    const what = `${l.event} listener on "${node2?.name ?? l.nodeId}"`;
+    if (!node2) {
+      warn(`${what} not exported: no such node`);
+      continue;
+    }
+    if (!doc.root.includes(node2.id)) {
+      warn(`${what} not exported: dotLottie interactions target top-level layers only`);
+      continue;
+    }
+    const count = layers.filter((name) => name === node2.name).length;
+    if (!node2.visible || !count) {
+      warn(`${what} not exported: the node is not exported as a layer`);
+      continue;
+    }
+    const act = action(l, inputs.get(l.input));
+    if (!act) {
+      warn(`${what} not exported: no dotLottie action to ${l.action} the ${inputs.get(l.input)?.type ?? "missing"} input "${l.input}"`);
+      continue;
+    }
+    if (count > 1) warn(`${count} layers are named "${node2.name}": dotlottie-web takes its pointer events from one of them only`);
+    const key = `${EVENTS[l.event]}\0${node2.name}`;
+    const entry = out.get(key) ?? { type: EVENTS[l.event], layerName: node2.name, actions: [] };
+    entry.actions.push(act);
+    out.set(key, entry);
+  }
+  return [...out.values()];
+}
+function action(l, input2) {
+  if (!input2) return null;
+  if (input2.type === "trigger") return { type: "Fire", inputName: l.input };
+  if (l.action === "fire") return null;
+  if (l.action === "toggle") return input2.type === "bool" ? { type: "Toggle", inputName: l.input } : null;
+  return input2.type === "bool" ? { type: "SetBoolean", inputName: l.input, value: Boolean(l.value) } : { type: "SetNumeric", inputName: l.input, value: Number(l.value ?? 0) };
+}
+function uniqueNames(states, warn) {
+  const taken = /* @__PURE__ */ new Set();
+  const renamed = [];
+  const names = new Map(
+    states.map((s) => {
+      const name = fresh(s.name, taken);
+      if (name !== s.name) renamed.push(`"${s.name}" as "${name}"`);
+      return [s.id, name];
+    })
+  );
+  if (renamed.length) warn(`states renamed to unique names: ${renamed.join(", ")}`);
+  return names;
+}
+function fresh(name, taken) {
+  let out = name;
+  for (let n = 2; taken.has(out); n++) out = `${name} ${n}`;
+  taken.add(out);
+  return out;
+}
+
 // ../core/src/dotlottie.ts
 var REST_POSE = "rest";
 var ZIP_EPOCH = new Date(1980, 0, 1);
@@ -9689,8 +9830,10 @@ var IMAGE_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp",
 function exportDotLottie(doc, warnings = []) {
   const found = [];
   const files = {};
-  const clips = doc.animations.length ? doc.animations : [null];
-  const ids = fileIds(clips.map((a) => a?.id ?? REST_POSE), found);
+  const clipIds = new Set(doc.animations.map((a) => a.id));
+  const restState = doc.stateMachines.some((sm) => sm.states.some((s) => !s.animation || !clipIds.has(s.animation)));
+  const clips = [...doc.animations, ...restState || !doc.animations.length ? [null] : []];
+  const ids = fileIds(clips.map((a) => a?.id ?? REST_POSE), "animation", found);
   const images = /* @__PURE__ */ new Map();
   const shared = (asset) => {
     const src = asset.p;
@@ -9705,19 +9848,43 @@ function exportDotLottie(doc, warnings = []) {
     }
     return { ...asset, u: "/i/", p: name, e: 0 };
   };
+  let layers = [];
   clips.forEach((anim, i2) => {
     const lottie = exportLottieClip(doc, anim, found);
+    if (!i2) layers = lottie.layers.map((l) => String(l.nm));
     files[`a/${ids[i2]}.json`] = strToU8(JSON.stringify({ ...lottie, assets: lottie.assets.map(shared) }));
   });
+  const clipOf = (animation) => {
+    const i2 = clips.findIndex((a) => a ? a.id === animation : !animation || !clipIds.has(animation));
+    return { id: ids[i2], loop: clips[i2]?.loop ?? null };
+  };
+  const machines = doc.stateMachines.flatMap((sm) => {
+    const json2 = dotLottieStateMachine(doc, sm, clipOf, layers, found);
+    return json2 ? [{ sm, json: json2 }] : [];
+  });
+  const smIds = fileIds(machines.map((m) => m.sm.id), "state machine", found);
+  machines.forEach(({ sm, json: json2 }, i2) => {
+    files[`s/${smIds[i2]}.json`] = strToU8(JSON.stringify(json2));
+    found.push(`state machine "${sm.name}" is ${smIds[i2]}: dotlottie-web runs it only when the page passes stateMachineId "${smIds[i2]}"`);
+  });
+  const played = new Set(machines.flatMap(({ json: json2 }) => json2.states.map((s) => s.animation)));
+  clips.forEach((a, i2) => {
+    if (a?.loop === "none" && !played.has(ids[i2]))
+      found.push(`"${a.name}" plays once, but dotLottie keeps loop settings only in state machines: the player's loop setting decides`);
+  });
   const active = doc.animations.findIndex((a) => a.id === doc.activeAnimation);
-  const manifest = { version: "2", generator: "RaveAnima", animations: ids.map((id) => ({ id })), initial: { animation: ids[Math.max(0, active)] } };
-  for (const sm of doc.stateMachines) found.push(`state machine "${sm.name}" not exported`);
-  for (const a of doc.animations)
-    if (a.loop === "none") found.push(`"${a.name}" plays once, but dotLottie keeps loop settings only in state machines: the player's loop setting decides`);
+  const manifest = {
+    version: "2",
+    generator: "RaveAnima",
+    animations: ids.map((id) => ({ id })),
+    ...machines.length ? { stateMachines: machines.map(({ sm }, i2) => ({ id: smIds[i2], name: sm.name })) } : {},
+    initial: { animation: ids[Math.max(0, active)], ...machines[0]?.sm === doc.stateMachines[0] ? { stateMachine: smIds[0] } : {} }
+  };
   warnings.push(...new Set(found));
   return zipSync({ "manifest.json": strToU8(JSON.stringify(manifest)), ...files }, { level: 9, mtime: ZIP_EPOCH });
 }
-function fileIds(ids, warnings) {
+function fileIds(ids, kind, warnings) {
+  const prefix = kind === "animation" ? "clip" : "sm";
   const reserved = new Set(ids.map((id) => id.toLowerCase()));
   const taken = /* @__PURE__ */ new Set();
   const renamed = [];
@@ -9725,14 +9892,14 @@ function fileIds(ids, warnings) {
     let safe = id;
     if (!SAFE_ID.test(id) || taken.has(id.toLowerCase())) {
       let n = i2 + 1;
-      while (reserved.has(`clip-${n}`) || taken.has(`clip-${n}`)) n++;
-      safe = `clip-${n}`;
+      while (reserved.has(`${prefix}-${n}`) || taken.has(`${prefix}-${n}`)) n++;
+      safe = `${prefix}-${n}`;
       renamed.push(`"${id}" as ${safe}`);
     }
     taken.add(safe.toLowerCase());
     return safe;
   });
-  if (renamed.length) warnings.push(`animation ids renamed to name dotLottie files: ${renamed.join(", ")}`);
+  if (renamed.length) warnings.push(`${kind} ids renamed to name dotLottie files: ${renamed.join(", ")}`);
   return out;
 }
 function decodeDataUrl(src) {
@@ -28624,7 +28791,7 @@ function resolveRef(ref, ctx) {
   throw new Error(`Reference not found: ${ref}`);
 }
 function checkObjectGuards(objectSchema, guards) {
-  const guard = z.transform((value) => value).check((payload) => {
+  const guard2 = z.transform((value) => value).check((payload) => {
     const value = payload.value;
     if (typeof value !== "object" || value === null || Array.isArray(value))
       return;
@@ -28669,7 +28836,7 @@ function checkObjectGuards(objectSchema, guards) {
       }
     }
   });
-  return guard.pipe(objectSchema);
+  return guard2.pipe(objectSchema);
 }
 function canonicalKey(value, seen) {
   if (value === null)
@@ -28753,7 +28920,7 @@ function plural(n) {
   return n === 1 ? "element" : "elements";
 }
 function checkArrayGuards(arraySchema, guards) {
-  const guard = z.transform((value) => value).check((payload) => {
+  const guard2 = z.transform((value) => value).check((payload) => {
     const items = payload.value;
     if (!Array.isArray(items))
       return;
@@ -28803,7 +28970,7 @@ function checkArrayGuards(arraySchema, guards) {
       }
     }
   });
-  return guard.pipe(arraySchema);
+  return guard2.pipe(arraySchema);
 }
 function getTupleRest(restSchema, ctx) {
   if (restSchema === false) {
@@ -30365,7 +30532,7 @@ var coreCommands = [
   defineCommand({
     id: "export.dotlottie",
     title: "Export dotLottie",
-    description: `dotLottie v2 (.lottie zip) with every animation, the active one initial; plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter. Returned base64 up to ${MAX_RETURNED_MIB} MiB; to write a file use export (CLI or MCP) with a .lottie path.`,
+    description: `dotLottie v2 (.lottie zip) with every animation, the active one initial, and every state machine (crossfades cut; listeners only on top-level nodes); plays in dotlottie-web and the dotLottie runtimes for Android, iOS and Flutter. Returned base64 up to ${MAX_RETURNED_MIB} MiB; to write a file use export (CLI or MCP) with a .lottie path.`,
     params: external_exports.object({}),
     mutates: false,
     run: ({ doc }) => {
@@ -32467,7 +32634,7 @@ var Condition = external_exports.object({
   op: external_exports.enum(["==", "!=", ">", "<", ">=", "<=", "fired"]).default("=="),
   value: Value.optional()
 });
-var EVENTS = ["click", "down", "up", "enter", "leave"];
+var EVENTS2 = ["click", "down", "up", "enter", "leave"];
 function summary2(sm) {
   const name = (id) => id === "any" ? "any" : sm.states.find((s) => s.id === id)?.name ?? id;
   return {
@@ -32558,16 +32725,16 @@ var smCommands = [
     id: "sm.addListener",
     title: "Add listener",
     description: "Wire a pointer event on a node (click, down, up, enter, leave) to an input: action set (value), toggle (bool) or fire (trigger). Listeners on a group react to all its children.",
-    params: external_exports.object({ sm: Ref.optional(), nodeId: Ref, event: external_exports.enum(EVENTS), input: external_exports.string(), action: external_exports.enum(["set", "toggle", "fire"]).optional(), value: Value.optional() }),
+    params: external_exports.object({ sm: Ref.optional(), nodeId: Ref, event: external_exports.enum(EVENTS2), input: external_exports.string(), action: external_exports.enum(["set", "toggle", "fire"]).optional(), value: Value.optional() }),
     mutates: true,
     run: ({ doc }, p) => {
       const sm = findStateMachine(doc, p.sm);
       getNode(doc, p.nodeId);
       checkInput(sm, p.input);
       const def = sm.inputs.find((i2) => i2.name === p.input);
-      const action = p.action ?? (def.type === "trigger" ? "fire" : def.type === "bool" ? "toggle" : "set");
-      if (action === "set" && p.value === void 0) throw new Error('action "set" needs a value');
-      const l = { id: nextId(doc, "l"), nodeId: p.nodeId, event: p.event, input: p.input, action, value: p.value };
+      const action2 = p.action ?? (def.type === "trigger" ? "fire" : def.type === "bool" ? "toggle" : "set");
+      if (action2 === "set" && p.value === void 0) throw new Error('action "set" needs a value');
+      const l = { id: nextId(doc, "l"), nodeId: p.nodeId, event: p.event, input: p.input, action: action2, value: p.value };
       sm.listeners.push(l);
       return { id: l.id };
     }
@@ -32645,7 +32812,7 @@ var smCommands = [
           external_exports.object({ wait: external_exports.number().min(0).max(60) }),
           external_exports.object({ set: external_exports.record(external_exports.string(), Value) }),
           external_exports.object({ fire: external_exports.string() }),
-          external_exports.object({ pointer: external_exports.object({ event: external_exports.enum(EVENTS), nodeId: Ref }) })
+          external_exports.object({ pointer: external_exports.object({ event: external_exports.enum(EVENTS2), nodeId: Ref }) })
         ])
       )
     }),
@@ -32969,7 +33136,7 @@ Look: style.set {cadence: 1|2|3, tone: "color"|"mono"|"ink", boil: 0-50 drawing 
 2. command_batch with node.add steps (each returns {id}); ids are short: n1, n2...
 3. anim.new, then keyframe.set steps
 4. render_contact_sheet to see the motion, render_preview for one frame; fix and repeat
-5. export: .anima (editable), .json (Lottie, one clip), .lottie (dotLottie, every clip), .svg, .png, .mp4, .webm, .gif
+5. export: .anima (editable), .json (Lottie, one clip), .lottie (dotLottie, every clip and state machine), .svg, .png, .mp4, .webm, .gif
 
 Editing: node.copy / node.paste (fragments with animation), node.align, node.distribute,
 node.convertToPath, path.setPoint / insertPoint / deletePoint, import.svg {svg} or the doc_import tool.
@@ -43546,7 +43713,7 @@ function buildServer({ backend, roots = [homedir3()], vectorize: vectorize2 }) {
     if (!roots.some((r) => abs === resolve2(r) || abs.startsWith(resolve2(r) + sep))) throw new Error(`Path ${abs} is outside the allowed roots: ${roots.join(", ")}`);
     return abs;
   };
-  const guard = (fn) => async (a, extra) => {
+  const guard2 = (fn) => async (a, extra) => {
     try {
       return await fn(a, extra);
     } catch (e) {
@@ -43566,7 +43733,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       description: "Commands with descriptions and JSON Schema of their params. filter matches id, title or description (e.g. 'keyframe', 'node').",
       inputSchema: { filter: external_exports.string().optional(), schemas: external_exports.boolean().default(true).describe("Include param JSON Schemas") }
     },
-    guard(
+    guard2(
       async ({ filter, schemas }) => text(
         registry2.commands(filter).map((c) => ({
           id: c.id,
@@ -43583,7 +43750,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       description: "Run one editor command, e.g. {command:'node.add', params:{type:'rect', props:{width:200,height:100,fill:'#FF3B2E',transform:{x:540,y:540}}}}.",
       inputSchema: { command: external_exports.string(), params: external_exports.record(external_exports.string(), external_exports.unknown()).default({}) }
     },
-    guard(async ({ command, params }) => text(await backend.execute(command, params) ?? { ok: true }))
+    guard2(async ({ command, params }) => text(await backend.execute(command, params) ?? { ok: true }))
   );
   server.registerTool(
     "command_batch",
@@ -43592,17 +43759,17 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       description: "Run several commands in order as one undo step. Atomic: if one fails, nothing is applied. Returns each result.",
       inputSchema: { steps: external_exports.array(external_exports.object({ command: external_exports.string(), params: external_exports.record(external_exports.string(), external_exports.unknown()).default({}) })).min(1) }
     },
-    guard(async ({ steps }) => text(await backend.batch(steps)))
+    guard2(async ({ steps }) => text(await backend.batch(steps)))
   );
   server.registerTool(
     "doc_inspect",
     { title: "Inspect document", description: "Artboard, node tree with ids and world bounds, animations and tracks.", inputSchema: {} },
-    guard(async () => text(await backend.execute("doc.inspect")))
+    guard2(async () => text(await backend.execute("doc.inspect")))
   );
   server.registerTool(
     "doc_open",
     { title: "Open file", description: "Open an .anima file (absolute path) as the current document.", inputSchema: { path: external_exports.string() } },
-    guard(async ({ path }) => {
+    guard2(async ({ path }) => {
       await backend.load(readDocument(safePath(path)));
       return text(await backend.execute("doc.inspect"));
     })
@@ -43614,7 +43781,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       description: "Import an .svg (becomes editable paths/groups) or a raster image (.png/.jpg/.webp, embedded as an image node) into the current document. Optional width (px) to fit, and x,y centre for images / top-left for SVG.",
       inputSchema: { path: external_exports.string(), width: external_exports.number().positive().optional(), x: external_exports.number().optional(), y: external_exports.number().optional() }
     },
-    guard(async ({ path, width, x: x2, y }) => {
+    guard2(async ({ path, width, x: x2, y }) => {
       const abs = safePath(path);
       if (abs.toLowerCase().endsWith(".svg")) {
         const svg = readFileSync4(abs, "utf8");
@@ -43635,7 +43802,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
     "export",
     {
       title: "Save / export",
-      description: "Write the document; the extension picks the format: .anima (editable source), .json (Lottie, one clip), .lottie (dotLottie: every clip, the active one initial; `animation` is ignored), .html (self-contained interactive page with the web player and state machines), .svg / .png (frame at `time`), .mp4 / .webm / .mov / .gif (rendered animation).",
+      description: "Write the document; the extension picks the format: .anima (editable source), .json (Lottie, one clip), .lottie (dotLottie: every clip, the active one initial, and the state machines; `animation` is ignored), .html (self-contained interactive page with the web player and state machines), .svg / .png (frame at `time`), .mp4 / .webm / .mov / .gif (rendered animation).",
       inputSchema: {
         path: external_exports.string().describe("Absolute output path"),
         time: external_exports.number().optional(),
@@ -43645,7 +43812,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
         loops: external_exports.number().int().min(1).max(20).optional()
       }
     },
-    guard(async ({ path, ...opts }) => {
+    guard2(async ({ path, ...opts }) => {
       const doc = await backend.document();
       return text(await exportTo(doc, safePath(path), opts));
     })
@@ -43657,7 +43824,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       description: "PNG of the artboard at `time` seconds (animation applied). Use it to check your work.",
       inputSchema: { time: external_exports.number().default(0), animation: external_exports.string().optional(), maxSize: external_exports.number().int().min(64).max(2048).default(768) }
     },
-    guard(async ({ time: time3, animation, maxSize }) => {
+    guard2(async ({ time: time3, animation, maxSize }) => {
       const png = await renderPng(await backend.document(), { time: time3, animation, maxSize });
       return { content: [{ type: "image", data: png.toString("base64"), mimeType: "image/png" }] };
     })
@@ -43669,7 +43836,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
       description: "One PNG grid of frames across the animation, each labelled with its time. mode 'even' spaces them evenly; 'keys' samples keyframe times and midpoints so short events (blinks, hits) are never missed. The fastest way to judge an animation.",
       inputSchema: { frames: external_exports.number().int().min(2).max(36).default(8), animation: external_exports.string().optional(), cell: external_exports.number().int().min(96).max(640).default(280), mode: external_exports.enum(["even", "keys"]).default("even") }
     },
-    guard(async ({ frames, animation, cell, mode }) => {
+    guard2(async ({ frames, animation, cell, mode }) => {
       const png = await renderContactSheet(await backend.document(), { frames, animation, cell, mode });
       return { content: [{ type: "image", data: png.toString("base64"), mimeType: "image/png" }] };
     })
@@ -43682,7 +43849,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
         description: "Opt-in Unlimited-SVG on the local patched Ollama: turn a .png/.jpg/.webp into editable paths in a new group; takes minutes. Give exactly one of path (absolute) or nodeId (an embedded image layer). A path fits the artboard, centred, unless width (px) and top-left x,y are given, and is kept as a hidden reference node below the group. A nodeId's group lands on the image's box directly above it, and the image becomes the hidden reference. One undo step. An unverified runtime or a rejected SVG imports nothing.",
         inputSchema: { path: external_exports.string().optional(), nodeId: external_exports.string().optional(), width: external_exports.number().positive().optional(), x: external_exports.number().optional(), y: external_exports.number().optional(), name: external_exports.string().optional() }
       },
-      guard(async ({ path, nodeId, ...opts }, { signal }) => {
+      guard2(async ({ path, nodeId, ...opts }, { signal }) => {
         if (!path === !nodeId) throw new Error("Give exactly one of path or nodeId.");
         if (nodeId) {
           if ((opts.width ?? opts.x ?? opts.y) !== void 0) throw new Error("nodeId places the result on the image node's box; drop width, x and y.");
@@ -43694,7 +43861,7 @@ Mode: ${backend.kind === "live" ? "live (driving the open RaveAnima window)" : "
     server.registerTool(
       "reference_vectorize_check",
       { title: "Check the vectorize runtime", description: "Self-test of the Unlimited-SVG runtime and model; status ok means reference_vectorize can run.", inputSchema: {} },
-      guard(async (_, { signal }) => text(await checkVectorRuntime(vectorize2.client, vectorize2.model, { encodePng, signal })))
+      guard2(async (_, { signal }) => text(await checkVectorRuntime(vectorize2.client, vectorize2.model, { encodePng, signal })))
     );
   }
   return server;

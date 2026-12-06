@@ -19,7 +19,8 @@ An open-source, local-first alternative to Rive, with Lottie as a first-class ex
 - **Interact**: state machines with inputs, states, transitions and pointer listeners, played by the `<anima-player>` web component.
 - **Export**: Lottie JSON (lottie-web, iOS, Android, Flutter, Skottie; one clip per file with ping-pong baked in, checked
   in Skottie, lottie-web and ThorVG, and a warning for what it cannot hold: other clips, state machines, play-once),
-  dotLottie (`.lottie`: every clip in one file, the active one initial, checked in dotlottie-web), a self-contained
+  dotLottie (`.lottie`: every clip and the state machines in one file, the active clip initial, checked in
+  dotlottie-web; crossfades cut and listeners on nested nodes are warned), a self-contained
   interactive HTML page, MP4, GIF, WebM with alpha, MOV, SVG, PNG.
 - **For agents**: every action is a typed command with undo. Agents drive the open window live, or work headless without any window, through MCP or the CLI.
 
@@ -71,7 +72,7 @@ npx raveanima new hello.anima --width 1080 --height 1080
 npx raveanima run hello.anima node.add '{"type":"rect","props":{"width":200,"height":200,"fill":"#FF3B2E"}}'
 npx raveanima export hello.anima hello.png
 npx raveanima export hello.anima hello.json     # Lottie, the active clip
-npx raveanima export hello.anima hello.lottie   # dotLottie, every clip
+npx raveanima export hello.anima hello.lottie   # dotLottie, every clip and state machine
 npx raveanima commands                          # every command with its description
 npx raveanima --help
 ```

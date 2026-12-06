@@ -300,14 +300,87 @@ describe("export", () => {
     ed.execute("node.add", { type: "image", props: { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E", width: 10, height: 10 } });
     const ids = ["Idle", "Alert", "Hoot"].map((name) => ed.execute<{ id: string }>("anim.new", { name }).id);
     ed.execute("anim.select", { id: "Alert" });
-    ed.execute("sm.new", { name: "Owl" });
+    ed.execute("sm.new", { name: "Owl", idleAnimation: "Idle" });
     const r = ed.execute<{ dotlottie: string; warnings: string[] }>("export.dotlottie", {});
     const { files, json } = unzipDotLottie(Uint8Array.from(atob(r.dotlottie), (c) => c.charCodeAt(0)));
     expect(json("manifest.json")).toMatchObject({ version: "2", animations: ids.map((id) => ({ id })), initial: { animation: ids[1] } });
     expect(ids.map((id) => json(`a/${id}.json`).nm)).toEqual(["Idle", "Alert", "Hoot"].map((name) => `${ed.doc.name} - ${name}`));
     expect(Object.keys(files).filter((f) => f.startsWith("i/"))).toEqual(["i/img_1.svg"]);
     for (const id of ids) expect(json(`a/${id}.json`).assets).toEqual([expect.objectContaining({ u: "/i/", p: "img_1.svg", e: 0 })]);
-    expect(r.warnings).toEqual([expect.stringMatching(/^state machine "Owl" not exported/)]);
+    expect(r.warnings).toEqual([expect.stringMatching(/^state machine "Owl" is s\d+: dotlottie-web runs it only when/)]);
+  });
+
+  it("maps a state machine to dotLottie and warns about what it cannot carry", () => {
+    const ed = createEditor();
+    const owl = ed.execute<{ id: string }>("node.add", { type: "rect", props: { name: "Owl" } }).id;
+    const branch = ed.execute<{ id: string }>("node.add", { type: "group", props: { name: "Branch" } }).id;
+    const leaf = ed.execute<{ id: string }>("node.add", { type: "rect", parent: branch, props: { name: "Leaf" } }).id;
+    const [idle, alert, hoot] = (["loop", "none", "none"] as const).map((loop, i) => ed.execute<{ id: string }>("anim.new", { name: ["Idle", "Alert", "Hoot"][i], loop, duration: 0.5 }).id);
+    const sm = ed.execute<{ id: string }>("sm.new", { name: "Owl", idleAnimation: "Idle" }).id;
+    ed.execute("sm.addInput", { name: "hover", type: "bool" });
+    ed.execute("sm.addInput", { name: "level", type: "number", value: 2 });
+    ed.execute("sm.addInput", { name: "hoot", type: "trigger" });
+    ed.execute("sm.addState", { name: "Alert", animation: "Alert" });
+    ed.execute("sm.addState", { name: "Hoot", animation: "Hoot", speed: 2 });
+    const go = (from: string, to: string, conditions: object[], duration: number, exitTime: number | null = null) => ed.execute("sm.addTransition", { from, to, conditions, duration, exitTime });
+    go("Idle", "Alert", [{ input: "hover", value: true }], 0.25);
+    go("Alert", "Idle", [{ input: "hover", value: false }], 0);
+    go("any", "Hoot", [{ input: "hoot", op: "fired" }], 0);
+    go("Hoot", "Alert", [{ input: "hover", value: true }], 0, 1);
+    go("Hoot", "Idle", [{ input: "hover", value: false }], 0, 1);
+    go("Alert", "Hoot", [{ input: "level", op: ">=", value: 3 }], 0);
+    go("Alert", "Idle", [{ input: "hover", op: ">", value: 1 }], 0);
+    go("Idle", "Hoot", [], 0, 0.5);
+    ed.execute("sm.addListener", { nodeId: owl, event: "enter", input: "hover", action: "set", value: true });
+    ed.execute("sm.addListener", { nodeId: owl, event: "leave", input: "hover", action: "set", value: false });
+    ed.execute("sm.addListener", { nodeId: owl, event: "click", input: "hoot" });
+    ed.execute("sm.addListener", { nodeId: owl, event: "click", input: "level", action: "set", value: 3 });
+    ed.execute("sm.addListener", { nodeId: leaf, event: "down", input: "hover", action: "toggle" });
+    const warnings: string[] = [];
+    const { json } = unzipDotLottie(exportDotLottie(ed.doc, warnings));
+
+    expect(json("manifest.json")).toMatchObject({ animations: [{ id: idle }, { id: alert }, { id: hoot }], stateMachines: [{ id: sm, name: "Owl" }], initial: { animation: hoot, stateMachine: sm } });
+    const bool = (inputName: string, compareTo: boolean) => ({ type: "Boolean", inputName, conditionType: "Equal", compareTo });
+    const toHoot = { type: "Transition", toState: "Hoot", guards: [{ type: "Event", inputName: "hoot" }] };
+    const state = (name: string, animation: string | undefined, loop: boolean) => ({ type: "PlaybackState", name, animation, loop, autoplay: true });
+    expect(json(`s/${sm}.json`)).toEqual({
+      initial: "Idle",
+      states: [
+        { ...state("Idle", idle, true), transitions: [{ type: "Transition", toState: "Alert", guards: [bool("hover", true)] }, toHoot] },
+        {
+          ...state("Alert", alert, false),
+          transitions: [{ type: "Transition", toState: "Idle", guards: [bool("hover", false)] }, toHoot, { type: "Transition", toState: "Hoot", guards: [{ type: "Numeric", inputName: "level", conditionType: "GreaterThanOrEqual", compareTo: 3 }] }],
+        },
+        {
+          ...state("Hoot", hoot, false),
+          speed: 2,
+          entryActions: [{ type: "SetBoolean", inputName: "Hoot done", value: false }],
+          transitions: [
+            { type: "Transition", toState: "Alert", guards: [bool("hover", true), bool("Hoot done", true)] },
+            { type: "Transition", toState: "Idle", guards: [bool("hover", false), bool("Hoot done", true)] },
+          ],
+        },
+      ],
+      interactions: [
+        { type: "PointerEnter", layerName: "Owl", actions: [{ type: "SetBoolean", inputName: "hover", value: true }] },
+        { type: "PointerExit", layerName: "Owl", actions: [{ type: "SetBoolean", inputName: "hover", value: false }] },
+        { type: "Click", layerName: "Owl", actions: [{ type: "Fire", inputName: "hoot" }, { type: "SetNumeric", inputName: "level", value: 3 }] },
+        { type: "OnComplete", stateName: "Hoot", actions: [{ type: "SetBoolean", inputName: "Hoot done", value: true }] },
+      ],
+      inputs: [
+        { type: "Boolean", name: "hover", value: false },
+        { type: "Numeric", name: "level", value: 2 },
+        { type: "Event", name: "hoot" },
+        { type: "Boolean", name: "Hoot done", value: false },
+      ],
+    });
+    expect(warnings).toEqual([
+      expect.stringMatching(/^state machine "Owl": transition Idle → Hoot not exported: exitTime 0.5 on a loop clip/),
+      expect.stringMatching(/^state machine "Owl": transition Alert → Idle not exported: no dotLottie guard for "hover > 1"/),
+      'state machine "Owl": crossfades play as cuts (dotLottie players switch animations at once): Idle → Alert 0.25 s',
+      expect.stringMatching(/^state machine "Owl": down listener on "Leaf" not exported: dotLottie interactions target top-level layers only/),
+      expect.stringMatching(/^state machine "Owl" is s\d+: dotlottie-web runs it only when the page passes stateMachineId/),
+    ]);
   });
 
   it.each([
