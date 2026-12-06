@@ -87,14 +87,23 @@ function coverage(doc: AnimaDocument, id: string, leaves: string[]): Uint8Array 
   return mask;
 }
 
+function animated(doc: AnimaDocument, id: string): boolean {
+  const tracked = new Set(doc.animations.flatMap((a) => a.tracks.map((t) => t.nodeId)));
+  for (let n: string | null = id; n; n = doc.nodes[n]?.parent ?? null) if (tracked.has(n)) return true;
+  return false;
+}
+
 // Pairs of leaves whose painted pixels (antialiasing included) intersect: only their front/back relation is
-// visible, so only it must survive a regrouping. Keys are "a b" with a drawn before b.
+// visible, so only it must survive a regrouping. Keys are "a b" with a drawn before b. The rest pose says nothing
+// about a shape that moves, so an animated one (own or ancestor tracks) pairs with every other shape.
 export function overlappingPairs(doc: AnimaDocument): Set<string> {
   const leaves = leafOrder(doc);
-  const masks = leaves.map((id) => coverage(doc, id, leaves));
+  const moving = leaves.map((id) => animated(doc, id));
+  const masks = leaves.map((id, i) => (moving[i] ? new Uint8Array(0) : coverage(doc, id, leaves)));
   const pairs = new Set<string>();
   leaves.forEach((a, i) =>
     leaves.slice(i + 1).forEach((b, k) => {
+      if (moving[i] || moving[i + 1 + k]) return void pairs.add(`${a} ${b}`);
       const ma = masks[i]!;
       const mb = masks[i + 1 + k]!;
       for (let p = 0; p < ma.length; p++)

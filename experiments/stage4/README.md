@@ -189,7 +189,8 @@ at `127.0.0.1:11434` only.
   lifted over a node it overlaps) to a copy, and fails unless it is rejected with document and history unchanged.
 - **Stacking is checked on overlapping pairs only**: vtracer's stacked order puts disjoint fills between a part's
   members (the head fill below the legs), so a strict draw-order rule would reject every head in A with no visible
-  change. Finding the pairs renders each shape alone and compares masks pairwise, O(n^2) in shapes.
+  change. Finding the pairs renders each shape alone at rest and compares masks pairwise, O(n^2) in shapes; a
+  shape with tracks on itself or an ancestor counts as overlapping every other shape.
 - **Smoke test** ([`smoke.ts`](smoke.ts)): the same request for every case: the part named `tail` rotates 0, 25, 0,
   -25, 0 degrees from its rest angle over 2 s, then `head` lifts 40 units and settles; a 9-frame contact sheet; changed pixels outside
   the moving part's swept bounds; `recognized.anima` and `animated.anima` saved and reloaded.
