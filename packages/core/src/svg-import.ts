@@ -1129,6 +1129,11 @@ function shapeContours(st: State, el: XmlEl, tag: string): SvgContour[] {
   return [];
 }
 
+/** `tag` is passed separately so callers can match more loosely than the importer does. */
+export function elementContours(el: XmlEl, tag: string, vw: number, vh: number, warn: (m: string) => void): SvgContour[] {
+  return shapeContours({ ids: new Map(), rules: [], warn, vw, vh, useStack: new Set() }, el, tag);
+}
+
 function pathNode(st: State, name: string, opacity: number, style: Style, local: SvgContour[], m: Matrix): SvgNode | null {
   if (!local.length) return null;
   let box: Box | null | undefined;

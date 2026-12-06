@@ -1,4 +1,4 @@
-import { mulMatrix, parseLength, parsePath, parseTransform, parseXml, type Matrix, type XmlEl } from "./svg-import.js";
+import { elementContours, mulMatrix, parseLength, parseTransform, parseXml, type Matrix, type XmlEl } from "./svg-import.js";
 
 export interface SvgVetLimits {
   maxBytes: number;
@@ -46,6 +46,7 @@ const ACTIVE = new Set(["script", "foreignobject", "iframe", "embed", "object", 
 const RASTER = new Set(["image", "feimage"]);
 const UNSUPPORTED = new Set(["pattern", "marker"]);
 const NO_NUMBERS = new Set(["id", "class"]);
+const SHAPES = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
 const NUM_G = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
 const URL_START = /url\(/gi;
 const LOCAL_URL = /url\(\s*(['"]?)#[^'"()\\\s]*\1\s*\)/iy;
@@ -110,7 +111,7 @@ export function vetSvg(src: string, limits: Partial<SvgVetLimits> = {}): SvgVetR
     for (const [name, value] of Object.entries(el.attrs)) checkAttr(name, value, at, lim, err);
     let m = el.attrs.transform ? parseTransform(el.attrs.transform, (t) => err(`transform: ${at}: ${t}`)) : null;
     if (tag === "use") m = mulMatrix(m ?? IDENTITY, [1, 0, 0, 1, len(el.attrs.x), len(el.attrs.y)]);
-    info.set(el, { at, tag, m, shape: shapeOf(el, tag, len, (t) => err(`path: ${at}: ${t}`)) });
+    info.set(el, { at, tag, m, shape: shapeOf(el, tag, ref, (t) => err(`path: ${at}: ${t}`)) });
     for (let i = el.children.length - 1; i >= 0; i--) stack.push({ el: el.children[i], ns });
   }
 
@@ -129,31 +130,11 @@ function rootExtent(root: XmlEl | undefined): number {
   return Math.max(parseLength(root?.attrs.width, 0) ?? 0, parseLength(root?.attrs.height, 0) ?? 0) || 300;
 }
 
-function shapeOf(el: XmlEl, tag: string, num: (s: string | undefined) => number, warn: Err): ElInfo["shape"] {
-  const a = el.attrs;
-  switch (tag) {
-    case "path": {
-      const anchors = parsePath(a.d ?? "", warn).flatMap((c) => c.points);
-      const handles = anchors.flatMap((p) => [{ x: p.x + p.inX, y: p.y + p.inY }, { x: p.x + p.outX, y: p.y + p.outY }]);
-      return { count: anchors.length, pts: [...anchors, ...handles] };
-    }
-    case "polyline":
-    case "polygon": {
-      const v = (a.points ?? "").match(NUM_G)?.map(Number) ?? [];
-      return { count: 0, pts: Array.from({ length: v.length >> 1 }, (_, i) => ({ x: v[2 * i], y: v[2 * i + 1] })) };
-    }
-    case "rect":
-      return { count: 4, pts: [{ x: num(a.x), y: num(a.y) }, { x: num(a.x) + num(a.width), y: num(a.y) + num(a.height) }] };
-    case "circle":
-    case "ellipse": {
-      const rx = num(a.rx ?? a.r);
-      const ry = num(a.ry ?? a.r);
-      return { count: 4, pts: [{ x: num(a.cx) - rx, y: num(a.cy) - ry }, { x: num(a.cx) + rx, y: num(a.cy) + ry }] };
-    }
-    case "line":
-      return { count: 2, pts: [{ x: num(a.x1), y: num(a.y1) }, { x: num(a.x2), y: num(a.y2) }] };
-  }
-  return null;
+function shapeOf(el: XmlEl, tag: string, ref: number, warn: Err): ElInfo["shape"] {
+  if (!SHAPES.has(tag)) return null;
+  const anchors = elementContours(el, tag, ref, ref, warn).flatMap((c) => c.points);
+  const handles = anchors.flatMap((p) => [{ x: p.x + p.inX, y: p.y + p.inY }, { x: p.x + p.outX, y: p.y + p.outY }]);
+  return { count: anchors.length, pts: [...anchors, ...handles] };
 }
 
 /** Visits the tree as rendered, re-entering `<use>` targets, and aborts as soon as a budget is exceeded. */
@@ -168,7 +149,7 @@ function walkRendered(root: XmlEl, info: Map<XmlEl, ElInfo>, ids: Map<string, Xm
     if (m !== parent) checkMatrix(m, at, lim, err);
     if (shape) {
       if (++stats.paths > lim.maxPaths) throw new Abort(`paths: more than ${lim.maxPaths}, counting <use> expansion`);
-      stats.points += shape.count || shape.pts.length;
+      stats.points += shape.count;
       if (stats.points > lim.maxPoints) throw new Abort(`points: more than ${lim.maxPoints}, counting <use> expansion`);
       const outside = (p: Pt) => !(Math.abs(m[0] * p.x + m[2] * p.y + m[4]) <= lim.maxAbsCoord && Math.abs(m[1] * p.x + m[3] * p.y + m[5]) <= lim.maxAbsCoord);
       if (shape.pts.some(outside)) err(`number: ${at} reaches a point outside ±${lim.maxAbsCoord}`);
