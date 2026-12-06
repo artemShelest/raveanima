@@ -29,9 +29,12 @@ SNAPSHOT_SHA256 = {
     "modeling_unlimitedsvg.py": "70441ac5ab818a2f0f20b310f82b928939e26dc32d0d2c3a4d1a7c1b8b3f2911",
     "model-00001-of-000001.safetensors": "50b172bc0f6537cb5c941f3fd0e449e0a96758f2dafde79d42799c648f818cdc",
 }
+OLLAMA_MODELS = {
+    "markldn": ("hf.co/markldn/Unlimited-SVG-GGUF:Q8_0", "4aacb3b4277c92d0eb9ba5e1fe13f76b6989f54cbdf281c1a9aa5d4491469444"),
+    "pragmaticl": ("hf.co/Pragmaticl/Unlimited-SVG-GGUF:Q8_0", "0a23981b32bedc7f47497bd835c8d6a5f0c6cc3d3a56d030aa2aa14783631a05"),
+}
 OLLAMA_PORT = 11434
-OLLAMA_MODEL = "hf.co/markldn/Unlimited-SVG-GGUF:Q8_0"
-OLLAMA_DIGEST = "4aacb3b4277c92d0eb9ba5e1fe13f76b6989f54cbdf281c1a9aa5d4491469444"
+OLLAMA_MODEL, OLLAMA_DIGEST = OLLAMA_MODELS["markldn"]
 OLLAMA_OPTIONS = {"temperature": 0, "num_ctx": 32768, "num_predict": MAX_NEW_TOKENS, "seed": 0}
 GIB = 2**30
 
@@ -199,8 +202,14 @@ def ollama_generate(image_b64, keep_alive):
     return r, (time.perf_counter() - t0) * 1000
 
 
-def run_ollama(image_path, out_dir):
+def run_ollama(port, model, image_path, out_dir):
     import base64
+
+    global OLLAMA_PORT, OLLAMA_MODEL, OLLAMA_DIGEST
+    if not port.isdigit() or not 0 < int(port) < 65536 or model not in OLLAMA_MODELS:
+        raise SystemExit(f"bad Ollama port {port!r} or model {model!r} (one of {', '.join(OLLAMA_MODELS)})")
+    OLLAMA_PORT = int(port)
+    OLLAMA_MODEL, OLLAMA_DIGEST = OLLAMA_MODELS[model]
 
     tag = next((m for m in ollama("/api/tags")["models"] if m["name"] == OLLAMA_MODEL), None)
     if tag is None or tag["digest"] != OLLAMA_DIGEST:

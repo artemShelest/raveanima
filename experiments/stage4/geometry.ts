@@ -15,7 +15,8 @@ const HERE = fileURLToPath(new URL(".", import.meta.url));
 const PYTHON = join(HERE, ".venv/bin/python");
 
 const USAGE = `Usage: npx tsx experiments/stage4/geometry.ts [--pipeline vtracer|unlimited-svg] [--fixture fixtures/cat.png] [--out dir]
-  [--vtracer '{"filter_speckle":8}'] [--runtime transformers|ollama] [--usvg-python path] [--usvg-model snapshot-dir]`;
+  [--vtracer '{"filter_speckle":8}'] [--runtime transformers|ollama] [--usvg-python path] [--usvg-model snapshot-dir]
+  [--ollama-port 11434] [--ollama-model markldn|pragmaticl]`;
 
 const VTRACER_DEFAULTS = {
   clustering: "color-cluster",
@@ -36,6 +37,8 @@ const Args = z.object({
   runtime: z.enum(["transformers", "ollama"]).default("transformers"),
   "usvg-python": z.string().default(process.env.USVG_PYTHON ?? join(HERE, ".venv-usvg/bin/python")),
   "usvg-model": z.string().optional().transform((v) => v ?? process.env.USVG_MODEL),
+  "ollama-port": z.coerce.number().int().min(1).max(65535).default(11434),
+  "ollama-model": z.enum(["markldn", "pragmaticl"]).default("markldn"),
   fixture: z.string().default(join(HERE, "fixtures/cat.png")),
   out: z.string().optional(),
   vtracer: z.string().default("{}").transform((s, ctx) => {
@@ -77,7 +80,7 @@ const pipelines: Record<Args["pipeline"], Pipeline> = {
   "unlimited-svg": (args, _ref, out) => {
     const model = args["usvg-model"];
     if (args.runtime === "transformers" && !model) throw new Error("--usvg-model (or USVG_MODEL) must name the model snapshot");
-    const runtimeArgs = args.runtime === "transformers" ? [resolve(model!)] : [];
+    const runtimeArgs = args.runtime === "transformers" ? [resolve(model!)] : [String(args["ollama-port"]), args["ollama-model"]];
     const r = runPython(args["usvg-python"], "unlimited_svg.py", [args.runtime, ...runtimeArgs, resolve(args.fixture), out]);
     const res = PipelineRun.safeParse(r);
     if (!res.success) throw new Error(`unlimited_svg.py returned an unexpected result: ${res.error.message}`);
@@ -86,7 +89,7 @@ const pipelines: Record<Args["pipeline"], Pipeline> = {
 };
 
 function parseCli(argv: string[]): Args {
-  const { values } = parseArgs({ args: argv, options: Object.fromEntries(["pipeline", "runtime", "fixture", "out", "vtracer", "usvg-python", "usvg-model"].map((k) => [k, { type: "string" as const }])) });
+  const { values } = parseArgs({ args: argv, options: Object.fromEntries(["pipeline", "runtime", "fixture", "out", "vtracer", "usvg-python", "usvg-model", "ollama-port", "ollama-model"].map((k) => [k, { type: "string" as const }])) });
   const res = Args.safeParse(values);
   if (!res.success) throw new Error(`${res.error.issues.map((i) => `--${i.path.join(".")}: ${i.message}`).join("; ")}\n${USAGE}`);
   return res.data;

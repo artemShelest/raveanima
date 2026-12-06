@@ -41,7 +41,9 @@ no proxy, no redirects) and refuses a model whose digest is not the recorded one
 `f54081eec87ea8d3d93a6103e026ef5bdd2ee8f8`, Ollama manifest `4aacb3b4277c`, F16 projector) is the one Ollama
 accepts. The [Pragmaticl GGUF](https://huggingface.co/Pragmaticl/Unlimited-SVG-GGUF) (revision
 `98c99f44e7022b88b13a04e0658592c85e73f9b2`) fails every request: Ollama cannot load its projector (`Failed to load
-CLIP model`); its model card requires a patched llama.cpp.
+CLIP model`); its model card requires a patched llama.cpp. `--ollama-port` and `--ollama-model markldn|pragmaticl`
+point the runner at another loopback Ollama, such as the [patched runtime](#patched-ollama-runtime), with each
+model's digest pinned in `OLLAMA_MODELS`.
 
 ## Fixture
 
@@ -56,6 +58,7 @@ npx tsx experiments/stage4/geometry.ts --pipeline vtracer
 npx tsx experiments/stage4/geometry.ts --vtracer '{"hierarchical":"cutout"}'
 npx tsx experiments/stage4/geometry.ts --pipeline unlimited-svg --usvg-model <snapshot-dir>
 npx tsx experiments/stage4/geometry.ts --pipeline unlimited-svg --runtime ollama
+npx tsx experiments/stage4/geometry.ts --pipeline unlimited-svg --runtime ollama --ollama-port 11435 --ollama-model pragmaticl
 ```
 
 | Flag | Default | Meaning |
@@ -146,9 +149,46 @@ brackets: background (1), tail (1), far-legs (2), body (1), ears (3), head (1), 
   RAM. Loads above are from the page cache; a first load from disk measured 27.5 s cold under Ollama (13.6 s load)
   and 11.7 s under Transformers.
 
-The working runtime is not Ollama, and the Ollama runtime gives wrong geometry, most likely because it does not
-reproduce the model's preprocessing. The decision this needed under the [runtime gate](PLAN.md#runtime-gate) is
-recorded in [Stage 4's status](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-done).
+Stock Ollama gives wrong geometry because it does not reproduce the model's preprocessing; a patched runtime
+does (below). The decision under the [runtime gate](PLAN.md#runtime-gate) is in
+[Stage 4's status](../../docs/PRODUCT_VISION.md#4--drawing-and-reference-recognition-done).
+
+### Patched Ollama runtime
+
+Ollama runs DeepSeek-OCR-style projectors through llama.cpp's `libmtmd`, which hard-codes a 1024 global view and
+640 tiles for them (`tools/mtmd/clip.cpp`, `PROJECTOR_TYPE_DEEPSEEKOCR`); only the tile counts are read from GGUF
+metadata, and nothing in a Modelfile, the API or the environment reaches the view size. That is the 1207-token input
+above. Ollama 0.40.10 (llama.cpp `b11803`) and the latest release, 0.40.21 (`e0e730131950`, llama.cpp `b12973`), both
+behave this way: 0.40.21 unpatched gives 1207 tokens and 22.64 / 18.14 % on the cat.
+
+The [Xylolabs patch](https://huggingface.co/Xylolabs/Unlimited-SVG-GGUF) `llama.cpp-unlimited-svg.patch` (SHA-256
+`517be2c46e64cf9d17079ac3e31ef3a73b3d8d00f385bbb2d129c9d3ae682167`, the same file the Pragmaticl card names, base
+llama.cpp `ce94c097`) fixes it. Its `mtmd` part (4 files, +50 / -11) reads `clip.vision.preproc_image_size` as the
+global view, treats `preproc_max_tiles` 0 as no tiles, drops the extra newline after the image, computes the 2048
+view's SAM global attention one head at a time (avoiding a 12 GiB bias), and accepts projector type `unlimitedsvg`.
+It has no network or build-script changes. The same change is open upstream as
+[llama.cpp #33456](https://github.com/ggml-org/llama.cpp/pull/33456); stock Ollama should need no change of its own
+once a llama.cpp release with it is vendored (inferred, not tested).
+
+Build, all in user space, without touching the system install: extract the official `ollama-linux-amd64.tar.zst`
+of 0.40.21 (SHA-256 `cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b`, as in the release's
+`sha256sum.txt`); configure Ollama's own llama.cpp with `cmake -S llama/server --preset cpu` from the 0.40.21
+source (it fetches `b12973`, onto which the patch applies cleanly); apply the patch's `mtmd` hunks, build only the
+`mtmd` target (about 1.5 min; no Go or nvcc needed); replace `lib/ollama/libmtmd.so.1.1.0` in the extracted
+release. Serve it on loopback with its own store:
+`OLLAMA_HOST=127.0.0.1:11435 OLLAMA_MODELS=<store> <release>/bin/ollama serve`.
+
+![patched runtime, Pragmaticl Q8_0: reference, resvg render, RaveAnima import render](cat-ollama-patched.jpg)
+
+| Model on the patched runtime | Tokens | Ref -> SVG | SVG -> import | Latency | Peak VRAM | Groups |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pragmaticl Q8_0 (`0a23981b32be`) | 1060 in, 972 out | 2.24 / 1.30 % | 0.07 / 0.02 % | cold 4.6 s (2.1 load), warm 1.7 s | 8.0 GiB (Ollama: 6.75) | 11 named, incl. `tail`, `head`, `far-legs`, `near-leg`, `rear-leg` |
+| markldn Q8_0 + `preproc_image_size` 2048, tiles 0 (local copy, tensors untouched) | 1060 in, 971 out | 2.09 / 1.04 % | 0.07 / 0.02 % | cold 4.5 s, warm 1.7 s | 8.0 GiB | 10 named: the Transformers set with `nose` and `whiskers` for `mouth` |
+
+The input matches upstream's single 2048 view (1060 tokens), and the cat beats the Transformers run (3.72 / 2.40 %)
+at about half its memory: outlines, tail, ears, eye highlight, nose and whiskers are in place. Pragmaticl paints
+the far ear body orange; the markldn copy keeps it dark. A first load from disk took 37.5 s (0.40.21, markldn). The markldn metadata
+keys do nothing on an unpatched runtime.
 
 ## Semantic recognition
 
