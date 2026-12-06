@@ -206,7 +206,7 @@ def run_ollama(port, model, image_path, out_dir):
     import base64
 
     global OLLAMA_PORT, OLLAMA_MODEL, OLLAMA_DIGEST
-    if not port.isdigit() or not 0 < int(port) < 65536 or model not in OLLAMA_MODELS:
+    if not port.isascii() or not port.isdigit() or not 0 < int(port) < 65536 or model not in OLLAMA_MODELS:
         raise SystemExit(f"bad Ollama port {port!r} or model {model!r} (one of {', '.join(OLLAMA_MODELS)})")
     OLLAMA_PORT = int(port)
     OLLAMA_MODEL, OLLAMA_DIGEST = OLLAMA_MODELS[model]
