@@ -182,8 +182,8 @@ at `127.0.0.1:11434` only.
   Those checks: no shape deleted; no two overlapping shapes swap front and back; every shape keeps its world matrix,
   effective visibility, opacity and group effects; no node changes parent while it, an old or a new ancestor has
   transform, opacity or visibility tracks; the camera group is untouched; a clip group keeps its first child (the
-  mask) in place; the render matches (no pixel off by more than 8); only names, parents, transforms and group children change; a deleted node is a group that had children
-  and no tracks; a pivot never moves on a node with rotation or scale tracks. A pivot farther outside the part than
+  mask) in place; the render matches (no RGBA channel off by more than 8); only names, parents, transforms and
+  group children change; a deleted node is a group that had children and no tracks; a pivot never moves on a node with rotation or scale tracks. A pivot farther outside the part than
   the `packages/agent` scene-check margin is dropped. The plan is applied through `applyPlan` as one undo step that
   rolls back on any failure. Each run first applies a plan that must restack (a node grouped with the last one,
   lifted over a node it overlaps) to a copy, and fails unless it is rejected with document and history unchanged.

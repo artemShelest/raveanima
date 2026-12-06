@@ -63,7 +63,8 @@ export function pixelDiff(a: Raster, b: Raster, threshold: number, outside?: (x:
   for (let i = 0; i < a.data.length; i += 4) {
     const p = i / 4;
     if (outside && !outside(p % a.width, Math.floor(p / a.width))) continue;
-    const d = Math.max(Math.abs(a.data[i]! - b.data[i]!), Math.abs(a.data[i + 1]! - b.data[i + 1]!), Math.abs(a.data[i + 2]! - b.data[i + 2]!));
+    let d = 0;
+    for (let c = 0; c < 4; c++) d = Math.max(d, Math.abs(a.data[i + c]! - b.data[i + c]!));
     maxChannel = Math.max(maxChannel, d);
     if (d > threshold) differing++;
   }
