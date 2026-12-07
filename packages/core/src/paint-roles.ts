@@ -59,12 +59,13 @@ export function fillClasses(mode: InkMode): PaintClass[] {
   return [...(m.neutral ? (["neutral"] as const) : []), ...(m.accent ? (["accent"] as const) : [])];
 }
 
-export type PaintRole = "fill" | "stroke" | "text" | "background" | "effect" | "opacity" | "image";
+export type PaintRole = "fill" | "knockout" | "stroke" | "text" | "background" | "effect" | "opacity" | "image";
 export type PaintIssueKind = "offPalette" | "wrongRole" | "paperFill" | "defaultFill" | "gradient" | "effect" | "alpha" | "raster" | "background";
 
 /** Swatches a role may use; fill and stroke may also be none. Effects, partial opacity and images allow nothing. */
 export function roleSwatches(mode: InkMode, role: PaintRole, palette: InkPalette): Color[] {
   if (role === "fill") return fillClasses(mode).flatMap((k) => palette[k as keyof InkPalette]);
+  if (role === "knockout") return palette.paper;
   if (role === "stroke" || role === "text") return palette.ink;
   if (role === "background") return palette.paper;
   return [];
@@ -85,7 +86,7 @@ export interface PaintIssue {
 
 export interface PaintUse {
   nodeId: string;
-  role: "fill" | "stroke" | "text";
+  role: "fill" | "knockout" | "stroke" | "text";
   color: Color;
   cls: PaintClass;
 }
@@ -158,6 +159,12 @@ export function drawnNodes(doc: AnimaDocument): { node: AnimaNode; opacity: numb
 }
 
 export const isClosedShape = (n: AnimaNode) => n.type !== "path" || n.closed || n.subpaths.some((s) => s.closed);
+// A closed two-point path is a line: it has no inside to see through or to fill.
+export const hasInside = (n: AnimaNode) =>
+  n.type === "path" ? [{ closed: n.closed, points: n.points }, ...n.subpaths].some((c) => c.closed && c.points.length > 2) : n.type !== "group" && n.type !== "text" && n.type !== "image";
+/** A paper fill on such a shape is a knockout (docs/INK_STYLE_EXPERIMENTS.md#occlusion). */
+export const isKnockoutShape = (n: AnimaNode) => hasInside(n) && strokeShows(n);
+const strokeShows = (n: AnimaNode) => !!n.stroke && n.stroke.width > 0 && paintShows(n.stroke.paint);
 
 /** Fills count only on closed shapes, as every renderer and export draws them. */
 export function nodePaints(n: AnimaNode): { role: PaintUse["role"]; paint: Paint }[] {
@@ -172,13 +179,14 @@ const alphaOf = (c: string) => (isColor(c) ? parseColor(c).a : 1);
 export const paintShows = (p: Paint) => paintColors(p).some((c) => alphaOf(c) > 0);
 
 function colorIssue(role: PaintUse["role"], color: Color, cls: PaintClass, mode: InkMode): PaintIssueKind | null {
+  if (role === "knockout") return null;
   if ((role === "fill" ? fillClasses(mode) : ["ink"]).includes(cls)) return null;
   if (role === "fill" && isColor(color) && opaqueHex(color) === DEFAULT_FILL) return "defaultFill";
   if (role === "fill" && cls === "paper") return "paperFill";
   return ["ink", ...fillClasses(mode)].includes(cls) ? "wrongRole" : "offPalette";
 }
 
-function scanFrame(doc: AnimaDocument, mode: InkMode, classify: Classifier, at: string, out: { issues: PaintIssue[]; uses: PaintUse[]; openFills: string[] }): void {
+function scanFrame(doc: AnimaDocument, mode: InkMode, classify: Classifier, at: string, insides: ReadonlySet<string>, out: { issues: PaintIssue[]; uses: PaintUse[]; openFills: string[] }): void {
   const add = (kind: PaintIssueKind, n: AnimaNode | null, role: PaintRole, paint: string, cls?: PaintClass) => out.issues.push({ kind, nodeId: n?.id ?? null, name: n?.name ?? "artboard", role, paint, ...(cls ? { cls } : {}), at });
   const bg = classify(doc.background);
   if (bg !== "paper" || alphaOf(doc.background) < 1) add("background", null, "background", doc.background, bg);
@@ -187,10 +195,12 @@ function scanFrame(doc: AnimaDocument, mode: InkMode, classify: Classifier, at: 
     if (n.blur > 0) add("effect", n, "effect", `blur ${n.blur}`);
     if (n.shadow) add("effect", n, "effect", `shadow ${n.shadow.color}`);
     if (n.type !== "group" && opacity < 1) add("alpha", n, "opacity", `opacity ${+opacity.toFixed(3)}`);
-    for (const { role, paint } of nodePaints(n)) {
-      if (paint.type === "linear" || paint.type === "radial") add("gradient", n, role, `${paint.type} gradient`);
+    const knockout = n.fill.type === "solid" && insides.has(n.id) && strokeShows(n);
+    for (const { role: drawnAs, paint } of nodePaints(n)) {
+      if (paint.type === "linear" || paint.type === "radial") add("gradient", n, drawnAs, `${paint.type} gradient`);
       for (const color of paintColors(paint).filter((c) => alphaOf(c) > 0)) {
         const cls = classify(color);
+        const role = drawnAs === "fill" && knockout && cls === "paper" ? "knockout" : drawnAs;
         out.uses.push({ nodeId: n.id, role, color, cls });
         if (alphaOf(color) < 1) add("alpha", n, role, color, cls);
         const kind = colorIssue(role, color, cls, mode);
@@ -213,6 +223,7 @@ export function checkPaintRoles(doc: AnimaDocument, mode: InkMode, opts: { accen
   const given = opts.times?.filter(known) ?? [];
   const times = given.length ? given : sampled.times;
   const view = paintView(doc);
+  const insides = new Set(Object.values(doc.nodes).filter(hasInside).map((n) => n.id));
   const issues = new Map<string, PaintIssue>();
   const uses = new Map<string, PaintUse>();
   const openFills = new Set<string>();
@@ -222,7 +233,7 @@ export function checkPaintRoles(doc: AnimaDocument, mode: InkMode, opts: { accen
     const scans = [{ doc: frame, at: label }, ...(tone !== "color" ? [{ doc: toned(frame), at: `${label}, rendered in tone ${tone}` }] : [])];
     scans.forEach((s, i) => {
       const out = { issues: [] as PaintIssue[], uses: [] as PaintUse[], openFills: [] as string[] };
-      scanFrame(s.doc, mode, classify, s.at, out);
+      scanFrame(s.doc, mode, classify, s.at, insides, out);
       out.issues.forEach((x) => issues.has(paintIssueKey(x)) || issues.set(paintIssueKey(x), x));
       if (i > 0) return;
       out.uses.forEach((u) => uses.set(`${u.nodeId}|${u.role}|${u.color}`, u));

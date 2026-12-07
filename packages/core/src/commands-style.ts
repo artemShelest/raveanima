@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { parseColor } from "./color.js";
+import { solid } from "./doc.js";
 import { defineCommand, type CommandDef } from "./editor.js";
+import { knockoutCandidates } from "./knockout.js";
 import { checkPaintRoles, DEFAULT_ACCENT, INK_MODES, INK_SWATCHES, type InkMode } from "./paint-roles.js";
 import { BOIL_MAX, CADENCES, DEFAULT_STYLE, docStyle, SEED_MAX, TONES } from "./style.js";
 import type { Cadence, DocStyle, Tone } from "./types.js";
@@ -55,6 +58,22 @@ export const styleCommands: CommandDef[] = [
     run: ({ doc }, p) => {
       const { issues, notes, frames } = checkPaintRoles(doc, p.mode, { accent: p.accent });
       return { issues, notes, frames };
+    },
+  }),
+  defineCommand({
+    id: "style.knockout",
+    title: "Knock out hidden lines",
+    description:
+      "Fills with the paper colour (the artboard background) every closed, unfilled shape with a visible stroke through which a line of another object painted earlier shows, at any of 25 even samples of the active animation (t = 0 without one); " +
+      "a shape through which a line of its own object shows (a frame around its own parts) is left see-through. A shape's own object is the group it is in, nested groups included; at the top level or directly in the camera group it is alone. " +
+      "Shapes with a trim, or a fill, stroke, trim, opacity or visibility track, are skipped. ids: nodes to consider (groups include their descendants), default the whole scene. Returns {ids, paper}: the shapes filled.",
+    params: z.strictObject({ ids: z.array(z.string()).min(1).optional() }),
+    mutates: true,
+    run: ({ doc }, p) => {
+      if (parseColor(doc.background).a < 1) throw new Error(`style.knockout: the artboard ${doc.background} is not opaque paper, so a knockout cannot hide what is behind it`);
+      const ids = knockoutCandidates(doc, p.ids);
+      for (const id of ids) doc.nodes[id]!.fill = solid(doc.background);
+      return { ids, paper: doc.background };
     },
   }),
 ];

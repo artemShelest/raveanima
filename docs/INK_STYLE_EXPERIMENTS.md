@@ -1,6 +1,6 @@
 # Ink drawing modes: prompt experiment and conditional style selector
 
-Status: proposed, engine feasibility checked; local-model smoke test run (Experiment B), prompt-only fails the gate, also [after the agent fixes](../experiments/ink-style/RESULTS.md#after-agent-fixes); selector contract and bounded paint and empty-scene repair in the agent, [product path, runs 1 to 3](../experiments/ink-style/RESULTS.md#product-selector); Style select in the desktop [Prompt panel](../README.md#prompt-panel).
+Status: proposed, engine feasibility checked; local-model smoke test run (Experiment B), prompt-only fails the gate, also [after the agent fixes](../experiments/ink-style/RESULTS.md#after-agent-fixes); selector contract and bounded paint and empty-scene repair in the agent, [product path, runs 1 to 3](../experiments/ink-style/RESULTS.md#product-selector); paper knockouts after each kept plan ([Occlusion](#occlusion), [offline measure](../experiments/ink-style/RESULTS.md#occlusion)); Style select in the desktop [Prompt panel](../README.md#prompt-panel).
 Baseline: main at `14cfa3866655aec8f89419528c17f6fee2d7a03a`.
 
 ## Objective
@@ -14,7 +14,7 @@ Support four flipbook drawing styles in addition to the current unrestricted dra
 | Strokes + shades | Yes | Grayscale | No |
 | Strokes + shades + accent | Yes | Grayscale | One hue family |
 
-Interpretation for this experiment: dark ink, white paper, flat gray tones (not mandatory gradients or drop shadows), and a single accent hue including lighter/darker variants. Accent denotes selective colored regions, not a global tint; the user may select the base color. Paper is the document background, not an artwork fill. White knockout shapes for occlusion are an explicit possible exception, not silently counted as ink-only fills. The examples use #202020 ink, #ffffff paper, #b0b0b0/#707070 neutral shades and #c44b35/#913629 accent variants. These are sample colors, not product defaults.
+Interpretation for this experiment: dark ink, white paper, flat gray tones (not mandatory gradients or drop shadows), and a single accent hue including lighter/darker variants. Accent denotes selective colored regions, not a global tint; the user may select the base color. Paper is the document background, not an artwork fill, except as a knockout: its own paint role ([Occlusion](#occlusion)). The examples use #202020 ink, #ffffff paper, #b0b0b0/#707070 neutral shades and #c44b35/#913629 accent variants. These are sample colors, not product defaults.
 
 ## Current implementation
 
@@ -95,7 +95,7 @@ One optional Style selector in the generation UI, separate from playback/flipboo
 - Strokes + shades
 - Strokes + shades + accent
 
-Show a simple accent color picker only for the two accent modes. No shade editor, style graph, per-object material system, new rendering backend, or raster filter in the first iteration, and no paper knockouts: a white fill fails the check (`paperFill`). Keep a project-scoped generation preference so subsequent prompts inherit the chosen mode and accent; old documents default to Auto. Use the existing generation request/settings surface when introduced; avoid speculative document-format changes until a persistence need exists. Manual vector editing remains unrestricted, and existing artwork is not silently recolored when a preset changes.
+Show a simple accent color picker only for the two accent modes. No shade editor, style graph, per-object material system, new rendering backend, or raster filter in the first iteration. Paper fills only as knockouts ([Occlusion](#occlusion)); any other white fill fails the check (`paperFill`). Keep a project-scoped generation preference so subsequent prompts inherit the chosen mode and accent; old documents default to Auto. Use the existing generation request/settings surface when introduced; avoid speculative document-format changes until a persistence need exists. Manual vector editing remains unrestricted, and existing artwork is not silently recolored when a preset changes.
 
 Implementation order:
 1. Compile each preset to an explicit generation instruction/palette contract. Keep semantic choice (where to shade, what to accent, which lines are visible) with the model.
@@ -103,7 +103,44 @@ Implementation order:
 3. Where the generation harness exists, share the setting and constraints across direct commands, SVG import, initial frame and follow-up edits. If a core command is necessary, add it to the common command registry first (see CLAUDE.md), then expose it to UI/CLI/MCP.
 4. Add unit tests for allowed palette/no-fill, defaults, unsupported effects, keyframe color leakage, and regression fixtures; render real previews/contact sheets and check SVG/Lottie outputs. Preserve undo, IDs, groups, animation tracks and legacy full-color behavior.
 
-Do not implement strokes-only by stripping all fills from a finished colored scene. It makes hidden lines visible, removes silhouettes that were originally fill-only, and can destroy shading geometry. Instead generate visible contour segments, keep occlusion with supported clip groups where appropriate (which need visual/export verification), or explicitly allow paper-color knockouts on opaque paper if the user wants them. No automatic universal style conversion in this scope. Flat gray/accent fill-only patches are legitimate; true line-art objects should retain editable strokes, not become outlined blobs.
+Do not implement strokes-only by stripping all fills from a finished colored scene. It makes hidden lines visible, removes silhouettes that were originally fill-only, and can destroy shading geometry. Instead generate visible contour segments, or keep occlusion with paper knockouts on opaque paper ([Occlusion](#occlusion)). No automatic universal style conversion in this scope. Flat gray/accent fill-only patches are legitimate; true line-art objects should retain editable strokes, not become outlined blobs.
+
+## Occlusion
+
+The model does not follow the hidden-line sentence of the contract
+([results](../experiments/ink-style/RESULTS.md#product-selector)), so unfilled shapes in front show the lines behind
+them. `style.knockout` (`packages/core/src/knockout.ts`) fills such shapes with the paper colour (the artboard
+background, which must be opaque); in an ink style the agent runs it over the whole scene after every kept plan,
+inside the plan's atomic apply and undo step (`SessionConfig.knockouts`, default on; [Ink
+style](../experiments/stage0/README.md#ink-style)). The model is not asked to make knockouts and is not allowed the
+command.
+
+Selection, at 25 even samples of the active clip from t = 0 to its end (t = 0 alone without one), in world
+coordinates:
+
+- Candidates: drawn leaves with an inside (a rect, ellipse, polygon or star, or a path with a closed contour of 3 or
+  more points; a closed two-point path is a line), a visible stroke, no visible fill, no trim, and no track on their
+  fill, stroke, trim, opacity or visibility.
+- A candidate is knocked out when, at some sample where it draws at full opacity, a line of another object painted
+  earlier shows through its inside: a point of that leaf's drawn outline (trim applied, sampled every world unit)
+  lies inside the candidate's fill region (its fill rule), farther from the candidate's outline than the two strokes'
+  half widths together (so a line grazing the rim under its stroke does not count), inside both leaves' clip masks,
+  and not under an opaque, non-paper fill painted between the two.
+- Its own object: the group the candidate is in, with that group's nested groups. A candidate through which a line
+  of its own object shows at any sample is never knocked out: it is a frame around its own parts (a bicycle frame
+  around its wheels' arcs, a head outline drawn after its eyes, a window frame after its panes), which a paper fill
+  would erase. A shape at the top level or directly in the camera group is an object alone.
+- Not removed: a knockout stays when a later edit moves things apart; it then draws paper over paper, or over a fill.
+
+Paint role: a solid fill of exactly the paper swatch on a shape with an inside and a visible stroke is a `knockout`
+(`checkPaintRoles`), allowed in every ink style, whoever wrote it; the check does not judge whether it hides
+anything. Paper on any other shape (no stroke, a line, a text), or a near-paper colour, still fails (`paperFill`,
+`offPalette`). Knockouts are ordinary fills, so every renderer and export draws them.
+
+Limits: the knockout hides everything inside the shape, fills included, so in shade and accent modes a wheel over a
+grey block turns white; two wheels of one bicycle can differ when only one has a line through it; a frame whose
+polygon holds its own wheels' arcs keeps showing other objects' lines; an arm drawn directly in the same group as
+the torso it overlaps is the same object, so it never hides the torso's lines (in a nested arm group it does).
 
 ## Completion
 
