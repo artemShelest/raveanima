@@ -33085,8 +33085,8 @@ function boxOf(pts) {
   return box;
 }
 var overlaps = (a, b) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
-function region(frame, n) {
-  const polys = flatten(frame, n.id, drawnRuns(n));
+function region(frame, n, runs = drawnRuns(n)) {
+  const polys = flatten(frame, n.id, runs);
   const edges = polys.flatMap((poly) => poly.map((p, i2) => [p, poly[(i2 + 1) % poly.length]]));
   return { edges, evenodd: n.type === "path" && n.fillRule === "evenodd", box: boxOf(polys.flat()) };
 }
@@ -33127,15 +33127,36 @@ function paintsLines(n, paper2) {
   if (n.type === "text" || n.type === "image") return false;
   return strokeShows2(n) || paintShows(n.fill) && isClosedShape(n) && !isPaper(n, paper2);
 }
-function densify(polys) {
-  return polys.flatMap(
-    (poly) => poly.flatMap((a, i2) => {
+function clipSegment(a, b, box) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [[-dx, a.x - box.x0], [dx, box.x1 - a.x], [-dy, a.y - box.y0], [dy, box.y1 - a.y]]) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+    if (t0 > t1) return null;
+  }
+  return [t0, t1];
+}
+function* samples(polys, box) {
+  for (const poly of polys)
+    for (let i2 = 0; i2 + 1 < poly.length; i2++) {
+      const a = poly[i2];
       const b = poly[i2 + 1];
-      if (!b) return [a];
-      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / STEP));
-      return Array.from({ length: steps }, (_, k) => ({ x: a.x + (b.x - a.x) * k / steps, y: a.y + (b.y - a.y) * k / steps }));
-    })
-  );
+      const span = clipSegment(a, b, box);
+      if (!span) continue;
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * (span[1] - span[0]) / STEP));
+      for (let k = 0; k <= steps; k++) {
+        const t = span[0] + (span[1] - span[0]) * k / steps;
+        yield { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      }
+    }
 }
 function objects(doc) {
   const camera = cameraGroup(doc)?.id;
@@ -33155,7 +33176,7 @@ function clipRegions(frame, id) {
     const g = frame.nodes[p];
     if (g?.type !== "group" || !g.clip || g.children.length < 2) continue;
     const mask = frame.nodes[g.children[0]];
-    if (mask && mask.type !== "group") out.push(region(frame, mask));
+    if (mask && mask.type !== "group") out.push(region(frame, mask, trimContours(nodeContours(mask), 0, 1, 0)));
   }
   return out;
 }
@@ -33186,6 +33207,8 @@ function hits(frame, candidates, objectOf, paper2, found, deadline) {
   const clipsOf = memo3((n) => clipRegions(frame, n.id));
   const clipped = (n, p) => clipsOf(n).every((r) => contains(r, p));
   const covering = memo3((n) => opaque(n) && hasInside(n) && !isPaper(n, paper2));
+  let ticks = 0;
+  const late2 = () => ++ticks % 256 === 0 && Date.now() > deadline;
   for (const near2 of drawn) {
     const id = near2.leaf.id;
     if (!candidates.has(id) || near2.opacity < 1 || found.other.has(id) && found.own.has(id)) continue;
@@ -33197,14 +33220,19 @@ function hits(frame, candidates, objectOf, paper2, found, deadline) {
       if (!overlaps(far.box, inside.box)) continue;
       const set2 = group !== null && far.ancestors.has(group) ? found.own : found.other;
       if (set2.has(id)) continue;
-      if (Date.now() > deadline) return false;
+      if (late2()) return false;
       const margin = nearHalf + halfStroke(frame, far.leaf);
       let covers;
       const covered = (p) => (covers ??= drawn.filter((c) => c.order > far.order && c.order < near2.order && c.opacity >= 1 && covering(c.leaf)).map((c) => c.leaf)).some(
         (c) => contains(regionOf(c), p) && clipped(c, p)
       );
-      far.pts ??= densify(far.polys);
-      if (far.pts.some((p) => contains(inside, p) && distance(inside, p) > margin && clipped(far.leaf, p) && clipped(near2.leaf, p) && !covered(p))) set2.add(id);
+      for (const p of samples(far.polys, inside.box)) {
+        if (late2()) return false;
+        if (contains(inside, p) && distance(inside, p) > margin && clipped(far.leaf, p) && clipped(near2.leaf, p) && !covered(p)) {
+          set2.add(id);
+          break;
+        }
+      }
     }
   }
   return true;

@@ -9,6 +9,10 @@ const group = (ed: Editor, name: string) => ed.execute<{ id: string }>("node.add
 // A vertical building edge at x 100, from y 0 to 200.
 const edge = (ed: Editor, parent?: string) => add(ed, "path", { name: "Edge", points: [{ x: 100, y: 0 }, { x: 100, y: 200 }], closed: false }, parent);
 const wheel = (ed: Editor, props: object = {}, parent?: string) => add(ed, "ellipse", { name: "Wheel", width: 60, height: 60, transform: { x: 100, y: 100 }, ...props }, parent);
+const clip = (ed: Editor, mask: object) => {
+  const group = ed.execute<{ id: string }>("node.group", { ids: [add(ed, "rect", { name: "Mask", visible: false, ...mask }), edge(ed)] }).id;
+  ed.execute("node.update", { id: group, props: { clip: true } });
+};
 const fade = (ed: Editor, nodeId: string) => {
   ed.execute("anim.new", { name: "Clip" });
   for (const time of [0, 1]) ed.execute("keyframe.set", { nodeId, prop: "opacity", time, value: 1 - time / 2 });
@@ -32,16 +36,9 @@ describe("style.knockout", () => {
       [],
     ],
     ["a line that paints nothing", (ed) => [ed.execute("node.update", { id: edge(ed), props: { stroke: null } }), wheel(ed)], []],
-    [
-      "a line clipped away inside the wheel",
-      (ed) => {
-        const mask = add(ed, "rect", { name: "Mask", width: 200, height: 40, transform: { x: 100, y: 20 }, visible: false });
-        const clip = ed.execute<{ id: string }>("node.group", { ids: [mask, edge(ed)] }).id;
-        ed.execute("node.update", { id: clip, props: { clip: true } });
-        wheel(ed);
-      },
-      [],
-    ],
+    ["a line clipped away inside the wheel", (ed) => [clip(ed, { width: 200, height: 40, transform: { x: 100, y: 20 } }), wheel(ed)], []],
+    ["a line in a trimmed mask, which clips by its whole outline", (ed) => [clip(ed, { width: 400, height: 300, transform: { x: 200, y: 150 }, trimEnd: 0.1 }), wheel(ed)], ["Wheel"]],
+    ["a line billions of units long behind the wheel", (ed) => [add(ed, "path", { name: "Horizon", points: [{ x: -1e9, y: 100 }, { x: 1e9, y: 100 }], closed: false }), wheel(ed)], ["Wheel"]],
     ["a wheel with an opacity track", (ed) => [edge(ed), fade(ed, wheel(ed))], []],
     ["a wheel in a group with an opacity track", (ed) => {
         edge(ed);

@@ -36,7 +36,6 @@ interface Painter extends Drawn {
   ancestors: Set<string>;
   polys: Pt[][];
   box: Box;
-  pts?: Pt[];
 }
 export interface KnockoutResult {
   ids: string[];
@@ -75,8 +74,8 @@ function boxOf(pts: Pt[]): Box {
 
 const overlaps = (a: Box, b: Box) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
 
-function region(frame: AnimaDocument, n: Leaf): Region {
-  const polys = flatten(frame, n.id, drawnRuns(n));
+function region(frame: AnimaDocument, n: Leaf, runs: Cubic[][] = drawnRuns(n)): Region {
+  const polys = flatten(frame, n.id, runs);
   const edges = polys.flatMap((poly) => poly.map((p, i) => [p, poly[(i + 1) % poly.length]!] as [Pt, Pt]));
   return { edges, evenodd: n.type === "path" && n.fillRule === "evenodd", box: boxOf(polys.flat()) };
 }
@@ -125,15 +124,39 @@ function paintsLines(n: Leaf, paper: Color): boolean {
   return strokeShows(n) || (paintShows(n.fill) && isClosedShape(n) && !isPaper(n, paper));
 }
 
-function densify(polys: Pt[][]): Pt[] {
-  return polys.flatMap((poly) =>
-    poly.flatMap((a, i) => {
-      const b = poly[i + 1];
-      if (!b) return [a];
-      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / STEP));
-      return Array.from({ length: steps }, (_, k) => ({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps }));
-    }),
-  );
+// The part of segment a-b inside the box, as a parameter range (Liang-Barsky).
+function clipSegment(a: Pt, b: Pt, box: Box): [number, number] | null {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [[-dx, a.x - box.x0], [dx, box.x1 - a.x], [-dy, a.y - box.y0], [dy, box.y1 - a.y]] as const) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+    if (t0 > t1) return null;
+  }
+  return [t0, t1];
+}
+
+// Points every STEP world units along the outline, only where it crosses the box.
+function* samples(polys: Pt[][], box: Box): Generator<Pt> {
+  for (const poly of polys)
+    for (let i = 0; i + 1 < poly.length; i++) {
+      const a = poly[i]!;
+      const b = poly[i + 1]!;
+      const span = clipSegment(a, b, box);
+      if (!span) continue;
+      const steps = Math.max(1, Math.ceil((Math.hypot(b.x - a.x, b.y - a.y) * (span[1] - span[0])) / STEP));
+      for (let k = 0; k <= steps; k++) {
+        const t = span[0] + ((span[1] - span[0]) * k) / steps;
+        yield { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      }
+    }
 }
 
 function objects(doc: AnimaDocument): Objects {
@@ -155,7 +178,8 @@ function clipRegions(frame: AnimaDocument, id: string): Region[] {
     const g = frame.nodes[p];
     if (g?.type !== "group" || !g.clip || g.children.length < 2) continue;
     const mask = frame.nodes[g.children[0]!];
-    if (mask && mask.type !== "group") out.push(region(frame, mask));
+    // The renderer clips by the mask's whole outline, trim ignored.
+    if (mask && mask.type !== "group") out.push(region(frame, mask, trimContours(nodeContours(mask), 0, 1, 0)));
   }
   return out;
 }
@@ -189,6 +213,8 @@ function hits(frame: AnimaDocument, candidates: ReadonlySet<string>, objectOf: O
   const clipsOf = memo((n) => clipRegions(frame, n.id));
   const clipped = (n: Leaf, p: Pt) => clipsOf(n).every((r) => contains(r, p));
   const covering = memo((n) => opaque(n) && hasInside(n) && !isPaper(n, paper));
+  let ticks = 0;
+  const late = () => ++ticks % 256 === 0 && Date.now() > deadline;
   for (const near of drawn) {
     const id = near.leaf.id;
     if (!candidates.has(id) || near.opacity < 1 || (found.other.has(id) && found.own.has(id))) continue;
@@ -200,7 +226,7 @@ function hits(frame: AnimaDocument, candidates: ReadonlySet<string>, objectOf: O
       if (!overlaps(far.box, inside.box)) continue;
       const set = group !== null && far.ancestors.has(group) ? found.own : found.other;
       if (set.has(id)) continue;
-      if (Date.now() > deadline) return false;
+      if (late()) return false;
       const margin = nearHalf + halfStroke(frame, far.leaf);
       let covers: Leaf[] | undefined;
       // A paper fill between them is a knockout too; ignoring it keeps the selection the same before and after.
@@ -208,8 +234,13 @@ function hits(frame: AnimaDocument, candidates: ReadonlySet<string>, objectOf: O
         (covers ??= drawn.filter((c) => c.order > far.order && c.order < near.order && c.opacity >= 1 && covering(c.leaf)).map((c) => c.leaf)).some(
           (c) => contains(regionOf(c), p) && clipped(c, p),
         );
-      far.pts ??= densify(far.polys);
-      if (far.pts.some((p) => contains(inside, p) && distance(inside, p) > margin && clipped(far.leaf, p) && clipped(near.leaf, p) && !covered(p))) set.add(id);
+      for (const p of samples(far.polys, inside.box)) {
+        if (late()) return false;
+        if (contains(inside, p) && distance(inside, p) > margin && clipped(far.leaf, p) && clipped(near.leaf, p) && !covered(p)) {
+          set.add(id);
+          break;
+        }
+      }
     }
   }
   return true;
