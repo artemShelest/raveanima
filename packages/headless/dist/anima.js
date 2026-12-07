@@ -4074,13 +4074,13 @@ var require_fast_uri = __commonJS({
       }
       const introducerMatch = uri.match(AUTHORITY_INTRODUCER_REGION);
       if (introducerMatch !== null) {
-        const region = introducerMatch[1];
-        const normalizedRegion = region.replace(/[\t\n\r]/g, "");
+        const region2 = introducerMatch[1];
+        const normalizedRegion = region2.replace(/[\t\n\r]/g, "");
         if (normalizedRegion.length >= 2) {
           if (normalizedRegion.slice(0, 2) !== "//") {
             parsed.error = parsed.error || "URI authority must not contain a literal backslash.";
             malformedAuthorityOrPort = true;
-          } else if (region.length !== normalizedRegion.length) {
+          } else if (region2.length !== normalizedRegion.length) {
             parsed.error = parsed.error || "URI authority introducer must not contain whitespace.";
             malformedAuthorityOrPort = true;
           }
@@ -7907,10 +7907,10 @@ function bandFold(n) {
 function bandGroup(n, inked) {
   if (!shape(n) || !banded(n.stroke) || !inked.stroke) return [];
   const fold = bandFold(n);
-  const opaque = (f) => fold === 1 ? f : (c) => formatColor({ ...parseColor(f(c)), a: 1 });
+  const opaque2 = (f) => fold === 1 ? f : (c) => formatColor({ ...parseColor(f(c)), a: 1 });
   const id = bandGroupId(n.id);
-  const line = { ...n, id: bandId(n.id), parent: id, transform: defaultTransform(), opacity: 1, blur: 0, fill: { type: "none" }, stroke: { ...n.stroke, paint: mapPaint(n.stroke.paint, opaque(ink)), width: n.stroke.width + 2 * INK_LINE }, shadow: null };
-  const own2 = { ...inked, parent: id, transform: defaultTransform(), opacity: 1, blur: 0, stroke: { ...inked.stroke, paint: mapPaint(n.stroke.paint, opaque(paper)) } };
+  const line = { ...n, id: bandId(n.id), parent: id, transform: defaultTransform(), opacity: 1, blur: 0, fill: { type: "none" }, stroke: { ...n.stroke, paint: mapPaint(n.stroke.paint, opaque2(ink)), width: n.stroke.width + 2 * INK_LINE }, shadow: null };
+  const own2 = { ...inked, parent: id, transform: defaultTransform(), opacity: 1, blur: 0, stroke: { ...inked.stroke, paint: mapPaint(n.stroke.paint, opaque2(paper)) } };
   const group = { type: "group", id, name: n.name, parent: n.parent, visible: n.visible, locked: n.locked, opacity: n.opacity * fold, transform: n.transform, fill: { type: "none" }, stroke: null, blur: n.blur, shadow: null, children: [line.id, n.id], clip: false };
   return [group, line, own2];
 }
@@ -9820,8 +9820,8 @@ function uniqueNames(states, warn) {
 }
 function coveredBy(doc, id, exported) {
   const box = nodeBounds(doc, id);
-  const overlaps = (b) => !!box && !!b && b.x < box.x + box.width && box.x < b.x + b.width && b.y < box.y + box.height && box.y < b.y + b.height;
-  return doc.root.slice(doc.root.indexOf(id) + 1).flatMap((above) => exported.has(above) && overlaps(nodeBounds(doc, above)) ? [`"${doc.nodes[above].name}"`] : []);
+  const overlaps2 = (b) => !!box && !!b && b.x < box.x + box.width && box.x < b.x + b.width && b.y < box.y + box.height && box.y < b.y + b.height;
+  return doc.root.slice(doc.root.indexOf(id) + 1).flatMap((above) => exported.has(above) && overlaps2(nodeBounds(doc, above)) ? [`"${doc.nodes[above].name}"`] : []);
 }
 function fresh(name, taken) {
   let out = name;
@@ -25766,7 +25766,7 @@ function undeclaredConstraint(member) {
   return Object.keys(extra).length ? extra : null;
 }
 function foldObjects(members2) {
-  const objects = [];
+  const objects2 = [];
   for (const member of members2) {
     if (typeof member !== "object" || member.type !== "object")
       return null;
@@ -25774,16 +25774,16 @@ function foldObjects(members2) {
       if (!FOLDABLE_KEYS.has(key))
         return null;
     }
-    objects.push(member);
+    objects2.push(member);
   }
   const properties = {};
   const required2 = /* @__PURE__ */ new Set();
-  for (const object3 of objects) {
+  for (const object3 of objects2) {
     for (const key in object3.properties) {
       if (Object.prototype.hasOwnProperty.call(properties, key))
         continue;
       const parts = [];
-      for (const other of objects) {
+      for (const other of objects2) {
         const part = other.properties?.[key] ?? undeclaredConstraint(other);
         if (part === null || part === void 0)
           continue;
@@ -25799,11 +25799,11 @@ function foldObjects(members2) {
   const folded = { type: "object", properties };
   if (required2.size)
     folded.required = [...required2];
-  if (objects.every((object3) => object3.additionalProperties === false)) {
+  if (objects2.every((object3) => object3.additionalProperties === false)) {
     folded.additionalProperties = false;
   } else {
     const constraints = [];
-    for (const object3 of objects) {
+    for (const object3 of objects2) {
       const constraint = undeclaredConstraint(object3);
       if (constraint && !constraints.some((seen) => JSON.stringify(seen) === JSON.stringify(constraint)))
         constraints.push(constraint);
@@ -29801,6 +29801,7 @@ var Editor = class {
       this.state.selection = snapshot.selection;
       throw err2;
     }
+    if (def.unchanged?.(result)) return result;
     const top = this.undoStack[this.undoStack.length - 1];
     if (!(opts.historyKey && top?.key === opts.historyKey)) {
       this.undoStack.push(snapshot);
@@ -32980,6 +32981,9 @@ function drawnNodes(doc) {
   return out;
 }
 var isClosedShape = (n) => n.type !== "path" || n.closed || n.subpaths.some((s) => s.closed);
+var hasInside = (n) => n.type === "path" ? [{ closed: n.closed, points: n.points }, ...n.subpaths].some((c) => c.closed && c.points.length > 2) : n.type !== "group" && n.type !== "text" && n.type !== "image";
+var isKnockoutShape = (n) => hasInside(n) && strokeShows(n);
+var strokeShows = (n) => !!n.stroke && n.stroke.width > 0 && paintShows(n.stroke.paint);
 function nodePaints(n) {
   if (n.type === "group" || n.type === "image") return [];
   const stroke = n.stroke && n.stroke.width > 0 ? [{ role: "stroke", paint: n.stroke.paint }] : [];
@@ -32990,12 +32994,13 @@ var paintColors = (p) => p.type === "none" ? [] : p.type === "solid" ? [p.color]
 var alphaOf = (c) => isColor(c) ? parseColor(c).a : 1;
 var paintShows = (p) => paintColors(p).some((c) => alphaOf(c) > 0);
 function colorIssue(role, color, cls, mode) {
+  if (role === "knockout") return null;
   if ((role === "fill" ? fillClasses(mode) : ["ink"]).includes(cls)) return null;
   if (role === "fill" && isColor(color) && opaqueHex(color) === DEFAULT_FILL) return "defaultFill";
   if (role === "fill" && cls === "paper") return "paperFill";
   return ["ink", ...fillClasses(mode)].includes(cls) ? "wrongRole" : "offPalette";
 }
-function scanFrame(doc, mode, classify, at, out) {
+function scanFrame(doc, mode, classify, at, insides, out) {
   const add = (kind, n, role, paint, cls) => out.issues.push({ kind, nodeId: n?.id ?? null, name: n?.name ?? "artboard", role, paint, ...cls ? { cls } : {}, at });
   const bg = classify(doc.background);
   if (bg !== "paper" || alphaOf(doc.background) < 1) add("background", null, "background", doc.background, bg);
@@ -33004,10 +33009,12 @@ function scanFrame(doc, mode, classify, at, out) {
     if (n.blur > 0) add("effect", n, "effect", `blur ${n.blur}`);
     if (n.shadow) add("effect", n, "effect", `shadow ${n.shadow.color}`);
     if (n.type !== "group" && opacity < 1) add("alpha", n, "opacity", `opacity ${+opacity.toFixed(3)}`);
-    for (const { role, paint } of nodePaints(n)) {
-      if (paint.type === "linear" || paint.type === "radial") add("gradient", n, role, `${paint.type} gradient`);
+    const knockout = n.fill.type === "solid" && insides.has(n.id) && strokeShows(n);
+    for (const { role: drawnAs, paint } of nodePaints(n)) {
+      if (paint.type === "linear" || paint.type === "radial") add("gradient", n, drawnAs, `${paint.type} gradient`);
       for (const color of paintColors(paint).filter((c) => alphaOf(c) > 0)) {
         const cls = classify(color);
+        const role = drawnAs === "fill" && knockout && cls === "paper" ? "knockout" : drawnAs;
         out.uses.push({ nodeId: n.id, role, color, cls });
         if (alphaOf(color) < 1) add("alpha", n, role, color, cls);
         const kind = colorIssue(role, color, cls, mode);
@@ -33025,6 +33032,7 @@ function checkPaintRoles(doc, mode, opts = {}) {
   const given = opts.times?.filter(known) ?? [];
   const times = given.length ? given : sampled.times;
   const view = paintView(doc);
+  const insides = new Set(Object.values(doc.nodes).filter(hasInside).map((n) => n.id));
   const issues = /* @__PURE__ */ new Map();
   const uses = /* @__PURE__ */ new Map();
   const openFills = /* @__PURE__ */ new Set();
@@ -33034,7 +33042,7 @@ function checkPaintRoles(doc, mode, opts = {}) {
     const scans = [{ doc: frame, at: label }, ...tone !== "color" ? [{ doc: toned(frame), at: `${label}, rendered in tone ${tone}` }] : []];
     scans.forEach((s, i2) => {
       const out = { issues: [], uses: [], openFills: [] };
-      scanFrame(s.doc, mode, classify, s.at, out);
+      scanFrame(s.doc, mode, classify, s.at, insides, out);
       out.issues.forEach((x2) => issues.has(paintIssueKey(x2)) || issues.set(paintIssueKey(x2), x2));
       if (i2 > 0) return;
       out.uses.forEach((u) => uses.set(`${u.nodeId}|${u.role}|${u.color}`, u));
@@ -33043,6 +33051,211 @@ function checkPaintRoles(doc, mode, opts = {}) {
   }
   const notes = [...[...openFills].map((id) => `fill on open path ${id} (not drawn)`), ...sampled.capped.map((c) => `framesCapped ${c}`)];
   return { issues: [...issues.values()], uses: [...uses.values()], notes, frames: times.length };
+}
+
+// ../core/src/knockout.ts
+var CLIP_SAMPLES = 25;
+var CURVE_SAMPLES = 16;
+var STEP = 1;
+var MAX_SHAPES = 2e3;
+var BUDGET_MS = 3e3;
+var LIVE_PAINT = /^(fill|stroke|trim|opacity|visible)/;
+var LIVE_SHOWN = /^(opacity|visible)/;
+var cubicAt2 = (p0, p1, p2, p3, t) => {
+  const u = 1 - t;
+  return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+};
+function flatten(frame, id, runs) {
+  const m = worldMatrix(frame, id);
+  return runs.map(
+    (run) => run.flatMap(
+      (q, i2) => Array.from({ length: CURVE_SAMPLES + 1 }, (_, k) => k / CURVE_SAMPLES).slice(i2 ? 1 : 0).map((t) => apply(m, cubicAt2(q.x0, q.c1x, q.c2x, q.x1, t), cubicAt2(q.y0, q.c1y, q.c2y, q.y1, t)))
+    )
+  );
+}
+var drawnRuns = (n) => "trimStart" in n ? trimContours(nodeContours(n), n.trimStart, n.trimEnd, n.trimOffset ?? 0) : trimContours(nodeContours(n), 0, 1, 0);
+function boxOf(pts) {
+  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const p of pts) {
+    if (p.x < box.x0) box.x0 = p.x;
+    if (p.x > box.x1) box.x1 = p.x;
+    if (p.y < box.y0) box.y0 = p.y;
+    if (p.y > box.y1) box.y1 = p.y;
+  }
+  return box;
+}
+var overlaps = (a, b) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
+function region(frame, n, runs = drawnRuns(n)) {
+  const polys = flatten(frame, n.id, runs);
+  const edges = polys.flatMap((poly) => poly.map((p, i2) => [p, poly[(i2 + 1) % poly.length]]));
+  return { edges, evenodd: n.type === "path" && n.fillRule === "evenodd", box: boxOf(polys.flat()) };
+}
+function contains(r, p) {
+  if (p.x < r.box.x0 || p.x > r.box.x1 || p.y < r.box.y0 || p.y > r.box.y1) return false;
+  let winding = 0;
+  for (const [a, b] of r.edges) {
+    if (a.y <= p.y !== b.y <= p.y) {
+      const x2 = a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x);
+      if (x2 > p.x) winding += b.y > a.y ? 1 : -1;
+    }
+  }
+  return r.evenodd ? winding % 2 !== 0 : winding !== 0;
+}
+function distance(r, p) {
+  let best = Infinity;
+  for (const [a, b] of r.edges) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const t = dx || dy ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))) : 0;
+    best = Math.min(best, Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy));
+  }
+  return best;
+}
+var strokeShows2 = (n) => !!n.stroke && n.stroke.width > 0 && paintShows(n.stroke.paint);
+function halfStroke(frame, n) {
+  if (!strokeShows2(n)) return 0;
+  const m = worldMatrix(frame, n.id);
+  return n.stroke.width / 2 * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+}
+var sameColor = (a, b) => {
+  const [p, q] = [parseColor(a), parseColor(b)];
+  return p.r === q.r && p.g === q.g && p.b === q.b && p.a === q.a;
+};
+var isPaper = (n, paper2) => n.fill.type === "solid" && sameColor(n.fill.color, paper2);
+var opaque = (n) => paintShows(n.fill) && paintColors(n.fill).every((c) => parseColor(c).a >= 1);
+function paintsLines(n, paper2) {
+  if (n.type === "text" || n.type === "image") return false;
+  return strokeShows2(n) || paintShows(n.fill) && isClosedShape(n) && !isPaper(n, paper2);
+}
+function clipSegment(a, b, box) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [[-dx, a.x - box.x0], [dx, box.x1 - a.x], [-dy, a.y - box.y0], [dy, box.y1 - a.y]]) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+    if (t0 > t1) return null;
+  }
+  return [t0, t1];
+}
+function* samples(polys, box) {
+  for (const poly of polys)
+    for (let i2 = 0; i2 + 1 < poly.length; i2++) {
+      const a = poly[i2];
+      const b = poly[i2 + 1];
+      const span = clipSegment(a, b, box);
+      if (!span) continue;
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * (span[1] - span[0]) / STEP));
+      for (let k = 0; k <= steps; k++) {
+        const t = span[0] + (span[1] - span[0]) * k / steps;
+        yield { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      }
+    }
+}
+function objects(doc) {
+  const camera = cameraGroup(doc)?.id;
+  const group = /* @__PURE__ */ new Map();
+  const ancestors2 = /* @__PURE__ */ new Map();
+  for (const n of Object.values(doc.nodes)) {
+    group.set(n.id, n.parent !== null && n.parent !== camera ? n.parent : null);
+    const up = /* @__PURE__ */ new Set();
+    for (let p = n.parent; p !== null; p = doc.nodes[p]?.parent ?? null) up.add(p);
+    ancestors2.set(n.id, up);
+  }
+  return { group, ancestors: ancestors2 };
+}
+function clipRegions(frame, id) {
+  const out = [];
+  for (let p = frame.nodes[id]?.parent ?? null; p; p = frame.nodes[p]?.parent ?? null) {
+    const g = frame.nodes[p];
+    if (g?.type !== "group" || !g.clip || g.children.length < 2) continue;
+    const mask = frame.nodes[g.children[0]];
+    if (mask && mask.type !== "group") out.push(region(frame, mask, trimContours(nodeContours(mask), 0, 1, 0)));
+  }
+  return out;
+}
+function eligible(doc, n) {
+  if (!isKnockoutShape(n) || paintShows(n.fill)) return false;
+  if ("trimStart" in n && (n.trimStart > 0 || n.trimEnd < 1)) return false;
+  const tracked = (id, prop2) => doc.animations.some((a) => a.tracks.some((t) => t.nodeId === id && prop2.test(t.prop)));
+  if (n.locked || tracked(n.id, LIVE_PAINT)) return false;
+  for (let p = n.parent; p !== null; p = doc.nodes[p]?.parent ?? null) if (doc.nodes[p]?.locked || tracked(p, LIVE_SHOWN)) return false;
+  return true;
+}
+function sampleTimes(doc) {
+  const duration3 = doc.animations.find((a) => a.id === doc.activeAnimation)?.duration ?? 0;
+  return duration3 > 0 ? Array.from({ length: CLIP_SAMPLES }, (_, i2) => duration3 * i2 / (CLIP_SAMPLES - 1)) : [0];
+}
+function hits(frame, candidates, objectOf, paper2, found, deadline) {
+  const drawn = drawnNodes(frame).flatMap(({ node: node2, opacity }, order) => node2.type === "group" ? [] : [{ leaf: node2, order, opacity }]);
+  const painters = drawn.flatMap((d) => {
+    if (!paintsLines(d.leaf, paper2)) return [];
+    const polys = flatten(frame, d.leaf.id, drawnRuns(d.leaf));
+    return [{ ...d, ancestors: objectOf.ancestors.get(d.leaf.id) ?? /* @__PURE__ */ new Set(), polys, box: boxOf(polys.flat()) }];
+  });
+  const memo3 = (make) => {
+    const cache = /* @__PURE__ */ new Map();
+    return (n) => cache.get(n.id) ?? cache.set(n.id, make(n)).get(n.id);
+  };
+  const regionOf = memo3((n) => region(frame, n));
+  const clipsOf = memo3((n) => clipRegions(frame, n.id));
+  const clipped = (n, p) => clipsOf(n).every((r) => contains(r, p));
+  const covering = memo3((n) => opaque(n) && hasInside(n) && !isPaper(n, paper2));
+  let ticks = 0;
+  const late2 = () => ++ticks % 256 === 0 && Date.now() > deadline;
+  for (const near2 of drawn) {
+    const id = near2.leaf.id;
+    if (!candidates.has(id) || near2.opacity < 1 || found.other.has(id) && found.own.has(id)) continue;
+    const inside = regionOf(near2.leaf);
+    const nearHalf = halfStroke(frame, near2.leaf);
+    const group = objectOf.group.get(id) ?? null;
+    for (const far of painters) {
+      if (far.order >= near2.order) break;
+      if (!overlaps(far.box, inside.box)) continue;
+      const set2 = group !== null && far.ancestors.has(group) ? found.own : found.other;
+      if (set2.has(id)) continue;
+      if (late2()) return false;
+      const margin = nearHalf + halfStroke(frame, far.leaf);
+      let covers;
+      const covered = (p) => (covers ??= drawn.filter((c) => c.order > far.order && c.order < near2.order && c.opacity >= 1 && covering(c.leaf)).map((c) => c.leaf)).some(
+        (c) => contains(regionOf(c), p) && clipped(c, p)
+      );
+      for (const p of samples(far.polys, inside.box)) {
+        if (late2()) return false;
+        if (contains(inside, p) && distance(inside, p) > margin && clipped(far.leaf, p) && clipped(near2.leaf, p) && !covered(p)) {
+          set2.add(id);
+          break;
+        }
+      }
+    }
+  }
+  return true;
+}
+function knockoutCandidates(doc, ids) {
+  const pool = /* @__PURE__ */ new Set();
+  const add = (id) => {
+    const n = doc.nodes[id];
+    if (!n) throw new Error(`style.knockout: no node ${id}`);
+    if (n.type === "group") n.children.forEach(add);
+    else if (eligible(doc, n)) pool.add(id);
+  };
+  (ids ?? doc.root).forEach(add);
+  if (!pool.size) return { ids: [] };
+  const shapes = Object.values(doc.nodes).filter((n) => n.type !== "group").length;
+  if (shapes > MAX_SHAPES) return { ids: [], skipped: `the scene has ${shapes} shapes, over the ${MAX_SHAPES} the knockout pass reads` };
+  const objectOf = objects(doc);
+  const found = { other: /* @__PURE__ */ new Set(), own: /* @__PURE__ */ new Set() };
+  const deadline = Date.now() + BUDGET_MS;
+  for (const t of sampleTimes(doc)) {
+    if (!hits(evaluateFrame(doc, t), pool, objectOf, doc.background, found, deadline)) return { ids: [], skipped: `the knockout pass ran past ${BUDGET_MS} ms` };
+  }
+  return { ids: [...pool].filter((id) => found.other.has(id) && !found.own.has(id)) };
 }
 
 // ../core/src/commands-style.ts
@@ -33080,6 +33293,20 @@ var styleCommands = [
       const { issues, notes, frames } = checkPaintRoles(doc, p.mode, { accent: p.accent });
       return { issues, notes, frames };
     }
+  }),
+  defineCommand({
+    id: "style.knockout",
+    title: "Knock out hidden lines",
+    description: "Fills with the paper colour (the artboard background) each closed, unfilled, stroked shape that a line of another object shows through, at 25 samples of the active animation; a shape that a line of its own object shows through stays see-through. Rule: docs/INK_STYLE_EXPERIMENTS.md#occlusion. Skipped: locked shapes or shapes in a locked group, trimmed shapes, shapes with a fill, stroke, trim, opacity or visibility track or in a group with an opacity or visibility track, and every shape when the scene is too large (skipped says why). ids: nodes to consider (groups include their descendants), default the whole scene. Returns {ids, paper, skipped?}: the shapes filled; with none, the document and history are untouched.",
+    params: external_exports.strictObject({ ids: external_exports.array(external_exports.string()).min(1).optional() }),
+    mutates: true,
+    run: ({ doc }, p) => {
+      if (parseColor(doc.background).a < 1) throw new Error(`style.knockout: the artboard ${doc.background} is not opaque paper, so a knockout cannot hide what is behind it`);
+      const { ids, skipped } = knockoutCandidates(doc, p.ids);
+      for (const id of ids) doc.nodes[id].fill = solid(doc.background);
+      return { ids, paper: doc.background, ...skipped && { skipped } };
+    },
+    unchanged: (r) => !r.ids.length
   })
 ];
 

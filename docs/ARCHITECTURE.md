@@ -13,6 +13,7 @@ so every surface drives the same document through the same validated commands.
 | `animation.ts`, `easing.ts` | Keyframe evaluation and looping. `evaluate` gives motion values; `evaluateFrame` (and the state machine runtime) samples drawings at the `doc.style` cadence, with the camera group's tracks kept smooth. |
 | `style.ts`, `boil.ts`, `commands-style.ts` | `doc.style` (`style.set`): cadence, tone and line boil definitions. `toned` recolours an evaluated document and `boiled` redraws its outlines keyed by the drawing frame `applyDrawing` tags it with (in a WeakMap, off the document); `renderDocument` and `exportSvg` apply both, boil first, so hit-testing never sees them; `lottie.ts` the tone plus hold keys. The stored scene is never changed. |
 | `paint-roles.ts` | Ink drawing styles (`InkStyle`, [spec](INK_STYLE_EXPERIMENTS.md#conditional-ui-switch-if-prompt-only-is-unreliable)): finite swatches (`INK_SWATCHES`, accent and its derived darker variant from `inkPalette`) and `checkPaintRoles`, which checks every sampled frame as drawn (cadence holds, key midpoints, the tone) against each paint role. Query command `style.checkPaints`. |
+| `knockout.ts` | `style.knockout`: paper fills on unfilled stroked shapes that another object's lines show through ([Occlusion](INK_STYLE_EXPERIMENTS.md#occlusion)). |
 | `statemachine.ts` | State machine runtime. |
 | `geometry.ts`, `props.ts`, `color.ts` | Path math, dotted property paths (`transform.x`), colour parsing. |
 | `render.ts` | Renderer over a Canvas2D subset, plus SVG export. |
@@ -41,7 +42,8 @@ reparents, restacks, edits or changes a track of any other existing node is roll
 scene check it is never kept on the last attempt. New nodes are allowed anywhere. An optional `inkStyle`
 (`ink-style.ts`) sends the style's paint contract with the request and rolls back a plan that adds paint-role
 issues or a first drawing that cannot draw, with one repair and then a clear failure; new nodes estimated to be out
-of view get the same repair and are then kept with a warning ([Ink style](../experiments/stage0/README.md#ink-style)).
+of view get the same repair and are then kept with a warning; a kept plan ends with `style.knockout` in the same undo
+step ([Ink style](../experiments/stage0/README.md#ink-style)).
 
 `usvg-prep.ts`: `prepareUnlimitedSvg` turns decoded RGBA into the [Unlimited-SVG](UNLIMITED_SVG.md) model input
 (2048 x 2048, grey padded) and its `Prep`, byte-identical to `prepare` in

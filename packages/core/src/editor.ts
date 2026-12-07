@@ -22,6 +22,8 @@ export interface CommandDef<S extends z.ZodType = z.ZodType, R = unknown> {
   /** Mutating commands go through undo history; queries and view state do not. */
   mutates: boolean;
   run(ctx: CommandContext, params: z.output<S>): R;
+  /** True when this run left the document as it was: no undo step, no redo loss, no change event. */
+  unchanged?(result: R): boolean;
 }
 
 export function defineCommand<S extends z.ZodType, R>(def: CommandDef<S, R>): CommandDef<S, R> {
@@ -116,6 +118,7 @@ export class Editor {
       this.state.selection = snapshot.selection;
       throw err;
     }
+    if (def.unchanged?.(result)) return result;
     const top = this.undoStack[this.undoStack.length - 1];
     if (!(opts.historyKey && top?.key === opts.historyKey)) {
       this.undoStack.push(snapshot);

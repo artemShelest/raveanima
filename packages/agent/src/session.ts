@@ -1,4 +1,4 @@
-import type { AnimaDocument, Color, Editor, InkStyle, PaintIssue } from "@raveanima/core";
+import { parseColor, type AnimaDocument, type Color, type Editor, type InkStyle, type PaintIssue } from "@raveanima/core";
 import { issuesMessage, sceneIssues, type CheckIssue } from "./checks.js";
 import { correctionMessage, userMessage } from "./context.js";
 import { inkGaps, type InkGap } from "./ink-gaps.js";
@@ -22,6 +22,8 @@ export interface SessionConfig {
   inkStyle?: InkStyle;
   accent?: Color;
   strictInkGaps?: boolean;
+  // Ink styles only, default true: style.knockout over the scene after each kept plan, in the plan's undo step.
+  knockouts?: boolean;
   previewPng?: (doc: AnimaDocument, time: number) => Promise<string>;
 }
 
@@ -49,6 +51,9 @@ export interface AttemptTrace {
   outOfScope?: ScopeViolation[];
   paintIssues?: PaintIssue[];
   inkGaps?: InkGap[];
+  knockouts?: string[];
+  // The plan is kept without knockouts when the pass skips the scene or fails.
+  knockoutsSkipped?: string;
   error?: { stage: PlanError["stage"]; message: string; stepIndex?: number; command?: string };
 }
 
@@ -102,7 +107,7 @@ export async function runStep(client: ChatClient, ed: Editor, cfg: SessionConfig
     const nearContextLimit = (reply.promptTokens ?? 0) + (reply.evalTokens ?? 0) >= cfg.options.num_ctx * CONTEXT_MARGIN;
     const checks: CheckMode = !cfg.checks ? "off" : n < limit ? "reject" : "warn";
     const gaps: CheckMode = gapNamed && !cfg.strictInkGaps ? "warn" : "reject";
-    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope, ink && { ...ink, gaps }), nearContextLimit };
+    const attempt = { ...applyReply(ed, reply, n, newHistoryKey(), checks, scope, ink && { ...ink, gaps, knockouts: cfg.knockouts !== false }), nearContextLimit };
     attempts.push(attempt);
     onAttempt?.(attempt);
     if (!attempt.error)
@@ -136,7 +141,7 @@ type CheckMode = "off" | "reject" | "warn";
 
 const inkGapHard = (g: InkGap) => g.kind === "empty" && g.blankScene;
 
-function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[], ink?: InkCheck & { gaps: CheckMode }): Omit<AttemptTrace, "nearContextLimit"> {
+function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: string, checks: CheckMode, scope?: string[], ink?: InkCheck & { gaps: CheckMode; knockouts: boolean }): Omit<AttemptTrace, "nearContextLimit"> {
   const { content: raw, ...meta } = reply;
   const base = { attempt, raw, ...meta };
   let plan: Plan;
@@ -147,8 +152,8 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     const cutOff = wasCutOff(reply) ? "The reply was cut off before the JSON ended; use fewer, simpler steps. " : "";
     return { ...base, applied: [], error: { stage: e.stage, message: cutOff + e.message } };
   }
-  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[]; inkGaps?: InkGap[] } = {};
-  const accept = (before: AnimaDocument, applied: AppliedStep[]) => {
+  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[]; inkGaps?: InkGap[]; knockouts?: string[]; knockoutsSkipped?: string } = {};
+  const verify = (before: AnimaDocument, applied: AppliedStep[]) => {
     if (scope) {
       const outOfScope = scopeViolations(before, ed.doc, scope);
       if (outOfScope.length) {
@@ -177,6 +182,20 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
       checked.checks = [];
     }
     if (checked.checks.length && checks === "reject") throw new PlanError("check", issuesMessage(checked.checks, ed.doc));
+  };
+  const accept = (before: AnimaDocument, applied: AppliedStep[]) => {
+    verify(before, applied);
+    if (!ink?.knockouts || parseColor(ed.doc.background).a < 1) return;
+    // A scope leaves every other existing node untouched, knockouts included; new nodes are allowed anywhere.
+    const within = scope && [...scope, ...Object.keys(ed.doc.nodes).filter((id) => !before.nodes[id])].filter((id) => ed.doc.nodes[id]);
+    if (within && !within.length) return;
+    try {
+      const { ids, skipped } = ed.execute<{ ids: string[]; skipped?: string }>("style.knockout", within ? { ids: within } : {}, { historyKey });
+      if (ids.length) checked.knockouts = ids;
+      if (skipped) checked.knockoutsSkipped = skipped;
+    } catch (err) {
+      checked.knockoutsSkipped = err instanceof Error ? err.message : String(err);
+    }
   };
   const { applied, error } = applyPlan(ed, plan, historyKey, checks === "off" && !scope && !ink ? undefined : accept);
   if (!error) return { ...base, plan, applied, ...checked };
