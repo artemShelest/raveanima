@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Editor, InkStyle } from "@raveanima/core";
+import { insertNode, makeNode, type Editor, type InkStyle } from "@raveanima/core";
 import { runStep, type ChatClient, type ChatRequest, type InkGap, type SessionConfig } from "../src/index.js";
 import { newEditor, rect, snapshot } from "./scene.js";
 
@@ -106,17 +106,21 @@ describe("runStep", () => {
   });
 
   const ring = (name: string, y: number) => ({ type: "ellipse", props: { name, width: 60, height: 60, transform: { x: 200, y }, fill: null, stroke: { paint: "#202020", width: 3 } } });
-  it.each<[string, boolean, string[]]>([
-    ["no scope knocks out every shape over the line", false, ["Ring", "Wheel"]],
-    ["a scope leaves an out-of-scope shape over the line unfilled", true, ["Wheel"]],
-  ])("%s, in the plan's undo step", async (_, scoped, knocked) => {
+  it.each<[string, boolean, boolean, string[]]>([
+    ["no scope knocks out every shape over the line", false, false, ["Ring", "Wheel"]],
+    ["a scope leaves an out-of-scope shape over the line unfilled", true, false, ["Wheel"]],
+    ["a scene too large for the pass keeps the plan unfilled", false, true, []],
+  ])("%s, in the plan's undo step", async (_, scoped, crowded, knocked) => {
     const ed = newEditor();
+    for (let i = 0; crowded && i < 2000; i++) insertNode(ed.doc, makeNode(ed.doc, "rect", { name: `Dot ${i}`, width: 2, height: 2, transform: { x: 10 + (i % 50) * 7, y: 10 + Math.floor(i / 50) * 7 } }));
     ed.execute("node.add", { type: "path", props: { name: "Edge", points: [{ x: 200, y: 0 }, { x: 200, y: 300 }], closed: false, fill: null, stroke: { paint: "#202020", width: 3 } } });
     ed.execute("node.add", ring("Ring", 80));
     const tag = ed.execute<{ id: string }>("node.add", { type: "rect", props: { name: "Tag", width: 20, height: 20, transform: { x: 60, y: 60 }, fill: null, stroke: { paint: "#202020", width: 3 } } }).id;
     const before = snapshot(ed);
     const outcome = await runStep(scripted(reply({ command: "node.add", ref: "", params: ring("Wheel", 220) })), ed, { ...cfg, inkStyle: "strokes", ...(scoped ? { scope: [tag] } : {}) }, "sys", "draw");
-    const ids = outcome.attempts.at(-1)!.knockouts ?? [];
+    const { knockouts: ids = [], knockoutsSkipped } = outcome.attempts.at(-1)!;
+    expect(outcome.applied).toBeDefined();
+    expect(knockoutsSkipped !== undefined).toBe(crowded);
     expect(ids.map((id) => ed.doc.nodes[id]!.name).sort()).toEqual(knocked);
     for (const id of ids) expect(ed.doc.nodes[id]!.fill).toEqual({ type: "solid", color: "#fff" });
     ed.undo();

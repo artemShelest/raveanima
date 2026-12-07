@@ -52,6 +52,8 @@ export interface AttemptTrace {
   paintIssues?: PaintIssue[];
   inkGaps?: InkGap[];
   knockouts?: string[];
+  // The plan is kept without knockouts when the pass skips the scene or fails.
+  knockoutsSkipped?: string;
   error?: { stage: PlanError["stage"]; message: string; stepIndex?: number; command?: string };
 }
 
@@ -150,7 +152,7 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     const cutOff = wasCutOff(reply) ? "The reply was cut off before the JSON ended; use fewer, simpler steps. " : "";
     return { ...base, applied: [], error: { stage: e.stage, message: cutOff + e.message } };
   }
-  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[]; inkGaps?: InkGap[]; knockouts?: string[] } = {};
+  const checked: { checks?: CheckIssue[]; checksSkipped?: string; outOfScope?: ScopeViolation[]; paintIssues?: PaintIssue[]; inkGaps?: InkGap[]; knockouts?: string[]; knockoutsSkipped?: string } = {};
   const verify = (before: AnimaDocument, applied: AppliedStep[]) => {
     if (scope) {
       const outOfScope = scopeViolations(before, ed.doc, scope);
@@ -188,10 +190,11 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
     const within = scope && [...scope, ...Object.keys(ed.doc.nodes).filter((id) => !before.nodes[id])].filter((id) => ed.doc.nodes[id]);
     if (within && !within.length) return;
     try {
-      const { ids } = ed.execute<{ ids: string[] }>("style.knockout", within ? { ids: within } : {}, { historyKey });
+      const { ids, skipped } = ed.execute<{ ids: string[]; skipped?: string }>("style.knockout", within ? { ids: within } : {}, { historyKey });
       if (ids.length) checked.knockouts = ids;
+      if (skipped) checked.knockoutsSkipped = skipped;
     } catch (err) {
-      throw new PlanError("check", `The knockout pass could not read the scene: ${err instanceof Error ? err.message : String(err)}`);
+      checked.knockoutsSkipped = err instanceof Error ? err.message : String(err);
     }
   };
   const { applied, error } = applyPlan(ed, plan, historyKey, checks === "off" && !scope && !ink ? undefined : accept);
