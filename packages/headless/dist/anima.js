@@ -33246,8 +33246,7 @@ ${CAMERA_EXAMPLE}
   and a visible fill or stroke. A group draws only through its children; never add an empty group or a placeholder.
 - When the request puts one thing behind, in front of or over another, place them so their shapes overlap in
   frame, not side by side, and add the one behind first: later nodes draw on top of earlier ones in the same
-  group or at the top level. Only groups hold children: to draw a part on a shape (an eye on a head), add it
-  to the shape's group after the shape, never as the shape's child.
+  group or at the top level. Only groups hold children: a shape, path or text never gets a child.
 
 Plan format (a cat whose tail turns):
 ${PLAN_EXAMPLE}
