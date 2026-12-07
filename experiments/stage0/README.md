@@ -104,7 +104,7 @@ Gaps and paint issues go in one message (`inkIssuesMessage`). Once per step, tha
 retry, even past `--attempts`; a second failure that is not kept ends the step with the scene unchanged, except that
 a first gap after a paint-only repair still gets its own named repair. A check that
 throws is a `check` error, not a style failure. A plan that passes every check ends with `style.knockout` over the
-scene in the same atomic apply and undo step: unfilled stroked shapes that another object's lines show through get
+scene (with a scope, over the scope and the plan's new nodes) in the same atomic apply and undo step: unfilled stroked shapes that another object's lines show through get
 a paper fill ([Occlusion](../../docs/INK_STYLE_EXPERIMENTS.md#occlusion)), listed on the attempt's `knockouts`;
 `SessionConfig.knockouts: false` (the ink-style harness's `--no-knockouts`) turns it off. Nothing else is ever
 recoloured automatically.

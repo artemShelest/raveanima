@@ -184,8 +184,11 @@ function applyReply(ed: Editor, reply: ChatResult, attempt: number, historyKey: 
   const accept = (before: AnimaDocument, applied: AppliedStep[]) => {
     verify(before, applied);
     if (!ink?.knockouts || parseColor(ed.doc.background).a < 1) return;
+    // A scope leaves every other existing node untouched, knockouts included; new nodes are allowed anywhere.
+    const within = scope && [...scope, ...Object.keys(ed.doc.nodes).filter((id) => !before.nodes[id])].filter((id) => ed.doc.nodes[id]);
+    if (within && !within.length) return;
     try {
-      const { ids } = ed.execute<{ ids: string[] }>("style.knockout", {}, { historyKey });
+      const { ids } = ed.execute<{ ids: string[] }>("style.knockout", within ? { ids: within } : {}, { historyKey });
       if (ids.length) checked.knockouts = ids;
     } catch (err) {
       throw new PlanError("check", `The knockout pass could not read the scene: ${err instanceof Error ? err.message : String(err)}`);

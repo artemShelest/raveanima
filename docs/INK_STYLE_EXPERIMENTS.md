@@ -110,8 +110,9 @@ Do not implement strokes-only by stripping all fills from a finished colored sce
 The model does not follow the hidden-line sentence of the contract
 ([results](../experiments/ink-style/RESULTS.md#product-selector)), so unfilled shapes in front show the lines behind
 them. `style.knockout` (`packages/core/src/knockout.ts`) fills such shapes with the paper colour (the artboard
-background, which must be opaque); in an ink style the agent runs it over the whole scene after every kept plan,
-inside the plan's atomic apply and undo step (`SessionConfig.knockouts`, default on; [Ink
+background, which must be opaque); in an ink style the agent runs it after every kept plan, inside the plan's
+atomic apply and undo step, over the whole scene, or with a selection scope over the scope and the plan's new nodes
+only, so no other existing node changes (`SessionConfig.knockouts`, default on; [Ink
 style](../experiments/stage0/README.md#ink-style)). The model is not asked to make knockouts and is not allowed the
 command.
 
@@ -133,12 +134,15 @@ coordinates:
 - Not removed: a knockout stays when a later edit moves things apart; it then draws paper over paper, or over a fill.
 
 Paint role: a solid fill of exactly the paper swatch on a shape with an inside and a visible stroke is a `knockout`
-(`checkPaintRoles`), allowed in every ink style, whoever wrote it; the check does not judge whether it hides
-anything. Paper on any other shape (no stroke, a line, a text), or a near-paper colour, still fails (`paperFill`,
+(`checkPaintRoles`), allowed in every ink style. The role does not check who wrote the fill or whether it hides
+anything, so a paper fill the model writes on a closed stroked shape passes too, although the contract still says
+no white fills. Paper on any other shape (no stroke, a line, a text), or a near-paper colour, still fails (`paperFill`,
 `offPalette`). Knockouts are ordinary fills, so every renderer and export draws them.
 
-Limits: the knockout hides everything inside the shape, fills included, so in shade and accent modes a wheel over a
-grey block turns white; two wheels of one bicycle can differ when only one has a line through it; a frame whose
+A knockout hides everything inside its shape, fills included: in the shade and accent modes a wheel over a grey
+building or ground is drawn white, not see-through to the grey.
+
+Limits: two wheels of one bicycle can differ when only one has a line through it; a frame whose
 polygon holds its own wheels' arcs keeps showing other objects' lines; an arm drawn directly in the same group as
 the torso it overlaps is the same object, so it never hides the torso's lines (in a nested arm group it does).
 

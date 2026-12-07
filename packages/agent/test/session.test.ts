@@ -105,14 +105,20 @@ describe("runStep", () => {
     expect(snapshot(ed)).toEqual(before);
   });
 
-  it("knocks out a new unfilled shape over an existing line in the plan's undo step", async () => {
+  const ring = (name: string, y: number) => ({ type: "ellipse", props: { name, width: 60, height: 60, transform: { x: 200, y }, fill: null, stroke: { paint: "#202020", width: 3 } } });
+  it.each<[string, boolean, string[]]>([
+    ["no scope knocks out every shape over the line", false, ["Ring", "Wheel"]],
+    ["a scope leaves an out-of-scope shape over the line unfilled", true, ["Wheel"]],
+  ])("%s, in the plan's undo step", async (_, scoped, knocked) => {
     const ed = newEditor();
     ed.execute("node.add", { type: "path", props: { name: "Edge", points: [{ x: 200, y: 0 }, { x: 200, y: 300 }], closed: false, fill: null, stroke: { paint: "#202020", width: 3 } } });
+    ed.execute("node.add", ring("Ring", 80));
+    const tag = ed.execute<{ id: string }>("node.add", { type: "rect", props: { name: "Tag", width: 20, height: 20, transform: { x: 60, y: 60 }, fill: null, stroke: { paint: "#202020", width: 3 } } }).id;
     const before = snapshot(ed);
-    const wheel = reply({ command: "node.add", ref: "", params: { type: "ellipse", props: { name: "Wheel", width: 60, height: 60, transform: { x: 200, y: 150 }, fill: null, stroke: { paint: "#202020", width: 3 } } } });
-    const outcome = await runStep(scripted(wheel), ed, { ...cfg, inkStyle: "strokes" }, "sys", "draw");
-    const [id] = outcome.attempts.at(-1)!.knockouts ?? [];
-    expect(ed.doc.nodes[id!]).toMatchObject({ name: "Wheel", fill: { type: "solid", color: "#fff" } });
+    const outcome = await runStep(scripted(reply({ command: "node.add", ref: "", params: ring("Wheel", 220) })), ed, { ...cfg, inkStyle: "strokes", ...(scoped ? { scope: [tag] } : {}) }, "sys", "draw");
+    const ids = outcome.attempts.at(-1)!.knockouts ?? [];
+    expect(ids.map((id) => ed.doc.nodes[id]!.name).sort()).toEqual(knocked);
+    for (const id of ids) expect(ed.doc.nodes[id]!.fill).toEqual({ type: "solid", color: "#fff" });
     ed.undo();
     expect(snapshot(ed).doc).toEqual(before.doc);
   });
