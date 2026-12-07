@@ -105,6 +105,18 @@ describe("runStep", () => {
     expect(snapshot(ed)).toEqual(before);
   });
 
+  it("knocks out a new unfilled shape over an existing line in the plan's undo step", async () => {
+    const ed = newEditor();
+    ed.execute("node.add", { type: "path", props: { name: "Edge", points: [{ x: 200, y: 0 }, { x: 200, y: 300 }], closed: false, fill: null, stroke: { paint: "#202020", width: 3 } } });
+    const before = snapshot(ed);
+    const wheel = reply({ command: "node.add", ref: "", params: { type: "ellipse", props: { name: "Wheel", width: 60, height: 60, transform: { x: 200, y: 150 }, fill: null, stroke: { paint: "#202020", width: 3 } } } });
+    const outcome = await runStep(scripted(wheel), ed, { ...cfg, inkStyle: "strokes" }, "sys", "draw");
+    const [id] = outcome.attempts.at(-1)!.knockouts ?? [];
+    expect(ed.doc.nodes[id!]).toMatchObject({ name: "Wheel", fill: { type: "solid", color: "#fff" } });
+    ed.undo();
+    expect(snapshot(ed).doc).toEqual(before.doc);
+  });
+
   it("refuses an ink style on a toned document before calling the model", async () => {
     const ed = newEditor();
     ed.execute("style.set", { tone: "ink" });

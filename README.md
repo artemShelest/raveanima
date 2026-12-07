@@ -57,9 +57,10 @@ option: the model gets a paint contract, and a plan that paints outside it gets 
 the paints that broke it. Pick one in the panel's Style select under the model (Style: auto, the default, adds
 nothing); the accent modes add an accent colour swatch. The choice is remembered per file path on this machine and
 carries to later prompts: an unsaved document passes its choice to the file it is saved as, and a file opened without
-one (moved, renamed or never styled) is Auto. Check lists the scene's paints that are off the style; nothing is ever
-recoloured. A Mono or Ink tone repaints every colour, so with one set the panel offers Set tone to colour (one undo
-step) before a run. The [Stage 0 CLI](experiments/stage0/README.md#ink-style) takes `--style` and `--accent`; any
+one (moved, renamed or never styled) is Auto. Check lists the scene's paints that are off the style. Nothing is
+recoloured, except that a kept plan's unfilled outlines in front of other lines get the paper colour as a fill
+(knockouts, in the plan's undo step). A Mono or Ink tone repaints every colour, so with one set the panel offers Set
+tone to colour (one undo step) before a run. The [Stage 0 CLI](experiments/stage0/README.md#ink-style) takes `--style` and `--accent`; any
 agent can check a document with `npx raveanima run file.anima style.checkPaints '{"mode":"strokes"}'`.
 
 Reference-to-SVG with Unlimited-SVG is an opt-in, experimental path on a patched Ollama runtime: the panel's settings
