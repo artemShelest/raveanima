@@ -7891,11 +7891,11 @@ function inkNode(n) {
   const stroke = n.stroke && { ...n.stroke, paint: mapPaint(n.stroke.paint, banded(n.stroke) && shape(n) ? paper : ink) };
   if (n.type === "group" || n.type === "image") return { ...n, shadow: null };
   if (n.type === "text") return { ...n, fill: mapPaint(n.fill, ink), stroke, shadow: null };
-  const outline2 = !strokes(stroke) && closed(n) && paints(n.fill) && !dark(n.fill);
+  const outline = !strokes(stroke) && closed(n) && paints(n.fill) && !dark(n.fill);
   return {
     ...n,
     fill: mapPaint(n.fill, inkFor(n.fill)),
-    stroke: outline2 ? { paint: { type: "solid", color: INK }, width: INK_LINE, join: "round", cap: "round" } : stroke,
+    stroke: outline ? { paint: { type: "solid", color: INK }, width: INK_LINE, join: "round", cap: "round" } : stroke,
     shadow: null
   };
 }
@@ -9820,8 +9820,8 @@ function uniqueNames(states, warn) {
 }
 function coveredBy(doc, id, exported) {
   const box = nodeBounds(doc, id);
-  const overlaps = (b) => !!box && !!b && b.x < box.x + box.width && box.x < b.x + b.width && b.y < box.y + box.height && box.y < b.y + b.height;
-  return doc.root.slice(doc.root.indexOf(id) + 1).flatMap((above) => exported.has(above) && overlaps(nodeBounds(doc, above)) ? [`"${doc.nodes[above].name}"`] : []);
+  const overlaps2 = (b) => !!box && !!b && b.x < box.x + box.width && box.x < b.x + b.width && b.y < box.y + box.height && box.y < b.y + b.height;
+  return doc.root.slice(doc.root.indexOf(id) + 1).flatMap((above) => exported.has(above) && overlaps2(nodeBounds(doc, above)) ? [`"${doc.nodes[above].name}"`] : []);
 }
 function fresh(name, taken) {
   let out = name;
@@ -25766,7 +25766,7 @@ function undeclaredConstraint(member) {
   return Object.keys(extra).length ? extra : null;
 }
 function foldObjects(members2) {
-  const objects = [];
+  const objects2 = [];
   for (const member of members2) {
     if (typeof member !== "object" || member.type !== "object")
       return null;
@@ -25774,16 +25774,16 @@ function foldObjects(members2) {
       if (!FOLDABLE_KEYS.has(key))
         return null;
     }
-    objects.push(member);
+    objects2.push(member);
   }
   const properties = {};
   const required2 = /* @__PURE__ */ new Set();
-  for (const object3 of objects) {
+  for (const object3 of objects2) {
     for (const key in object3.properties) {
       if (Object.prototype.hasOwnProperty.call(properties, key))
         continue;
       const parts = [];
-      for (const other of objects) {
+      for (const other of objects2) {
         const part = other.properties?.[key] ?? undeclaredConstraint(other);
         if (part === null || part === void 0)
           continue;
@@ -25799,11 +25799,11 @@ function foldObjects(members2) {
   const folded = { type: "object", properties };
   if (required2.size)
     folded.required = [...required2];
-  if (objects.every((object3) => object3.additionalProperties === false)) {
+  if (objects2.every((object3) => object3.additionalProperties === false)) {
     folded.additionalProperties = false;
   } else {
     const constraints = [];
-    for (const object3 of objects) {
+    for (const object3 of objects2) {
       const constraint = undeclaredConstraint(object3);
       if (constraint && !constraints.some((seen) => JSON.stringify(seen) === JSON.stringify(constraint)))
         constraints.push(constraint);
@@ -29801,6 +29801,7 @@ var Editor = class {
       this.state.selection = snapshot.selection;
       throw err2;
     }
+    if (def.unchanged?.(result)) return result;
     const top = this.undoStack[this.undoStack.length - 1];
     if (!(opts.historyKey && top?.key === opts.historyKey)) {
       this.undoStack.push(snapshot);
@@ -33056,7 +33057,10 @@ function checkPaintRoles(doc, mode, opts = {}) {
 var CLIP_SAMPLES = 25;
 var CURVE_SAMPLES = 16;
 var STEP = 1;
+var MAX_SHAPES = 2e3;
+var BUDGET_MS = 3e3;
 var LIVE_PAINT = /^(fill|stroke|trim|opacity|visible)/;
+var LIVE_SHOWN = /^(opacity|visible)/;
 var cubicAt2 = (p0, p1, p2, p3, t) => {
   const u = 1 - t;
   return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
@@ -33069,15 +33073,22 @@ function flatten(frame, id, runs) {
     )
   );
 }
-var fullRuns = (contours) => trimContours(contours, 0, 1, 0);
+var drawnRuns = (n) => "trimStart" in n ? trimContours(nodeContours(n), n.trimStart, n.trimEnd, n.trimOffset ?? 0) : trimContours(nodeContours(n), 0, 1, 0);
+function boxOf(pts) {
+  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const p of pts) {
+    if (p.x < box.x0) box.x0 = p.x;
+    if (p.x > box.x1) box.x1 = p.x;
+    if (p.y < box.y0) box.y0 = p.y;
+    if (p.y > box.y1) box.y1 = p.y;
+  }
+  return box;
+}
+var overlaps = (a, b) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
 function region(frame, n) {
-  const polys = flatten(frame, n.id, fullRuns(nodeContours(n)));
+  const polys = flatten(frame, n.id, drawnRuns(n));
   const edges = polys.flatMap((poly) => poly.map((p, i2) => [p, poly[(i2 + 1) % poly.length]]));
-  const pts = polys.flat();
-  const xs = pts.map((p) => p.x);
-  const ys = pts.map((p) => p.y);
-  const box = pts.length ? { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } : { x0: 0, y0: 0, x1: -1, y1: -1 };
-  return { edges, evenodd: n.type === "path" && n.fillRule === "evenodd", box };
+  return { edges, evenodd: n.type === "path" && n.fillRule === "evenodd", box: boxOf(polys.flat()) };
 }
 function contains(r, p) {
   if (p.x < r.box.x0 || p.x > r.box.x1 || p.y < r.box.y0 || p.y > r.box.y1) return false;
@@ -33100,14 +33111,24 @@ function distance(r, p) {
   }
   return best;
 }
+var strokeShows2 = (n) => !!n.stroke && n.stroke.width > 0 && paintShows(n.stroke.paint);
 function halfStroke(frame, n) {
-  if (!n.stroke || n.stroke.width <= 0 || !paintShows(n.stroke.paint)) return 0;
+  if (!strokeShows2(n)) return 0;
   const m = worldMatrix(frame, n.id);
   return n.stroke.width / 2 * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
 }
-function outline(frame, n) {
-  const trim = "trimStart" in n ? [n.trimStart, n.trimEnd, n.trimOffset ?? 0] : [0, 1, 0];
-  return flatten(frame, n.id, trimContours(nodeContours(n), trim[0], trim[1], trim[2])).flatMap(
+var sameColor = (a, b) => {
+  const [p, q] = [parseColor(a), parseColor(b)];
+  return p.r === q.r && p.g === q.g && p.b === q.b && p.a === q.a;
+};
+var isPaper = (n, paper2) => n.fill.type === "solid" && sameColor(n.fill.color, paper2);
+var opaque = (n) => paintShows(n.fill) && paintColors(n.fill).every((c) => parseColor(c).a >= 1);
+function paintsLines(n, paper2) {
+  if (n.type === "text" || n.type === "image") return false;
+  return strokeShows2(n) || paintShows(n.fill) && isClosedShape(n) && !isPaper(n, paper2);
+}
+function densify(polys) {
+  return polys.flatMap(
     (poly) => poly.flatMap((a, i2) => {
       const b = poly[i2 + 1];
       if (!b) return [a];
@@ -33116,13 +33137,19 @@ function outline(frame, n) {
     })
   );
 }
-var opaque = (n) => paintShows(n.fill) && paintColors(n.fill).every((c) => parseColor(c).a >= 1);
-var isPaper = (n, paper2) => n.fill.type === "solid" && n.fill.color.toLowerCase() === paper2.toLowerCase();
-function sameObject(doc, near2, far) {
-  const group = doc.nodes[near2]?.parent ?? null;
-  if (group === null || group === cameraGroup(doc)?.id) return false;
-  for (let p = doc.nodes[far]?.parent ?? null; p !== null; p = doc.nodes[p]?.parent ?? null) if (p === group) return true;
-  return false;
+function objects(doc) {
+  const camera = cameraGroup(doc);
+  let level2 = doc.root.flatMap((id) => id === camera?.id ? camera.children : [id]);
+  const only = level2.length === 1 ? doc.nodes[level2[0]] : void 0;
+  if (only?.type === "group") level2 = only.children;
+  const top = new Set(level2);
+  const out = /* @__PURE__ */ new Map();
+  for (const id of Object.keys(doc.nodes)) {
+    let p = id;
+    while (p !== null && !top.has(p)) p = doc.nodes[p]?.parent ?? null;
+    out.set(id, p !== null && p !== id && doc.nodes[p]?.type === "group" ? p : null);
+  }
+  return out;
 }
 function clipRegions(frame, id) {
   const out = [];
@@ -33137,39 +33164,52 @@ function clipRegions(frame, id) {
 function eligible(doc, n) {
   if (!isKnockoutShape(n) || paintShows(n.fill)) return false;
   if ("trimStart" in n && (n.trimStart > 0 || n.trimEnd < 1)) return false;
-  return !doc.animations.some((a) => a.tracks.some((t) => t.nodeId === n.id && LIVE_PAINT.test(t.prop)));
+  const tracked = (id, prop2) => doc.animations.some((a) => a.tracks.some((t) => t.nodeId === id && prop2.test(t.prop)));
+  if (n.locked || tracked(n.id, LIVE_PAINT)) return false;
+  for (let p = n.parent; p !== null; p = doc.nodes[p]?.parent ?? null) if (doc.nodes[p]?.locked || tracked(p, LIVE_SHOWN)) return false;
+  return true;
 }
 function sampleTimes(doc) {
   const duration3 = doc.animations.find((a) => a.id === doc.activeAnimation)?.duration ?? 0;
   return duration3 > 0 ? Array.from({ length: CLIP_SAMPLES }, (_, i2) => duration3 * i2 / (CLIP_SAMPLES - 1)) : [0];
 }
-function hits(doc, frame, candidates, paper2) {
-  const other = /* @__PURE__ */ new Set();
-  const own2 = /* @__PURE__ */ new Set();
+function hits(frame, candidates, objectOf, paper2, found, deadline) {
   const drawn = drawnNodes(frame).flatMap(({ node: node2, opacity }, order) => node2.type === "group" ? [] : [{ leaf: node2, order, opacity }]);
-  const regions = /* @__PURE__ */ new Map();
-  const regionOf = (n) => regions.get(n.id) ?? regions.set(n.id, region(frame, n)).get(n.id);
-  const clips = /* @__PURE__ */ new Map();
-  const clipped = (id, p) => (clips.get(id) ?? clips.set(id, clipRegions(frame, id)).get(id)).every((r) => contains(r, p));
-  const outlines = /* @__PURE__ */ new Map();
-  const outlineOf = (n) => outlines.get(n.id) ?? outlines.set(n.id, outline(frame, n)).get(n.id);
+  const painters = drawn.flatMap((d) => {
+    if (!paintsLines(d.leaf, paper2)) return [];
+    const polys = flatten(frame, d.leaf.id, drawnRuns(d.leaf));
+    return [{ ...d, object: objectOf.get(d.leaf.id) ?? null, polys, box: boxOf(polys.flat()) }];
+  });
+  const memo3 = (make) => {
+    const cache = /* @__PURE__ */ new Map();
+    return (n) => cache.get(n.id) ?? cache.set(n.id, make(n)).get(n.id);
+  };
+  const regionOf = memo3((n) => region(frame, n));
+  const clipsOf = memo3((n) => clipRegions(frame, n.id));
+  const clipped = (n, p) => clipsOf(n).every((r) => contains(r, p));
+  const covering = memo3((n) => opaque(n) && hasInside(n) && !isPaper(n, paper2));
   for (const near2 of drawn) {
-    if (!candidates.has(near2.leaf.id) || near2.opacity < 1) continue;
+    const id = near2.leaf.id;
+    if (!candidates.has(id) || near2.opacity < 1 || found.other.has(id) && found.own.has(id)) continue;
     const inside = regionOf(near2.leaf);
     const nearHalf = halfStroke(frame, near2.leaf);
-    for (const far of drawn) {
+    const object3 = objectOf.get(id) ?? null;
+    for (const far of painters) {
       if (far.order >= near2.order) break;
-      const mine = sameObject(doc, near2.leaf.id, far.leaf.id);
-      if (mine ? own2.has(near2.leaf.id) : other.has(near2.leaf.id)) continue;
+      if (!overlaps(far.box, inside.box)) continue;
+      const set2 = object3 !== null && far.object === object3 ? found.own : found.other;
+      if (set2.has(id)) continue;
+      if (Date.now() > deadline) return false;
       const margin = nearHalf + halfStroke(frame, far.leaf);
-      const covers = drawn.filter((c) => c.order > far.order && c.order < near2.order && c.opacity >= 1 && opaque(c.leaf) && hasInside(c.leaf) && !isPaper(c.leaf, paper2));
-      const shows = outlineOf(far.leaf).some(
-        (p) => contains(inside, p) && distance(inside, p) > margin && clipped(far.leaf.id, p) && clipped(near2.leaf.id, p) && !covers.some((c) => contains(regionOf(c.leaf), p) && clipped(c.leaf.id, p))
+      let covers;
+      const covered = (p) => (covers ??= drawn.filter((c) => c.order > far.order && c.order < near2.order && c.opacity >= 1 && covering(c.leaf)).map((c) => c.leaf)).some(
+        (c) => contains(regionOf(c), p) && clipped(c, p)
       );
-      if (shows) (mine ? own2 : other).add(near2.leaf.id);
+      far.pts ??= densify(far.polys);
+      if (far.pts.some((p) => contains(inside, p) && distance(inside, p) > margin && clipped(far.leaf, p) && clipped(near2.leaf, p) && !covered(p))) set2.add(id);
     }
   }
-  return { other, own: own2 };
+  return true;
 }
 function knockoutCandidates(doc, ids) {
   const pool = /* @__PURE__ */ new Set();
@@ -33180,16 +33220,16 @@ function knockoutCandidates(doc, ids) {
     else if (eligible(doc, n)) pool.add(id);
   };
   (ids ?? doc.root).forEach(add);
-  if (!pool.size) return [];
-  const paper2 = doc.background;
-  const other = /* @__PURE__ */ new Set();
-  const own2 = /* @__PURE__ */ new Set();
+  if (!pool.size) return { ids: [] };
+  const shapes = Object.values(doc.nodes).filter((n) => n.type !== "group").length;
+  if (shapes > MAX_SHAPES) return { ids: [], skipped: `the scene has ${shapes} shapes, over the ${MAX_SHAPES} the knockout pass reads` };
+  const objectOf = objects(doc);
+  const found = { other: /* @__PURE__ */ new Set(), own: /* @__PURE__ */ new Set() };
+  const deadline = Date.now() + BUDGET_MS;
   for (const t of sampleTimes(doc)) {
-    const found = hits(doc, evaluateFrame(doc, t), pool, paper2);
-    found.other.forEach((id) => other.add(id));
-    found.own.forEach((id) => own2.add(id));
+    if (!hits(evaluateFrame(doc, t), pool, objectOf, doc.background, found, deadline)) return { ids: [], skipped: `the knockout pass ran past ${BUDGET_MS} ms` };
   }
-  return [...pool].filter((id) => other.has(id) && !own2.has(id));
+  return { ids: [...pool].filter((id) => found.other.has(id) && !found.own.has(id)) };
 }
 
 // ../core/src/commands-style.ts
@@ -33231,15 +33271,16 @@ var styleCommands = [
   defineCommand({
     id: "style.knockout",
     title: "Knock out hidden lines",
-    description: "Fills with the paper colour (the artboard background) every closed, unfilled shape with a visible stroke through which a line of another object painted earlier shows, at any of 25 even samples of the active animation (t = 0 without one); a shape through which a line of its own object shows (a frame around its own parts) is left see-through. A shape's own object is the group it is in, nested groups included; at the top level or directly in the camera group it is alone. Shapes with a trim, or a fill, stroke, trim, opacity or visibility track, are skipped. ids: nodes to consider (groups include their descendants), default the whole scene. Returns {ids, paper}: the shapes filled.",
+    description: "Fills with the paper colour (the artboard background) each closed, unfilled, stroked shape that a line of another object shows through, at 25 samples of the active animation; a shape that a line of its own object shows through stays see-through. Rule: docs/INK_STYLE_EXPERIMENTS.md#occlusion. Skipped: locked shapes or shapes in a locked group, trimmed shapes, shapes with a fill, stroke, trim, opacity or visibility track or in a group with an opacity or visibility track, and every shape when the scene is too large (skipped says why). ids: nodes to consider (groups include their descendants), default the whole scene. Returns {ids, paper, skipped?}: the shapes filled; with none, the document and history are untouched.",
     params: external_exports.strictObject({ ids: external_exports.array(external_exports.string()).min(1).optional() }),
     mutates: true,
     run: ({ doc }, p) => {
       if (parseColor(doc.background).a < 1) throw new Error(`style.knockout: the artboard ${doc.background} is not opaque paper, so a knockout cannot hide what is behind it`);
-      const ids = knockoutCandidates(doc, p.ids);
+      const { ids, skipped } = knockoutCandidates(doc, p.ids);
       for (const id of ids) doc.nodes[id].fill = solid(doc.background);
-      return { ids, paper: doc.background };
-    }
+      return { ids, paper: doc.background, ...skipped && { skipped } };
+    },
+    unchanged: (r) => !r.ids.length
   })
 ];
 

@@ -9,6 +9,10 @@ const group = (ed: Editor, name: string) => ed.execute<{ id: string }>("node.add
 // A vertical building edge at x 100, from y 0 to 200.
 const edge = (ed: Editor, parent?: string) => add(ed, "path", { name: "Edge", points: [{ x: 100, y: 0 }, { x: 100, y: 200 }], closed: false }, parent);
 const wheel = (ed: Editor, props: object = {}, parent?: string) => add(ed, "ellipse", { name: "Wheel", width: 60, height: 60, transform: { x: 100, y: 100 }, ...props }, parent);
+const fade = (ed: Editor, nodeId: string) => {
+  ed.execute("anim.new", { name: "Clip" });
+  for (const time of [0, 1]) ed.execute("keyframe.set", { nodeId, prop: "opacity", time, value: 1 - time / 2 });
+};
 
 describe("style.knockout", () => {
   it.each<[string, (ed: Editor) => void, string[]]>([
@@ -27,11 +31,32 @@ describe("style.knockout", () => {
       },
       [],
     ],
+    ["a line that paints nothing", (ed) => [ed.execute("node.update", { id: edge(ed), props: { stroke: null } }), wheel(ed)], []],
+    [
+      "a line clipped away inside the wheel",
+      (ed) => {
+        const mask = add(ed, "rect", { name: "Mask", width: 200, height: 40, transform: { x: 100, y: 20 }, visible: false });
+        const clip = ed.execute<{ id: string }>("node.group", { ids: [mask, edge(ed)] }).id;
+        ed.execute("node.update", { id: clip, props: { clip: true } });
+        wheel(ed);
+      },
+      [],
+    ],
+    ["a wheel with an opacity track", (ed) => [edge(ed), fade(ed, wheel(ed))], []],
+    ["a wheel in a group with an opacity track", (ed) => {
+        edge(ed);
+        const bike = group(ed, "Bicycle");
+        fade(ed, bike);
+        wheel(ed, {}, bike);
+      }, []],
+    ["a locked wheel", (ed) => [edge(ed), wheel(ed, { locked: true })], []],
   ])("%s", (_, build, knocked) => {
     const ed = createEditor(createDocument({ width: 400, height: 300, background: "#ffffff" }));
     build(ed);
+    const history = ed.execute("history.list");
     const { ids } = ed.execute<{ ids: string[] }>("style.knockout", {});
     expect(ids.map((id) => ed.doc.nodes[id]!.name)).toEqual(knocked);
     for (const id of ids) expect(ed.doc.nodes[id]!.fill).toEqual({ type: "solid", color: "#ffffff" });
+    if (!ids.length) expect(ed.execute("history.list")).toEqual(history);
   });
 });

@@ -64,16 +64,18 @@ export const styleCommands: CommandDef[] = [
     id: "style.knockout",
     title: "Knock out hidden lines",
     description:
-      "Fills with the paper colour (the artboard background) every closed, unfilled shape with a visible stroke through which a line of another object painted earlier shows, at any of 25 even samples of the active animation (t = 0 without one); " +
-      "a shape through which a line of its own object shows (a frame around its own parts) is left see-through. A shape's own object is the group it is in, nested groups included; at the top level or directly in the camera group it is alone. " +
-      "Shapes with a trim, or a fill, stroke, trim, opacity or visibility track, are skipped. ids: nodes to consider (groups include their descendants), default the whole scene. Returns {ids, paper}: the shapes filled.",
+      "Fills with the paper colour (the artboard background) each closed, unfilled, stroked shape that a line of another object shows through, at 25 samples of the active animation; " +
+      "a shape that a line of its own object shows through stays see-through. Rule: docs/INK_STYLE_EXPERIMENTS.md#occlusion. " +
+      "Skipped: locked shapes or shapes in a locked group, trimmed shapes, shapes with a fill, stroke, trim, opacity or visibility track or in a group with an opacity or visibility track, and every shape when the scene is too large (skipped says why). " +
+      "ids: nodes to consider (groups include their descendants), default the whole scene. Returns {ids, paper, skipped?}: the shapes filled; with none, the document and history are untouched.",
     params: z.strictObject({ ids: z.array(z.string()).min(1).optional() }),
     mutates: true,
     run: ({ doc }, p) => {
       if (parseColor(doc.background).a < 1) throw new Error(`style.knockout: the artboard ${doc.background} is not opaque paper, so a knockout cannot hide what is behind it`);
-      const ids = knockoutCandidates(doc, p.ids);
+      const { ids, skipped } = knockoutCandidates(doc, p.ids);
       for (const id of ids) doc.nodes[id]!.fill = solid(doc.background);
-      return { ids, paper: doc.background };
+      return { ids, paper: doc.background, ...(skipped && { skipped }) };
     },
+    unchanged: (r) => !r.ids.length,
   }),
 ];
