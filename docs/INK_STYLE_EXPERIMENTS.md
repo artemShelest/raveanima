@@ -132,11 +132,10 @@ coordinates:
   candidate's fill region (its fill rule), farther from the candidate's outline than the two strokes' half widths
   together (so a line grazing the rim under its stroke does not count), inside both leaves' clip masks, and not
   under an opaque, non-paper fill painted between the two.
-- Its own object: the candidate's group at the top of the scene, below the root and the camera group; when that
-  level is a single group holding everything, the level below it. A candidate through which a line of its own
-  object shows at any sample is never knocked out: it is a frame around its own parts (a bicycle frame around its
-  wheels' arcs, a head outline drawn after its eyes, a window frame after its panes), which a paper fill would
-  erase. A shape at that top level itself is an object alone.
+- Its own object: the group the candidate is in, with that group's nested groups. A candidate through which a line
+  of its own object shows at any sample is never knocked out: it is a frame around its own parts (a bicycle frame
+  around its wheels' arcs, a head outline drawn after its eyes, a window frame after its panes), which a paper fill
+  would erase. A shape at the top level or directly in the camera group is an object alone.
 - Bounds: over 2000 shapes, or past 3 s, the pass fills nothing and says why (`skipped`); the agent then keeps the
   plan unfilled.
 - Not removed: a knockout stays when a later edit moves things apart; it then draws paper over paper, or over a fill.
@@ -152,9 +151,16 @@ A knockout hides everything inside its shape, fills included: in the shade and a
 building or ground is drawn white, not see-through to the grey.
 
 Limits: two wheels of one bicycle can differ when only one has a line through it; a frame whose polygon holds its
-own wheels' arcs keeps showing other objects' lines; an object nested in another top-level group is part of it, so a
-bicycle drawn inside the street group keeps showing the street's curb through its wheels, and a figure's arm never
-hides its own torso's lines.
+own wheels' arcs keeps showing other objects' lines. The own object is only as good as the model's grouping:
+
+- A wheel nested in its own subgroup of the bicycle (`Bicycle > Wheels > Wheel`) has only the subgroup as its
+  object, so the bicycle's frame behind it counts as another object's lines and is knocked out with the rest.
+- A scene the model wraps in one group (all its shapes in `Scene`, outside the camera group) is one object, so no
+  shape directly in that group is ever knocked out. Treating such a wrapper like the camera group changed no
+  result on the measured data and would erase parts where the wrapper is the one object drawn (the robot cases
+  wrap everything in `Robot Head`), so it is not done.
+- An arm drawn directly in the same group as the torso it overlaps is the same object, so it never hides the
+  torso's lines (in a nested arm group it does).
 
 ## Completion
 

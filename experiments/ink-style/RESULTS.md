@@ -449,7 +449,7 @@ feasible. Use what works." Paper knockouts are now the product's
 ([rule](../../docs/INK_STYLE_EXPERIMENTS.md#occlusion)); this section measures them offline, with no model call, on
 the kept documents of the [Product selector](#product-selector) matrix (`out/gate-e`, source `36bae71`): every
 initial and follow-up gets `style.knockout` as the agent runs it after a kept plan, and is measured again (pass and
-harness: `532fff8`). A follow-up here is knocked out once, after the model edited the unknocked initial; in the product the
+harness: `6b4f8ad`). A follow-up here is knocked out once, after the model edited the unknocked initial; in the product the
 initial's knockouts would be in the follow-up's prompt, which may change the reply: not measured.
 
 ```sh
@@ -466,24 +466,27 @@ The follow-ups were never judged on frames before, so that column gives the meas
 | Mode | Shapes knocked out, initials / follow-ups | Street initials with lines through an unfilled shape, before → after | Street follow-ups flagged, before → after | Paint check, before → after |
 |---|---|---|---|---|
 | Strokes only | 1 / 2 | 1 of 3 → 1 of 3 (run 1: the frame) | 2 → 2 | 18/18 → 18/18 |
-| Strokes + accent | 4 / 5 | 3 of 3 → 1 of 3 (run 3: the wheels and frame, in the street's group) | 3 → 3 | 18/18 → 18/18 |
+| Strokes + accent | 7 / 8 | 3 of 3 → 0 of 3 | 3 → 2 | 18/18 → 18/18 |
 | Strokes + shades | 3 / 5 | 2 of 3 → 2 of 3 (runs 1 and 3: the frame) | 3 → 3 | 18/18 → 18/18 |
 | Strokes + shades + accent | 2 / 3 | 1 of 3 → 1 of 3 (run 3: between the frame's bars) | 2 → 2 | 18/18 → 18/18 |
 
-- **Wheels: fixed where the bicycle is its own object.** Every shape knocked out in the initials is a bicycle wheel
-  (10). After the pass no line shows through a wheel in any initial or follow-up but strokes + accent run 3's: its
-  bicycle is drawn inside the `Street` group with the curb and horizon, so by the [own-object
-  rule](../../docs/INK_STYLE_EXPERIMENTS.md#occlusion) the curb is the wheels' own line and nothing in that bicycle is
-  knocked out. The measure's other wheel flags are the ground's top edge along the wheels' bottoms (strokes + shades
-  runs 2 and 3), a line within the rim's stroke, which the rule leaves alone (the review above counted run 2's as
-  touching only).
-- **What remains: bicycle frames, and the nested bicycle.** In strokes run 1 and strokes + shades runs 1 and 3 a
-  building's edge runs through the frame's triangle; each frame's polygon is drawn from hub to hub and holds its own
-  wheels' arcs, so it stays see-through. In strokes + shades + accent run 3 the frame is open bars with no inside, and
-  the edge runs between them. Every follow-up flag left is one of these frames, strokes + accent run 3's bicycle, a
-  handlebar whose box only touches a building's base (the pass's geometry finds no line inside any handlebar shape;
-  checked on the frames for strokes run 2) or the ground's edge grazing a wheel. By the report's threshold (2 or 3 of
-  a mode's 3 runs), strokes + shades still has a recurring failure; strokes + accent no longer has one.
+- **Wheels: all fixed.** Every shape knocked out in the initials is a bicycle wheel (12), except strokes + accent
+  run 3's frame, whose polygon is only its seat triangle, with the horizon through it. After the pass no line shows
+  through a wheel in any initial or follow-up; the measure's remaining wheel flags are the ground's top edge along
+  the wheels' bottoms (strokes + shades runs 2 and 3), a line within the rim's stroke, which the rule leaves alone
+  (the review above counted run 2's as touching only).
+- **What remains: bicycle frames.** In strokes run 1 and strokes + shades runs 1 and 3 a building's edge runs
+  through the frame's triangle; each frame's polygon is drawn from hub to hub and holds its own wheels' arcs, so the
+  [own-object rule](../../docs/INK_STYLE_EXPERIMENTS.md#occlusion) keeps it see-through. In strokes + shades +
+  accent run 3 the frame is open bars with no inside, and the edge runs between them. Every follow-up flag left is
+  one of these frames, a handlebar whose box only touches a building's base (the pass's geometry finds no line
+  inside any handlebar shape; checked on the frames for strokes run 2) or the ground's edge grazing a wheel. By the
+  report's threshold (2 or 3 of a mode's 3 runs), strokes + shades still has a recurring failure; strokes + accent
+  no longer has one.
+- **Object grouping.** The bicycle of strokes + accent run 3 is drawn inside the `Street` group with the curb;
+  under its own `Bicycle` group the rule still reads the curb as another object's line. A rule taking the object at
+  the top of the scene instead (the street) cost that run all three knockouts and changed no other document of the
+  162 here, so it is not used.
 - **Walker and robot.** No shape is knocked out in any walker or robot document of `gate-e` (no line showed through
   the person before either). On the two walker cases where earlier matrices had one: `gate-c` (`e39e501`) strokes +
   accent run 2, the trunk through the unfilled torso, the torso is knocked out (measure 2 of 25 samples → 0); arm B
@@ -502,7 +505,7 @@ The follow-ups were never judged on frames before, so that column gives the meas
 - **Export:** the strokes + shades run 1 initial after the pass, exported by the CLI, draws its white wheels at
   t = 0 the same in the native PNG, the SVG in headless Chrome, and the Lottie in Skottie (`canvaskit-wasm` 0.40.0);
   the `.lottie`'s animation equals the Lottie export as parsed JSON. Knockouts are ordinary solid fills.
-- **Cost:** the pass takes a median 3.7 ms per document, at most 59 ms (72 documents). On synthetic scenes of
+- **Cost:** the pass takes a median 4.3 ms per document, at most 57 ms (72 documents). On synthetic scenes of
   4-shape objects (a line, a filled box, two rings) with 25 samples it takes 0.26, 0.50, 1.0 and 1.8 s at 300, 600,
   1200 and 2000 shapes, which sets the pass's bounds of 2000 shapes and 3 s.
 
@@ -517,11 +520,10 @@ run 1 (1 of 12 street initials). That does not pay for a new clip mode in the sc
 exports and its player checks. A cut that hid only the far object's strokes would need the far node split into a
 fill and a stroke node, an identity change the follow-ups would see.
 
-Reading: the paper knockout fixes the wheels of every bicycle drawn as its own object, in every mode, and the
-walker's torso and legs, hiding no part meant to show and changing no paint check verdict, at a few milliseconds per
-plan; its cost is white holes in grey and mismatched wheels in the shade modes. It does not reach the frames of three
-street initials or the bicycle nested in the street's group, so strokes + shades keeps a recurring composition
-failure by this report's threshold; the frames would need a rule for when a frame's own parts may be hidden, or a
+Reading: the paper knockout fixes every wheel in every mode and the walker's torso and legs, hiding no part meant
+to show and changing no paint check verdict, at a few milliseconds per plan; its cost is white holes in grey and
+mismatched wheels in the shade modes. It does not reach the frames of three street initials, so strokes + shades
+keeps a recurring composition failure by this report's threshold; the frames would need a rule for when a frame's own parts may be hidden, or a
 prompt change, not a cut. A model run with the pass in
 the loop would tell whether the follow-ups change when the initial carries knockouts.
 
