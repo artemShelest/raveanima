@@ -315,39 +315,31 @@ accents" is "accents"; strokes and text are both ink and "ink is never a fill"; 
 request does not mention"; the hidden-line sentence of [Composition A/B](#composition-ab), whose alternative to
 ending the far lines is a fill the mode already allows (a grey in the shade modes; in strokes + accent an accent
 only on a near object that is already one of the few accent regions); and, in the shade modes, "Greys are only
-fills: hatching and texture lines are strokes, so ink."
+fills: rain, hatching and texture lines are strokes, so ink."
 
-Provenance, per mode: one run of 3 at the source below, raw replies, plans and documents in the gitignored
-directory named. Both sources send the same system prompt (17 453 chars, byte-identical); `1259eb8` changes only the
-accent and shade modes' contract sentences above from `e39e501` (and refactors `ink-gaps.ts` without a change in
-behaviour), so the strokes-only run stands for the current contract. All documents scored with the `check.ts` of
-`3217dfa`, camera framing by [`framing.ts`](framing.ts) and composition by [`composition.ts`](composition.ts) as of
-`9b7d3cc` (each unchanged since). Model `gemma4:31b-it-q4_K_M` (digest `17ba34c…`), Ollama 0.40.10, `num_ctx`
-16384, `num_predict` 8192, think off, vision on, 3 attempts, scene checks on; run 1 temperature 0 seed 42, runs 2
-and 3 temperature 0.6 seeds 1 and 2.
-
-| Mode | Source | Contract | Output | Started (UTC) |
-|---|---|---|---|---|
-| Strokes only | `e39e501` | 703 chars | `out/gate-c` | 2026-12-06 21:20 |
-| Strokes + accent | `1259eb8` | 879 chars | `out/gate-d` | 2026-12-06 23:10 |
-| Strokes + shades | `1259eb8` | 879 chars | `out/gate-d` | 2026-12-06 23:10 |
-| Strokes + shades + accent | `1259eb8` | 966 chars | `out/gate-d` | 2026-12-06 23:10 |
+Provenance: every number in this section comes from one run of the full matrix at `36bae71` (system prompt 17 546
+chars; contracts 703, 879, 885 and 972 chars for strokes, + accent, + shades, + shades + accent), raw replies, plans
+and documents in the gitignored `out/gate-e`, runs started 2026-12-07 00:13, 00:20 and 00:27 UTC. Runs 2 and 3
+record `dirty`: the only change in the checkout was `auto-ab.jpg`, copied in during the run; no source differed.
+Scored with the `check.ts` of `3217dfa`, camera framing by [`framing.ts`](framing.ts) and composition by
+[`composition.ts`](composition.ts) as of `9b7d3cc` (each unchanged since). Model `gemma4:31b-it-q4_K_M` (digest
+`17ba34c…`), Ollama 0.40.10, `num_ctx` 16384, `num_predict` 8192, think off, vision on, 3 attempts, scene checks on;
+run 1 temperature 0 seed 42, runs 2 and 3 temperature 0.6 seeds 1 and 2.
 
 ```sh
-npx tsx experiments/ink-style/run.ts --model gemma4:31b-it-q4_K_M --vision --arms p --subjects robot,walker,street --modes strokes-accent,strokes-shades,strokes-shades-accent --out experiments/ink-style/out/gate-d
-npx tsx experiments/ink-style/framing.ts experiments/ink-style/out/gate-d
-npx tsx experiments/ink-style/composition.ts experiments/ink-style/out/gate-d
+npx tsx experiments/ink-style/run.ts --model gemma4:31b-it-q4_K_M --vision --arms p --subjects robot,walker,street --out experiments/ink-style/out/gate-e
+npx tsx experiments/ink-style/framing.ts experiments/ink-style/out/gate-e
+npx tsx experiments/ink-style/composition.ts experiments/ink-style/out/gate-e
 ```
 
-Runs 2 and 3 add `--temperature 0.6 --seed 1` and `--seed 2`; the strokes-only run used `--modes strokes` (the
-whole matrix, at `e39e501`) and `--out experiments/ink-style/out/gate-c`.
+Runs 2 and 3 add `--temperature 0.6 --seed 1` and `--seed 2`.
 
-| Prompts | Strokes only | Other three modes |
-|---|---|---|
-| Intended (cases x 2) | 18 | 54 |
-| Attempted | 18 | 52 |
-| Kept | 18 | 50 |
-| Skipped (follow-up of an unapplied initial) | 0 | 2 |
+| Prompts | Count |
+|---|---|
+| Intended (36 cases, initial and follow-up) | 72 |
+| Attempted | 72 |
+| Kept | 72 |
+| Skipped | 0 |
 
 Three measures per prompt, each requiring the kept document to pass `checkDocument` (exact rule: the palette plus
 the structure checks `noInk`, `noShading`, `noAccent`, `missingStroke`, which the product does not enforce) and no
@@ -358,12 +350,12 @@ ink warning:
   scene check rolled back before it do not count against it.
 - **After one repair**: kept, with or without the repair.
 
-| Mode | Source | First reply | First plan | After one repair |
-|---|---|---|---|---|
-| Strokes only | `e39e501` | 13/18 | 18/18 | 18/18 |
-| Strokes + accent | `1259eb8` | 14/18 | 18/18 | 18/18 |
-| Strokes + shades | `1259eb8` | 12/18 | 15/18 | 18/18 |
-| Strokes + shades + accent | `1259eb8` | 10/18 | 12/18 | 14/18 |
+| Mode | First reply | First plan | After one repair |
+|---|---|---|---|
+| Strokes only | 11/18 | 18/18 | 18/18 |
+| Strokes + accent | 12/18 | 18/18 | 18/18 |
+| Strokes + shades | 10/18 | 18/18 | 18/18 |
+| Strokes + shades + accent | 13/18 | 17/18 | 18/18 |
 
 Gate (the doc's: per mode at least 17/18 first pass over three runs, the rest recovering with one repair, no
 recurring visual or identity failure). "Meets" in the count column is on the first-plan measure above, the more
@@ -377,95 +369,86 @@ belongs to. Both subjects are judged over the clip: the walker is keyed walking 
 t = 0 the two stand apart. Art-quality remarks that the style allows are not counted in any row: large flat grey
 blocks, sparse strokes scenes, stick figures.
 
-| Mode | Source | First plan, with / without warned plans | Recovery | Recurring visual or identity failure | Verdict |
-|---|---|---|---|---|---|
-| Strokes only | `e39e501` | 18/18 meets / 18/18 meets | - | walker: the branch never meets the person in runs 2 and 3 (the figure passes the trunk above a low branch); not recurring: street run 3 street line through the wheels | fails on composition |
-| Strokes + accent | `1259eb8` | 18/18 meets / 17/18 meets | - | none seen in 3 runs; not recurring: street run 3 two road lines through both wheels, walker run 3 branch and trunk lines through the unfilled torso | meets the first-plan count with no recurring failure seen in 3 runs |
-| Strokes + shades | `1259eb8` | 15/18 fails / 15/18 fails | 3 of 3 (grey rain strokes) | street: building edges or the street line through the unfilled wheels in 3 of 3; walker: the canopy's or trunk's outline through the unfilled arm or leg shapes in 3 of 3 | fails on count and composition |
-| Strokes + shades + accent | `1259eb8` | 12/18 fails / 12/18 fails | 2 of 4 (grey rain strokes recovered; two robot initials left unapplied, their follow-ups not run) | street: building edges, curb or street line through the unfilled wheels in runs 1 and 3 | fails on count, recovery and composition |
+| Mode | First plan, with / without warned plans | Recovery | Recurring visual or identity failure | Verdict |
+|---|---|---|---|---|
+| Strokes only | 18/18 meets / 18/18 meets | - | walker: the branch never meets the person in runs 1 and 3 (drawn low on the trunk); not recurring: street run 1 a building's edges through the front wheel and frame | fails on composition |
+| Strokes + accent | 18/18 meets / 17/18 meets | - | street: lines through the unfilled wheels in 3 of 3 runs (run 1 the street line and a building's edges, runs 2 and 3 a slanted curb line); not recurring: walker run 1 branch apart from the person | fails on composition |
+| Strokes + shades | 18/18 meets / 18/18 meets | - | street: building edges or the ground's edge through the unfilled wheels and frame in runs 1 and 3 | fails on composition |
+| Strokes + shades + accent | 17/18 meets / 17/18 meets | 1 of 1 (grey rain strokes) | none seen in 3 runs; not recurring: street run 3 building edges and the road line through the wheels; robot run 3 initial left the visor at the top level (drawn at the artboard's corner, not on the head), and its follow-up moved it into the head group, failing the identity check | meets the first-plan count with no recurring failure seen in 3 runs |
 
-Strokes + accent is the thinnest of these verdicts: one run of 3, and its clean streets come from where the model
-put the bicycle (in the open below the buildings in runs 1 and 2), not from the hidden-line sentence being
-followed: no street ends a line at the bicycle. At `e39e501`, with the previous cover clause, the strokes + accent
-street had lines through the wheels in 3 of 3 runs; with an identical prompt the strokes-only bicycle went from 3 of
-3 to 1 of 3 between runs ([Composition A/B](#composition-ab)), so a swing of this size is within run-to-run
-variation, not an effect of the reworded cover clause. The modes' order is not a finding.
+Strokes + shades + accent is the thinnest of these verdicts: one run of 3, and its clear streets come from where
+the model put the bicycle (on the filled ground block in run 2, below the buildings in run 1), not from the
+hidden-line sentence being followed: no street in the matrix ends a line at the bicycle. Run to run, the same cell
+moves by this much: with an identical prompt the strokes-only bicycle had lines through it in 3 of 3 runs at
+`d4004a9` and in 1 of 3 in arm A of [Composition A/B](#composition-ab). The modes' order is not a finding.
 
-What the checks caught (strokes only: 9 cases at `e39e501`; other modes: 27 cases at `1259eb8`):
+What the checks caught (all 36 cases):
 
 - **Ink gaps.** None: no `empty` or `unseen` gap at any attempt, no ink warning.
-- **Paint check.** Strokes only: no plan rolled back. Other modes: 5 street initials rolled back, all for grey
-  (`#707070`) rain-drop strokes, 3 in strokes + shades and 2 in strokes + shades + accent; the one repair fixed each.
-  No other paint issue; no reply uses `style.set`.
-- **Other rejections**, each fixed on retry except the two robots. Strokes only: 5 attempts failed to apply (3
-  children added to a path, 1 string `fontWeight`, 1 unbound `$cam` ref) and 3 robot initials failed the
-  off-canvas scene check once. Other modes: 29 attempts failed to apply (9 string `fontWeight`, 8 children added to a
-  rect, 6 to a path, 3 object `cornerRadius`, 2 `parent` inside `props`, 1 unknown transform key) and 3 failed a scene
-  check (two off-canvas antenna groups, one off-canvas window). The two strokes + shades + accent robot initials (runs
-  1 and 3) failed all three attempts: a child added to the antenna path, then an "Antenna Group" at the root above
-  the artboard, then `parent` inside `props`; the Generator A/B robot shows the same antenna construction failure.
-  One prompt was kept with a scene-check warning (strokes + accent street run 1 initial: a curb drawn left of the
+- **Paint check.** One plan rolled back: strokes + shades + accent street run 1, grey (`#707070`) rain strokes,
+  fixed by the repair. The other 5 shade-mode street initials drew rain in ink. No other paint issue; no reply uses
+  `style.set`.
+- **Other rejections**, each fixed on retry: 30 attempts failed to apply (14 children added to a shape, 9 under a
+  path and 5 under a rect; 10 string `fontWeight`; 4 unknown refs; 2 object `cornerRadius`) and 10 failed a scene
+  check (8 robot initials with the antenna group above the artboard, a street shop sign and a street window). One
+  prompt was kept with a scene-check warning (strokes + accent street run 2 initial: a curb drawn left of the
   artboard).
-- **Identity.** All 34 follow-ups that ran keep every id, type and parent; none uses a fallback subject. 33 add
-  one node (robot a bolt, button or antenna detail; walker a hat or pocket; street a bicycle part); 1 adds nothing
-  (walker strokes + accent run 3: its only step is `node.update` of the person's `transform.x` to 300, which a keyed
-  x track overrides, so it changes nothing on screen). No check sees this; 1 of 3 runs, so not recurring.
+- **Identity.** 35 of 36 follow-ups keep every id, type and parent; strokes + shades + accent robot run 3 reparents
+  its initial's top-level visor into the head group (above). None uses a fallback subject. Every follow-up adds one
+  node (robot a bolt or button, walker a hat or pocket, street a bicycle part).
 - **Camera framing** (at t = 0 and the clip's quarters, camera applied; a node counts when one drawn leaf under it
-  shows in the artboard by `shownBox`, the leaf rule of `ink-gaps.ts`). Of the 33 added nodes, 30 are on the
-  artboard at 5/5 samples, 2 at 4/5 or 3/5 (strokes + accent: a street handlebar the pan carries out at the end, a
-  walker's hat), and the strokes-only street run 1 pedal at 3/5. Every subject is in frame at 5/5 samples. Every street
-  initial keys the camera's transform.x from 480 (the value `camera.setup` leaves): to 280 in 11, to 200 in 1.
+  shows in the artboard by `shownBox`, the leaf rule of `ink-gaps.ts`). Every subject is in frame at 5/5 samples;
+  of the 36 added nodes, 35 are at 5/5 and one at 4/5 (strokes + shades + accent street run 3: a bell the pan
+  carries out at the end). Every street initial keys the camera's transform.x from 480 (the value `camera.setup`
+  leaves): to 280 in 9, to 200 in 2, to 180 in 1.
 - **Composition** ([`composition.ts`](composition.ts), over the clip at 25 samples; measures defined in
   [Composition A/B](#composition-ab); every flag checked on the full-size frames). Walker: the branch's and the
-  person's boxes meet, the person painted later, in strokes only 1 of 3 runs and in every other mode 3 of 3; that is
-  box overlap plus paint order, not proof the branch is hidden. Lines through an unfilled shape of the person:
-  strokes + accent run 3 (branch and trunk through the torso rect); strokes + shades runs 1 to 3 (the grey canopy's
-  outline through an unfilled arm in runs 1 and 3, the trunk's top corner through an arm and the legs in run 2). Street,
-  lines through an unfilled wheel or frame of the bicycle:
-  - strokes: run 1 a building's base touches the handlebar box only, run 2 none, run 3 the street line through
-    both wheels and the frame;
-  - strokes + accent: runs 1 and 2 none, run 3 two road lines through both wheels;
-  - strokes + shades: run 1 two buildings' edges through the wheels and frame, run 2 a building's edge and the
-    street line through the wheels, run 3 the street line through both wheels in front of two buildings;
-  - strokes + shades + accent: run 1 a building's outline, the road and the curb through both wheels (the frame is
-    the accent), run 2 none, run 3 a building's edge and the street line through the wheels.
-- **Visual** (`product-runs.jpg`: rows subject x run, columns the modes, strokes only from `e39e501`; robot and
-  street at t = 0, walker at the sample where the person is nearest the tree).
-  - Robot: drawn in 10 of 12 (grey tiles: the two unapplied initials), a rounded head with visor and antenna; the
-    accent on the visor and antenna tip, shading as two greys.
+  person's boxes meet, the person painted later, in 9 of 12 cases (apart: strokes runs 1 and 3, strokes + accent run
+  1); that is box overlap plus paint order, not proof the branch is hidden. No line shows through an unfilled shape
+  of the person in any case. Street, lines through an unfilled wheel or frame of the bicycle:
+  - strokes: run 1 two buildings' edges through the front wheel and frame, run 2 a building's base touches the
+    handlebar only, run 3 none;
+  - strokes + accent: run 1 the street line through both wheels and a building's edges through the rear one, runs 2
+    and 3 a slanted curb line through the wheels;
+  - strokes + shades: run 1 the ground's edge and two buildings' edges through the wheels and frame, run 2 the
+    ground line touches the wheels' bottoms only (the building's fill shows through the wheels, no line), run 3 two
+    buildings' edges through the frame and the rear wheel;
+  - strokes + shades + accent: runs 1 and 2 none, run 3 two buildings' edges and the road line through the wheels.
+- **Visual** (`product-runs.jpg`: rows subject x run, columns the modes; robot and street at t = 0, walker at the
+  sample where the person is nearest the tree).
+  - Robot: drawn in 12 of 12, a rounded head with visor and antenna; the accent on the visor and antenna tip,
+    shading as two greys; strokes + shades + accent run 3 has its visor at the artboard's top-left corner.
   - Walker: drawn in 12 of 12, the person crossing the tree, painted over it. Strokes figures are stick figures;
-    accent figures have an accent torso or head (strokes + accent run 3 an unfilled torso rect, which shows the
-    branch and trunk); strokes + shades figures a grey torso with unfilled arm and leg outlines over the grey canopy
-    and trunk; strokes + shades + accent figures an accent torso.
-  - Accent regions: one or two per initial in every accent case (visor and antenna tip; shop sign and saddle, seat
-    or bicycle frame; torso or head), as at `e39e501`; no near object is filled with an accent to cover lines.
+    accent figures have an accent head or torso; shade figures are clothed, limbs filled (grey, with an accent
+    torso in strokes + shades + accent).
+  - Accent regions: one or two per initial in every accent case (visor and antenna tip; shop sign and saddle or
+    seat; head or torso, and in strokes + accent walker run 2 also the trunk); no near object is filled with an
+    accent to cover lines.
   - Street: the bicycle and the shop sign are in frame at t = 0 in 12 of 12. Rain is short ink ticks.
-- **Timings.** Strokes only: 26 model calls, median 6.5 s, max 21.2 s, 243 s in total, cases median 23 s, max 46 s.
-  Other modes: 87 calls, median 8.5 s, max 20.4 s, 996 s in total, cases median 24 s, max 105 s. Prompts 5 132 to
-  12 228 tokens, none near the context limit.
+- **Timings.** 115 model calls, median 7.1 s, max 21.1 s, 1 203 s in total; cases median 24 s, max 82 s; prompts
+  5 154 to 10 311 tokens, none near the context limit.
 
-![Product path: strokes only at e39e501, the other modes at 1259eb8, runs 1 to 3; robot and street at t = 0, walker as it passes the tree](product-runs.jpg)
+![Product path at 36bae71, runs 1 to 3; robot and street at t = 0, walker as it passes the tree](product-runs.jpg)
 
-Reading: two modes keep every prompt on its first applicable plan (strokes only, strokes + accent); strokes only
-fails on composition (the walker's low branch), strokes + accent meets the gate as defined here on one run of 3.
-The shade modes fail the count again, because the grey-role sentence no longer names rain: 5 of 6 shade-mode street
-initials draw grey rain strokes, against 0 of 6 when the sentence named rain (`e39e501`) and 6 of 6 without the
-sentence ([Composition A/B](#composition-ab), arm A). "Hatching and texture lines" does not carry over to rain for
-this model; the paint check catches every case and the repair fixes it, so the cost is one extra model call per
-such initial, and the first-plan count. Strokes + shades + accent also loses two robot initials to the antenna
-construction failure. Lines through an unfilled bicycle recur in both shade modes, and in strokes + shades the
-walker's unfilled limbs show the tree behind them: the hidden-line sentence is not followed in any mode; the clear
-scenes place the subject away from other lines instead.
+Reading: every mode meets the first-plan count (17/18 or 18/18). Naming rain in the grey-role sentence matters:
+without it (`1259eb8`, the shade modes only, gitignored `out/gate-d`) 5 of 6 shade-mode street initials drew grey
+rain strokes and needed the repair, against 1 of 6 here. What fails is composition, in three modes: the
+strokes-only walker's low branch, and lines through an unfilled bicycle in the strokes + accent (3 of 3) and
+strokes + shades (2 of 3) streets. The hidden-line sentence is not followed in any mode; the clear scenes place the
+bicycle away from other lines.
+Strokes + shades + accent meets the gate as defined here on one run of 3, by placement; a rerun may not repeat it.
 
 ## Auto mode
 
-Whether the stroke-only `PLAN_EXAMPLE` body (`fill: null`) makes auto-mode drawings (no ink style) come out
-outlined. Arms, each run from a clean checkout of its source:
+Auto mode (no ink style) with the plan example and the layering rule as they now stand. Arms, each run from a
+clean checkout of its source:
 
 | Arm | Source | System prompt | Change |
 |---|---|---|---|
 | A | `142ca33` | 17 179 chars | none: the example's body is filled `#F2A541` |
-| B | `cdfc35d` (the current system prompt) | 17 453 chars | Composition A/B's B prompt: the stroke-only example body and the other `context.ts` changes listed there |
+| B | `cdfc35d` | 17 453 chars | Composition A/B's B prompt: a stroke-only example body, the layering rule "later nodes, and later children of a group, draw on top", and the other `context.ts` changes listed there |
+| E | `657e492` (the system prompt of `36bae71`) | 17 546 chars | B, with the layering rule's end reworded: "later nodes draw on top of earlier ones in the same group or at the top level. Only groups hold children: a shape, path or text never gets a child." |
+| E2 | `507fa94` (reverted) | 17 625 chars | E, with the last sentence instead "Only groups hold children: to draw a part on a shape (an eye on a head), add it to the shape's group after the shape, never as the shape's child." |
 
 Prompts: [`auto-ab.json`](auto-ab.json), Stage 0's document (1280x720, background `#f3ead8`) with six one-step
 prompts, each run alone from an empty scene (`--steps <id>`): three with a named colour ("An orange cat.", "A red
@@ -474,40 +457,51 @@ without a style sentence. Initial prompts only: Stage 0's harness has no follow-
 model, digest, Ollama, options and sampling as [Product selector](#product-selector); Stage 0's scene checks on.
 
 ```sh
-npx tsx experiments/stage0/run.ts --model gemma4:31b-it-q4_K_M --vision --fixture experiments/ink-style/auto-ab.json --steps orange-cat --out experiments/ink-style/out/auto-ab/B/orange-cat-r1
-npx tsx experiments/ink-style/auto.ts experiments/ink-style/out/auto-ab/B
+npx tsx experiments/stage0/run.ts --model gemma4:31b-it-q4_K_M --vision --fixture experiments/ink-style/auto-ab.json --steps orange-cat --out experiments/ink-style/out/auto-ab/E/orange-cat-r1
+npx tsx experiments/ink-style/auto.ts experiments/ink-style/out/auto-ab/E
 ```
 
 Runs 2 and 3 add `--temperature 0.6 --seed 1` and `--seed 2` (`-r2`, `-r3`). Raw traces and documents are in the
-gitignored `out/auto-ab/<arm>/`. [`auto.ts`](auto.ts) scores each kept document at t = 0: drawn closed shapes (with
-an inside; a closed two-point path is a line) with a visible fill; whether a fill in the requested hue family
-(OKLCH chroma at least 0.08; hue orange 45 to 90, red below 45 or from 350, green 120 to 180) exists; and whether
-the subject (the nodes under a node named for it) has no visible fill on a closed shape (outline only).
+gitignored `out/auto-ab/<arm>/`. [`auto.ts`](auto.ts) lists each prompt's failed attempts by cause (a child added to
+a shape, path or text; other params; a scene check; other) and scores each kept document at t = 0: drawn closed
+shapes (with an inside; a closed two-point path is a line) with a visible fill; whether a fill in the requested
+hue family (OKLCH chroma at least 0.08; hue orange 45 to 90, red below 45 or from 350, green 120 to 180) exists; and
+whether the subject (the nodes under a node named for it) has no visible fill on a closed shape (outline only).
 
-| Measure | A | B |
-|---|---|---|
-| Prompts kept, of 18 | 18 | 18 |
-| Closed shapes with a visible fill | 137/139 | 170/173 |
-| Requested colour as a fill (3 prompts x 3 runs) | 9/9 | 9/9 |
-| Outline-only subjects | 0/18 | 0/18 |
-| Kept on the first reply | 12/18 | 6/18 |
-| Attempts that failed to apply / a scene check rolled back | 6 / 3 | 15 / 6 |
-| Kept with a scene-check warning (off-canvas) | 2: cat-room runs 2 and 3, the cat's head | 5: cat-room runs 1 to 3, the window; orange cat run 2, a head group; red car run 2, a wheel group |
-| Documents with the example's `#F2A541` | 5 of 6 cat documents (orange cat 3, cat room 2) | 0 |
-| Model calls (median, max, total) | 27 (14.4 s, 21.5 s, 339 s) | 39 (9.8 s, 41.0 s, 475 s) |
+| Measure | A | B | E | E2 |
+|---|---|---|---|---|
+| Prompts kept, of 18 | 18 | 18 | 18 | 15 |
+| Kept on the first reply | 12 | 6 | 8 | 8 |
+| Failed attempts: child under a shape | 4 (orange cat 3, cat room 1) | 10 (orange cat 3, cat room 3, robot 3, red car 1) | 5 (orange cat 3, cat room 2) | 3 (robot 3) |
+| Failed attempts: other params | 2 | 5 | 0 | 7 |
+| Failed attempts: scene check | 3 | 6 | 8 (robot 3, cat room 3, orange cat 2) | 9 |
+| Failed attempts: other | 0 | 0 | 1 (a reply cut off) | 0 |
+| Kept with an off-canvas warning | 2 | 5 | 3 | 2 |
+| Closed shapes with a visible fill | 137/139 | 170/173 | 132/134 | 117/117 |
+| Requested colour as a fill (3 prompts x 3 runs) | 9/9 | 9/9 | 9/9 | 9/9 |
+| Outline-only subjects | 0 | 0 | 0 | 0 |
+| Documents with the example's `#F2A541` | 5 of 6 cat documents | 0 | 0 | 0 |
+| Model calls (median, max, total) | 27 (14.4 s, 21.5 s, 339 s) | 39 (9.8 s, 41.0 s, 475 s) | 32 (12.5 s, 97.2 s, 438 s) | 34 (10.3 s, 16.4 s, 345 s) |
 
-- **Fills: no regression.** Every subject in both arms is filled, every named colour appears as a fill, and the
-  fill share is the same (A 98.6%, B 98.3%). The stroke-only example is kept: the ink modes take their fills from
-  the contract, and the example no longer lends its own colour (A copied `#F2A541` verbatim into 5 of 6 cats).
-- **First replies: fewer in B.** Most failed applies in both arms are children added to an ellipse, rect or path
-  (A 4, B 11); B's robot initials all add the antenna tip under the antenna path, as in the Generator A/B robot. Every
-  prompt was still kept. B changes several rules at once and each cell ran once, so this does not isolate a cause.
+- **Fills: no regression from the stroke-only example.** Every kept subject in every arm is filled, every named
+  colour appears as a fill, and the fill share is 98 to 100%. The example stays stroke-only: the ink modes take
+  their fills from the contract, and the example no longer lends its own colour (A copied `#F2A541` verbatim into 5
+  of 6 cats).
+- **Children under shapes: E is back at A's level** (5 against 4; B 10). The orange cat's first reply nests a part
+  under the body ellipse in all 3 runs of every arm but E2; E's robots no longer put the antenna tip under the
+  antenna path.
+- **First replies: E 8 of 18, A 12.** E's robot initials now draw the antenna group at the top level in local
+  coordinates, above the artboard, and fix it after the scene check (3 of 3); its cat-room initials put the window
+  or head off the artboard (3 of 3, 2 kept with the warning). E2's example of where a part goes made it worse: all 3
+  robot initials were left unapplied (antenna tip under the path, then an off-canvas group, then `parent` inside
+  `props`), so E's wording is the one kept. Each cell ran once per seed, so the A to E gap in first replies is not
+  attributed to one rule.
 - **Visual** (`auto-ab.jpg`: rows the prompts, columns arm x run, t = 0). Cats, cars, trees, robots and walkers are
-  filled cartoon drawings in both arms. The cat-room scene loses a part in 5 of 6: A's cat has its head off the
-  artboard in runs 2 and 3, B's window is off the artboard in all 3 runs (kept with the warning above), so B's room
-  has no visible window.
+  filled cartoon drawings in A, B and E. The cat-room scene loses a part in most runs of every arm (A: the cat's head
+  in runs 2 and 3; B: the window in all 3; E: the window in runs 2 and 3, the head too in run 2), and E's orange cat
+  run 1 has its ears off the artboard.
 
-![Auto mode A/B, t = 0: rows the prompts, columns arm x run](auto-ab.jpg)
+![Auto mode, t = 0: rows the prompts, columns arms A, B and E x run](auto-ab.jpg)
 
 ## Composition A/B
 
