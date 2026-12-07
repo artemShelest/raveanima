@@ -113,38 +113,48 @@ them. `style.knockout` (`packages/core/src/knockout.ts`) fills such shapes with 
 background, which must be opaque); in an ink style the agent runs it after every kept plan, inside the plan's
 atomic apply and undo step, over the whole scene, or with a selection scope over the scope and the plan's new nodes
 only, so no other existing node changes (`SessionConfig.knockouts`, default on; [Ink
-style](../experiments/stage0/README.md#ink-style)). The model is not asked to make knockouts and is not allowed the
-command.
+style](../experiments/stage0/README.md#ink-style)). Without a scope the pass also fills older shapes the plan did not
+touch, which can surprise a user who drew them see-through on purpose; it is kept because the follow-ups that most
+need it are edits that move other shapes in front of old ones. The model is not asked to make knockouts and is not
+allowed the command.
 
 Selection, at 25 even samples of the active clip from t = 0 to its end (t = 0 alone without one), in world
 coordinates:
 
 - Candidates: drawn leaves with an inside (a rect, ellipse, polygon or star, or a path with a closed contour of 3 or
-  more points; a closed two-point path is a line), a visible stroke, no visible fill, no trim, and no track on their
-  fill, stroke, trim, opacity or visibility.
+  more points; a closed two-point path is a line), a visible stroke, no visible fill and no trim. Skipped: a locked
+  shape or one in a locked group, a track on the shape's fill, stroke, trim, opacity or visibility, or an opacity or
+  visibility track on any group above it.
+- Lines: a leaf's visible stroke, or the edge of its visible fill on a closed shape when the fill is not paper. A
+  leaf that paints neither, a text and an image have no lines.
 - A candidate is knocked out when, at some sample where it draws at full opacity, a line of another object painted
-  earlier shows through its inside: a point of that leaf's drawn outline (trim applied, sampled every world unit)
-  lies inside the candidate's fill region (its fill rule), farther from the candidate's outline than the two strokes'
-  half widths together (so a line grazing the rim under its stroke does not count), inside both leaves' clip masks,
-  and not under an opaque, non-paper fill painted between the two.
-- Its own object: the group the candidate is in, with that group's nested groups. A candidate through which a line
-  of its own object shows at any sample is never knocked out: it is a frame around its own parts (a bicycle frame
-  around its wheels' arcs, a head outline drawn after its eyes, a window frame after its panes), which a paper fill
-  would erase. A shape at the top level or directly in the camera group is an object alone.
+  earlier shows through its inside: a point of that line (trim applied, sampled every world unit) lies inside the
+  candidate's fill region (its fill rule), farther from the candidate's outline than the two strokes' half widths
+  together (so a line grazing the rim under its stroke does not count), inside both leaves' clip masks, and not
+  under an opaque, non-paper fill painted between the two.
+- Its own object: the candidate's group at the top of the scene, below the root and the camera group; when that
+  level is a single group holding everything, the level below it. A candidate through which a line of its own
+  object shows at any sample is never knocked out: it is a frame around its own parts (a bicycle frame around its
+  wheels' arcs, a head outline drawn after its eyes, a window frame after its panes), which a paper fill would
+  erase. A shape at that top level itself is an object alone.
+- Bounds: over 2000 shapes, or past 3 s, the pass fills nothing and says why (`skipped`); the agent then keeps the
+  plan unfilled.
 - Not removed: a knockout stays when a later edit moves things apart; it then draws paper over paper, or over a fill.
 
 Paint role: a solid fill of exactly the paper swatch on a shape with an inside and a visible stroke is a `knockout`
 (`checkPaintRoles`), allowed in every ink style. The role does not check who wrote the fill or whether it hides
 anything, so a paper fill the model writes on a closed stroked shape passes too, although the contract still says
-no white fills. Paper on any other shape (no stroke, a line, a text), or a near-paper colour, still fails (`paperFill`,
-`offPalette`). Knockouts are ordinary fills, so every renderer and export draws them.
+no white fills: a stroked white rect the size of the artboard, drawn late, passes the paint check and hides
+everything drawn before it. Paper on any other shape (no stroke, a line, a text), or a near-paper colour, still fails
+(`paperFill`, `offPalette`). Knockouts are ordinary fills, so every renderer and export draws them.
 
 A knockout hides everything inside its shape, fills included: in the shade and accent modes a wheel over a grey
 building or ground is drawn white, not see-through to the grey.
 
-Limits: two wheels of one bicycle can differ when only one has a line through it; a frame whose
-polygon holds its own wheels' arcs keeps showing other objects' lines; an arm drawn directly in the same group as
-the torso it overlaps is the same object, so it never hides the torso's lines (in a nested arm group it does).
+Limits: two wheels of one bicycle can differ when only one has a line through it; a frame whose polygon holds its
+own wheels' arcs keeps showing other objects' lines; an object nested in another top-level group is part of it, so a
+bicycle drawn inside the street group keeps showing the street's curb through its wheels, and a figure's arm never
+hides its own torso's lines.
 
 ## Completion
 
