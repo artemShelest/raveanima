@@ -21,7 +21,16 @@ const HUE: Record<string, [number, number][]> = {
 const MIN_CHROMA = 0.08;
 
 interface Trace {
-  steps: { id: string; ok: boolean; attempts: { error?: { stage: string } }[]; checkWarnings?: unknown[] }[];
+  steps: { id: string; ok: boolean; attempts: { error?: { stage: string; message: string } }[]; checkWarnings?: unknown[] }[];
+}
+
+const CAUSES = ["child under a shape", "params", "scene check", "other"] as const;
+type Cause = (typeof CAUSES)[number];
+function cause(e: { stage: string; message: string }): Cause {
+  if (e.stage === "check") return "scene check";
+  if (/only groups can hold children/.test(e.message)) return "child under a shape";
+  if (/invalid params|does not apply/.test(e.message)) return "params";
+  return "other";
 }
 
 // A closed two-point path is a line: it has no inside to fill.
@@ -59,23 +68,25 @@ function score(doc: AnimaDocument, step: string) {
 
 const arm = resolve(process.argv[2] ?? ".");
 const rows: string[] = [];
-const total = { closed: 0, filled: 0, outline: 0, colour: 0, colourCases: 0, cases: 0, kept: 0, warned: 0, checkRollbacks: 0 };
+const total = { closed: 0, filled: 0, outline: 0, colour: 0, colourCases: 0, cases: 0, kept: 0, firstReply: 0, warned: 0 };
+const failed = new Map<Cause, number>(CAUSES.map((c) => [c, 0]));
 for (const name of readdirSync(arm).sort()) {
   const tracePath = join(arm, name, "trace.json");
   if (!existsSync(tracePath)) continue;
   const step = (JSON.parse(readFileSync(tracePath, "utf8")) as Trace).steps[0];
   if (!step) continue;
   total.cases++;
-  const rollbacks = step.attempts.filter((a) => a.error?.stage === "check").length;
+  const causes = step.attempts.flatMap((a) => (a.error ? [cause(a.error)] : []));
+  causes.forEach((c) => failed.set(c, failed.get(c)! + 1));
   const warned = step.checkWarnings?.length ?? 0;
-  total.checkRollbacks += rollbacks;
-  const checks = `${step.attempts.length} attempt(s), ${rollbacks} check rollback(s)${warned ? `, kept with ${warned} warning(s)` : ""}`;
+  const attempts = `${[...causes, step.ok ? "kept" : "unapplied"].join(", ")}${warned ? ` with ${warned} check warning(s)` : ""}`;
   const docPath = join(arm, name, `${step.id}.anima`);
   if (!step.ok || !existsSync(docPath)) {
-    rows.push(`| ${name} | not applied | - | - | - | ${checks} |`);
+    rows.push(`| ${name} | ${attempts} | - | - | - |`);
     continue;
   }
   total.kept++;
+  if (!causes.length) total.firstReply++;
   if (warned) total.warned++;
   const s = score(readDocument(docPath), step.id);
   total.closed += s.closed;
@@ -85,8 +96,9 @@ for (const name of readdirSync(arm).sort()) {
     total.colourCases++;
     if (s.colour) total.colour++;
   }
-  rows.push(`| ${name} | ${s.filled}/${s.closed} | ${s.colour === undefined ? "-" : s.colour ? "yes" : "no"} | ${s.subject} | ${checks} |`);
+  rows.push(`| ${name} | ${attempts} | ${s.filled}/${s.closed} | ${s.colour === undefined ? "-" : s.colour ? "yes" : "no"} | ${s.subject} |`);
 }
-const head = ["| case | filled / closed shapes at t = 0 | requested colour as a fill | subject | scene checks |", "|---|---|---|---|---|"];
-const sum = `| total | ${total.filled}/${total.closed} | ${total.colour}/${total.colourCases} | outline only ${total.outline} of ${total.kept} kept | ${total.kept}/${total.cases} kept, ${total.warned} with warnings, ${total.checkRollbacks} check rollbacks |`;
+const head = ["| case | attempts | filled / closed shapes at t = 0 | requested colour as a fill | subject |", "|---|---|---|---|---|"];
+const causes = CAUSES.map((c) => `${c} ${failed.get(c)}`).join(", ");
+const sum = `| total | ${total.kept}/${total.cases} kept, ${total.firstReply} on the first reply, ${total.warned} with check warnings; failed attempts: ${causes} | ${total.filled}/${total.closed} | ${total.colour}/${total.colourCases} | outline only ${total.outline} of ${total.kept} kept |`;
 process.stdout.write([...head, ...rows, sum].join("\n") + "\n");
