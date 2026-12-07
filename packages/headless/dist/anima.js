@@ -33138,18 +33138,16 @@ function densify(polys) {
   );
 }
 function objects(doc) {
-  const camera = cameraGroup(doc);
-  let level2 = doc.root.flatMap((id) => id === camera?.id ? camera.children : [id]);
-  const only = level2.length === 1 ? doc.nodes[level2[0]] : void 0;
-  if (only?.type === "group") level2 = only.children;
-  const top = new Set(level2);
-  const out = /* @__PURE__ */ new Map();
-  for (const id of Object.keys(doc.nodes)) {
-    let p = id;
-    while (p !== null && !top.has(p)) p = doc.nodes[p]?.parent ?? null;
-    out.set(id, p !== null && p !== id && doc.nodes[p]?.type === "group" ? p : null);
+  const camera = cameraGroup(doc)?.id;
+  const group = /* @__PURE__ */ new Map();
+  const ancestors2 = /* @__PURE__ */ new Map();
+  for (const n of Object.values(doc.nodes)) {
+    group.set(n.id, n.parent !== null && n.parent !== camera ? n.parent : null);
+    const up = /* @__PURE__ */ new Set();
+    for (let p = n.parent; p !== null; p = doc.nodes[p]?.parent ?? null) up.add(p);
+    ancestors2.set(n.id, up);
   }
-  return out;
+  return { group, ancestors: ancestors2 };
 }
 function clipRegions(frame, id) {
   const out = [];
@@ -33178,7 +33176,7 @@ function hits(frame, candidates, objectOf, paper2, found, deadline) {
   const painters = drawn.flatMap((d) => {
     if (!paintsLines(d.leaf, paper2)) return [];
     const polys = flatten(frame, d.leaf.id, drawnRuns(d.leaf));
-    return [{ ...d, object: objectOf.get(d.leaf.id) ?? null, polys, box: boxOf(polys.flat()) }];
+    return [{ ...d, ancestors: objectOf.ancestors.get(d.leaf.id) ?? /* @__PURE__ */ new Set(), polys, box: boxOf(polys.flat()) }];
   });
   const memo3 = (make) => {
     const cache = /* @__PURE__ */ new Map();
@@ -33193,11 +33191,11 @@ function hits(frame, candidates, objectOf, paper2, found, deadline) {
     if (!candidates.has(id) || near2.opacity < 1 || found.other.has(id) && found.own.has(id)) continue;
     const inside = regionOf(near2.leaf);
     const nearHalf = halfStroke(frame, near2.leaf);
-    const object3 = objectOf.get(id) ?? null;
+    const group = objectOf.group.get(id) ?? null;
     for (const far of painters) {
       if (far.order >= near2.order) break;
       if (!overlaps(far.box, inside.box)) continue;
-      const set2 = object3 !== null && far.object === object3 ? found.own : found.other;
+      const set2 = group !== null && far.ancestors.has(group) ? found.own : found.other;
       if (set2.has(id)) continue;
       if (Date.now() > deadline) return false;
       const margin = nearHalf + halfStroke(frame, far.leaf);

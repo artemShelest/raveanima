@@ -28,8 +28,12 @@ interface Drawn {
   order: number;
   opacity: number;
 }
+interface Objects {
+  group: Map<string, string | null>;
+  ancestors: Map<string, Set<string>>;
+}
 interface Painter extends Drawn {
-  object: string | null;
+  ancestors: Set<string>;
   polys: Pt[][];
   box: Box;
   pts?: Pt[];
@@ -132,20 +136,17 @@ function densify(polys: Pt[][]): Pt[] {
   );
 }
 
-// Each node's object: its ancestor at the scene's top level, or null when it sits there itself.
-function objects(doc: AnimaDocument): Map<string, string | null> {
-  const camera = cameraGroup(doc);
-  let level = doc.root.flatMap((id) => (id === camera?.id ? camera.children : [id]));
-  const only = level.length === 1 ? doc.nodes[level[0]!] : undefined;
-  if (only?.type === "group") level = only.children;
-  const top = new Set(level);
-  const out = new Map<string, string | null>();
-  for (const id of Object.keys(doc.nodes)) {
-    let p: string | null = id;
-    while (p !== null && !top.has(p)) p = doc.nodes[p]?.parent ?? null;
-    out.set(id, p !== null && p !== id && doc.nodes[p]?.type === "group" ? p : null);
+function objects(doc: AnimaDocument): Objects {
+  const camera = cameraGroup(doc)?.id;
+  const group = new Map<string, string | null>();
+  const ancestors = new Map<string, Set<string>>();
+  for (const n of Object.values(doc.nodes)) {
+    group.set(n.id, n.parent !== null && n.parent !== camera ? n.parent : null);
+    const up = new Set<string>();
+    for (let p = n.parent; p !== null; p = doc.nodes[p]?.parent ?? null) up.add(p);
+    ancestors.set(n.id, up);
   }
-  return out;
+  return { group, ancestors };
 }
 
 function clipRegions(frame: AnimaDocument, id: string): Region[] {
@@ -173,12 +174,12 @@ function sampleTimes(doc: AnimaDocument): number[] {
   return duration > 0 ? Array.from({ length: CLIP_SAMPLES }, (_, i) => (duration * i) / (CLIP_SAMPLES - 1)) : [0];
 }
 
-function hits(frame: AnimaDocument, candidates: ReadonlySet<string>, objectOf: Map<string, string | null>, paper: Color, found: { other: Set<string>; own: Set<string> }, deadline: number): boolean {
+function hits(frame: AnimaDocument, candidates: ReadonlySet<string>, objectOf: Objects, paper: Color, found: { other: Set<string>; own: Set<string> }, deadline: number): boolean {
   const drawn: Drawn[] = drawnNodes(frame).flatMap(({ node, opacity }, order) => (node.type === "group" ? [] : [{ leaf: node, order, opacity }]));
   const painters: Painter[] = drawn.flatMap((d) => {
     if (!paintsLines(d.leaf, paper)) return [];
     const polys = flatten(frame, d.leaf.id, drawnRuns(d.leaf));
-    return [{ ...d, object: objectOf.get(d.leaf.id) ?? null, polys, box: boxOf(polys.flat()) }];
+    return [{ ...d, ancestors: objectOf.ancestors.get(d.leaf.id) ?? new Set(), polys, box: boxOf(polys.flat()) }];
   });
   const memo = <T>(make: (n: Leaf) => T) => {
     const cache = new Map<string, T>();
@@ -193,11 +194,11 @@ function hits(frame: AnimaDocument, candidates: ReadonlySet<string>, objectOf: M
     if (!candidates.has(id) || near.opacity < 1 || (found.other.has(id) && found.own.has(id))) continue;
     const inside = regionOf(near.leaf);
     const nearHalf = halfStroke(frame, near.leaf);
-    const object = objectOf.get(id) ?? null;
+    const group = objectOf.group.get(id) ?? null;
     for (const far of painters) {
       if (far.order >= near.order) break;
       if (!overlaps(far.box, inside.box)) continue;
-      const set = object !== null && far.object === object ? found.own : found.other;
+      const set = group !== null && far.ancestors.has(group) ? found.own : found.other;
       if (set.has(id)) continue;
       if (Date.now() > deadline) return false;
       const margin = nearHalf + halfStroke(frame, far.leaf);
