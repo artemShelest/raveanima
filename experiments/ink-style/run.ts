@@ -8,7 +8,7 @@ import { OllamaClient, runStep, StepError, styleContract, systemPrompt, type Cha
 import { clone, createDocument, createEditor, exportLottie, exportSvg, walkNodes, type AnimaDocument, type Editor } from "@raveanima/core";
 import { readDocument, writeDocument } from "../../packages/headless/src/io.js";
 import { previewBase64, writeStepEvidence } from "../stage0/evidence.js";
-import { checkDocument, checkSvg, identity, MODES, SWATCHES, type DocCheck, type IdentityCheck, type Mode, type Rule, type SvgCheck } from "./check.js";
+import { checkDocument, checkSvg, identity, MODES, SUBJECTS, SWATCHES, type DocCheck, type IdentityCheck, type Mode, type Rule, type SvgCheck } from "./check.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const ARTBOARD = { width: 960, height: 540, background: "#ffffff", fps: 24 };
@@ -20,11 +20,6 @@ const STYLE: Record<Mode, string> = {
   "strokes-shades-accent": "Draw with dark ink strokes, flat grayscale shading, and selective muted terracotta accents (only this hue family).",
 };
 
-const SUBJECTS = {
-  robot: { prompt: "A small friendly robot head with a visor and antenna; move it right and back.", select: /robot|head/i },
-  walker: { prompt: "A person walking past a tree, with an arm overlapping the torso and a branch behind the person; animate the arm/leg motion.", select: /person|walker|man|woman|figure|character/i },
-  street: { prompt: "A rainy street with a foreground bicycle, distant buildings and a single shop sign; move the camera horizontally (simulate by moving scene groups if needed).", select: /bicycle|bike/i },
-} as const;
 type Subject = keyof typeof SUBJECTS;
 
 const FOLLOW_UP = "Move the selected object and add a small detail; preserve the established drawing style and existing object identities.";

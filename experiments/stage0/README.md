@@ -67,16 +67,14 @@ instead, so a step is not lost over a check.
 `--style` (`SessionConfig.inkStyle`) picks an ink drawing style of
 [INK_STYLE_EXPERIMENTS.md](../../docs/INK_STYLE_EXPERIMENTS.md#conditional-ui-switch-if-prompt-only-is-unreliable):
 `auto` (default, no change), `strokes`, `strokes-accent`, `strokes-shades` or `strokes-shades-accent`; `--accent`
-(`accent`) is the accent base colour. The user message ends with the style's paint contract (`styleContract`): the
-only allowed swatches, which role each may take (greys only as fills), fill none on other new shapes, lines behind
-unfilled line art drawn only where they show (or covered by an allowed fill), no tone, existing paints left alone. A
-document with a `style.set` tone other than color is refused before the model is called, since the tone repaints
-every colour. Before a plan is kept, `checkPaintRoles` (`packages/core/src/paint-roles.ts`) checks the scene as
-drawn; an issue the document did not already have at the same sample times (so existing artwork, even off-style, is
-never the plan's fault) rolls the plan back and is sent like a failed step, naming each node (id, name, the plan's
-ref), role, paint, frame and the paints allowed for that role, on the attempt's `paintIssues`. The same check looks
-for ink gaps (`inkGaps`, `ink-gaps.ts`, on the attempt's `inkGaps`): a plan that adds nodes of which none can be
-seen. A plan that adds no node (moves, edits, deletes) never has one.
+(`accent`) is the accent base colour. The user message ends with the style's paint contract, per mode
+([`styleContract`](../../packages/agent/src/ink-style.ts)). A document with a `style.set` tone other than color is
+refused before the model is called, since the tone repaints every colour. Before a plan is kept, `checkPaintRoles`
+(`packages/core/src/paint-roles.ts`) checks the scene as drawn; an issue the document did not already have at the same
+sample times (so existing artwork, even off-style, is never the plan's fault) rolls the plan back and is sent like a
+failed step, naming each node (id, name, the plan's ref), role, paint, frame and the paints allowed for that role, on
+the attempt's `paintIssues`. The same check looks for ink gaps (`inkGaps`, `ink-gaps.ts`, on the attempt's `inkGaps`): a
+plan that adds nodes of which none can be seen. A plan that adds no node (moves, edits, deletes) never has one.
 
 - `empty` is definite: at every sample time no added node (or a node inside an added group) has a visible fill or
   stroke on geometry that draws. Drawing nothing means: no visible paint, blank text, a trim window that leaves no

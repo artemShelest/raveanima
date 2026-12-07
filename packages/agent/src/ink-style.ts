@@ -29,7 +29,10 @@ export function styleContract(mode: InkMode, palette: InkPalette): string {
     : m.accent ? `Fills: only the accents ${accents}, on a few selected regions.`
     : "Fills: none.";
   const lines = m.neutral ? " Greys are only fills: rain, hatching and texture lines are strokes, so ink." : "";
-  const cover = m.neutral || m.accent ? ", or give the near object one of the fills above" : "";
+  const cover =
+    m.neutral ? ", or give the near object a grey fill"
+    : m.accent ? ", or fill the near object with an accent only if it is already one of the few accent regions"
+    : "";
   return (
     `Paint contract (mandatory): the only colours allowed anywhere (fills, strokes, keyframed colours) are ${colours}. ` +
     `Every stroke and text uses ink ${ink}; ink is never a fill.${lines} ${fills} Every other new shape and every new open path sets "fill": null. ` +

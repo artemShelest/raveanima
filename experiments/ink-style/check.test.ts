@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { applyPlan, type Plan } from "@raveanima/agent";
 import { createDocument, createEditor, type Editor } from "@raveanima/core";
-import { checkDocument, classify, type IssueKind, type Mode, type PaintClass, type Rule } from "./check.js";
+import { attemptCause, checkDocument, classify, type AttemptCause, type IssueKind, type Mode, type PaintClass, type Rule } from "./check.js";
 
 describe("classify", () => {
   it.each<[string, Rule, PaintClass]>([
@@ -40,5 +41,21 @@ describe("checkDocument", () => {
     build(ed);
     const check = checkDocument(ed.doc, mode, "exact");
     expect([...new Set(check.issues.map((i) => i.kind))].sort()).toEqual([...kinds].sort());
+  });
+});
+
+describe("attemptCause", () => {
+  type Step = Plan["steps"][number];
+  const rect: Step = { command: "node.add", ref: "r", params: { type: "rect", props: { width: 10, height: 10 } } };
+  const add = (params: Step["params"]): Step => ({ command: "node.add", ref: undefined, params });
+  it.each<[string, Step[], AttemptCause]>([
+    ["non-group parent", [rect, add({ type: "ellipse", parent: "$r", props: {} })], "child under a shape"],
+    ["parent inside props", [rect, add({ type: "ellipse", props: { parent: "$r" } })], "parent or children in props"],
+    ["children inside props", [add({ type: "group", props: { children: [] } })], "parent or children in props"],
+    ["unknown ref", [{ command: "node.update", ref: undefined, params: { id: "$cam", props: {} } }], "unknown ref"],
+    ["schema params", [add({ type: "text", props: { text: "Hi", fontWeight: "bold" } })], "params"],
+  ])("buckets the editor's %s error", (_, steps, cause) => {
+    const { error } = applyPlan(createEditor(createDocument({ width: 100, height: 100 })), { steps }, "t");
+    expect(attemptCause(error!)).toBe(cause);
   });
 });

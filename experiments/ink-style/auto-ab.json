@@ -1,0 +1,12 @@
+{
+  "name": "auto-ab",
+  "document": { "width": 1280, "height": 720, "background": "#f3ead8", "fps": 30 },
+  "steps": [
+    { "id": "orange-cat", "prompt": "An orange cat." },
+    { "id": "red-car", "prompt": "A red car." },
+    { "id": "green-tree", "prompt": "A green tree." },
+    { "id": "cat-room", "prompt": "A cartoon cat sitting on the floor of a cosy room next to a window." },
+    { "id": "robot", "prompt": "A small friendly robot head with a visor and antenna; move it right and back." },
+    { "id": "walker", "prompt": "A person walking past a tree, with an arm overlapping the torso and a branch behind the person; animate the arm/leg motion." }
+  ]
+}
