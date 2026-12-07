@@ -62,6 +62,7 @@ const Args = z.object({
   recheck: z.boolean().default(false),
   replay: z.boolean().default(false),
   "strict-ink-gaps": z.boolean().default(false),
+  "no-knockouts": z.boolean().default(false),
   ollama: z.string().default("http://127.0.0.1:11434"),
 });
 type Args = z.infer<typeof Args>;
@@ -70,7 +71,7 @@ function parseCli(argv: string[]): Args {
   const str = { type: "string" } as const;
   const { values } = parseArgs({
     args: argv,
-    options: { model: str, out: str, subjects: str, modes: str, arms: str, temperature: str, seed: str, "num-ctx": str, "num-predict": str, attempts: str, ollama: str, vision: { type: "boolean" }, repair: { type: "boolean" }, "repair-missing": { type: "boolean" }, recheck: { type: "boolean" }, replay: { type: "boolean" }, "strict-ink-gaps": { type: "boolean" } },
+    options: { model: str, out: str, subjects: str, modes: str, arms: str, temperature: str, seed: str, "num-ctx": str, "num-predict": str, attempts: str, ollama: str, vision: { type: "boolean" }, repair: { type: "boolean" }, "repair-missing": { type: "boolean" }, recheck: { type: "boolean" }, replay: { type: "boolean" }, "strict-ink-gaps": { type: "boolean" }, "no-knockouts": { type: "boolean" } },
   });
   return Args.parse(values);
 }
@@ -173,6 +174,7 @@ function sessionConfig(args: Args, temperature: number, seed: number, inkStyle?:
   return {
     inkStyle,
     strictInkGaps: args["strict-ink-gaps"],
+    knockouts: !args["no-knockouts"],
     model: args.model,
     think: false,
     attempts: args.attempts,

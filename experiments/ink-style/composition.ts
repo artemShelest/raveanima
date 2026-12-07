@@ -141,12 +141,13 @@ function seeThrough(doc: AnimaDocument, near: ReadonlySet<string>): string {
 }
 
 const out = resolve(process.argv[2] ?? ".");
+const file = process.argv[3] ?? "initial.anima";
 const rows: string[] = [];
 for (const name of readdirSync(out).sort()) {
   const dir = join(out, name);
-  if (!existsSync(join(dir, "case.json")) || !existsSync(join(dir, "initial.anima"))) continue;
+  if (!existsSync(join(dir, "case.json")) || !existsSync(join(dir, file))) continue;
   const c = JSON.parse(readFileSync(join(dir, "case.json"), "utf8")) as { subject: string; selected?: { id: string } };
-  const doc = readDocument(join(dir, "initial.anima"));
+  const doc = readDocument(join(dir, file));
   const subject = c.selected ? subtree(doc, c.selected.id) : new Set<string>();
   if (c.subject === "walker") rows.push(`| ${name} | ${overlap(doc, named(doc, /branch/i), subject, ["branch", "person"])} | ${seeThrough(doc, subject)} |`);
   else if (c.subject === "street") rows.push(`| ${name} | - | ${seeThrough(doc, subject)} |`);
