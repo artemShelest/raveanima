@@ -449,7 +449,7 @@ feasible. Use what works." Paper knockouts are now the product's
 ([rule](../../docs/INK_STYLE_EXPERIMENTS.md#occlusion)); this section measures them offline, with no model call, on
 the kept documents of the [Product selector](#product-selector) matrix (`out/gate-e`, source `36bae71`): every
 initial and follow-up gets `style.knockout` as the agent runs it after a kept plan, and is measured again (pass and
-harness: `6b4f8ad`). A follow-up here is knocked out once, after the model edited the unknocked initial; in the product the
+harness: `ddb1e14`). A follow-up here is knocked out once, after the model edited the unknocked initial; in the product the
 initial's knockouts would be in the follow-up's prompt, which may change the reply: not measured.
 
 ```sh
@@ -505,8 +505,8 @@ The follow-ups were never judged on frames before, so that column gives the meas
 - **Export:** the strokes + shades run 1 initial after the pass, exported by the CLI, draws its white wheels at
   t = 0 the same in the native PNG, the SVG in headless Chrome, and the Lottie in Skottie (`canvaskit-wasm` 0.40.0);
   the `.lottie`'s animation equals the Lottie export as parsed JSON. Knockouts are ordinary solid fills.
-- **Cost:** the pass takes a median 4.3 ms per document, at most 57 ms (72 documents). On synthetic scenes of
-  4-shape objects (a line, a filled box, two rings) with 25 samples it takes 0.26, 0.50, 1.0 and 1.8 s at 300, 600,
+- **Cost:** the pass takes a median 3.1 ms per document, at most 43 ms (72 documents). On synthetic scenes of
+  4-shape objects (a line, a filled box, two rings) with 25 samples it takes 0.24, 0.45, 1.0 and 1.7 s at 300, 600,
   1200 and 2000 shapes, which sets the pass's bounds of 2000 shapes and 3 s.
 
 ![Street and walker initials, before and after the pass: rows street runs 1 to 3, walker runs 1 to 3; columns the four modes, each before | after; street at t = 0, walker where the person is nearest the tree](occlusion-knockout.jpg)
