@@ -31,6 +31,12 @@ export type { PaintClass };
 
 export const SWATCHES = inkPalette();
 
+export const SUBJECTS = {
+  robot: { prompt: "A small friendly robot head with a visor and antenna; move it right and back.", select: /robot|head/i },
+  walker: { prompt: "A person walking past a tree, with an arm overlapping the torso and a branch behind the person; animate the arm/leg motion.", select: /person|walker|man|woman|figure|character/i },
+  street: { prompt: "A rainy street with a foreground bicycle, distant buildings and a single shop sign; move the camera horizontally (simulate by moving scene groups if needed).", select: /bicycle|bike/i },
+} as const;
+
 // Tolerant rule in OKLCH (L 0..1, C chroma, h degrees); ACCENT_HUE is the mean hue of the two accent swatches.
 const GREY_MAX_C = 0.03;
 const INK_MAX_L = 0.35;
@@ -173,4 +179,16 @@ export function checkSvg(svg: string, mode: Mode, rule: Rule): SvgCheck {
     ...(/opacity="0?\.\d+"/.test(body) || unique.some((c) => parseColor(c).a < 1) ? ["alpha"] : []),
   ];
   return { pass: !flags.length && colors.every((c) => ok.has(c.cls)), colors, flags };
+}
+
+export const ATTEMPT_CAUSES = ["child under a shape", "parent or children in props", "unknown ref", "params", "scene check", "other"] as const;
+export type AttemptCause = (typeof ATTEMPT_CAUSES)[number];
+
+export function attemptCause(e: { stage: string; message: string }): AttemptCause {
+  if (e.stage === "check") return "scene check";
+  if (/only groups can hold children/.test(e.message)) return "child under a shape";
+  if (/Unrecognized key: "(parent|children)"/.test(e.message)) return "parent or children in props";
+  if (/unknown ref/.test(e.message)) return "unknown ref";
+  if (/invalid params|does not apply/.test(e.message)) return "params";
+  return "other";
 }
